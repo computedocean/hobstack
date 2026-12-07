@@ -22,7 +22,7 @@ var svgUnsafe = regexp.MustCompile(`(?i)<script|<foreignobject|\son[a-z]+\s*=|hr
 
 // TestBuiltinThemesValid reads every folder of static/themes through the embedded FS and checks it exactly like a
 // user import (themes.ImportFiles: limits, allowed files, theme.json, theme.css, every referenced file present),
-// plus what an import cannot see: woff2 fonts, a 640x400 PNG preview, safe and small SVGs, an explicit background opacity.
+// plus what an import cannot see: woff2 fonts, a 640x400 PNG preview, safe and small SVGs, an explicit background opacity (it defaults to 1, but the built-ins say what they mean).
 func TestBuiltinThemesValid(t *testing.T) {
 	sub, err := fs.Sub(staticFS, "static/themes")
 	if err != nil {
@@ -87,7 +87,7 @@ func checkBuiltin(t *testing.T, sub fs.FS, slug string) {
 
 	if bg, ok := top["background"].(map[string]any); ok {
 		if _, has := bg["opacity"]; !has {
-			t.Error("background.opacity must be set (a missing opacity is 0, an invisible image)")
+			t.Error("background.opacity must be set explicitly in a built-in theme (it shows the intended value)")
 		}
 	}
 	for _, f := range m.Fonts {

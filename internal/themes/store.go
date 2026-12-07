@@ -307,9 +307,25 @@ func (s *Store) ImportZip(r io.ReaderAt, size int64) (*Theme, error) {
 	return s.ImportFiles(files)
 }
 
-// ignoredEntry skips the junk that Finder and Explorer add to archives.
+// ignoredEntry skips what is not part of a theme but often travels with one: the junk Finder and Explorer add
+// to archives, anything hidden (a segment that starts with ".": .git/, .gitignore, .DS_Store...) and READMEs or
+// other Markdown files. The license files (licenseFile) are kept. Skipped before the files are counted.
 func ignoredEntry(name string) bool {
-	return strings.HasPrefix(name, "__MACOSX/") || path.Base(name) == ".DS_Store" || path.Base(name) == "Thumbs.db"
+	if strings.HasPrefix(name, "__MACOSX/") || path.Base(name) == "Thumbs.db" {
+		return true
+	}
+	for _, seg := range strings.Split(name, "/") {
+		// "." and ".." are not hidden files: they stay, so a path that climbs out is refused, not skipped
+		if strings.HasPrefix(seg, ".") && seg != "." && seg != ".." {
+			return true
+		}
+	}
+	base := path.Base(name)
+	if licenseFile(base) {
+		return false
+	}
+	upper := strings.ToUpper(base)
+	return strings.HasPrefix(upper, "README") || strings.HasSuffix(upper, ".MD")
 }
 
 // ImportJSON imports a bare theme.json (a theme that needs no other file).

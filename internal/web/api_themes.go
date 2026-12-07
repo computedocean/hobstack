@@ -159,6 +159,10 @@ func (s *Server) importTheme(w http.ResponseWriter, r *http.Request) {
 		themeFail(w, err)
 		return
 	}
+	// a new version of the active theme: the other open pages reload it, as after PUT /api/appearance
+	if root := s.prefsRoot(); root != "" && appprefs.Load(root).Theme == th.Slug {
+		s.hub.PublishAll("appearance", nil)
+	}
 	writeJSON(w, http.StatusOK, viewTheme(*th))
 }
 
@@ -193,11 +197,15 @@ func (s *Server) deleteTheme(w http.ResponseWriter, r *http.Request) {
 	// the active theme is gone: back to Default
 	if root := s.prefsRoot(); root != "" {
 		wasActive := false
-		appprefs.Update(root, func(p *appprefs.Prefs) {
+		err := appprefs.Update(root, func(p *appprefs.Prefs) {
 			if p.Theme == slug {
 				p.Theme, wasActive = "", true
 			}
 		})
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, "The theme was removed, but the switch back to Default could not be saved: "+err.Error())
+			return
+		}
 		if wasActive {
 			s.hub.PublishAll("appearance", nil)
 		}
@@ -329,8 +337,11 @@ func (s *Server) putAppearance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Theme != nil && *in.Theme != "" {
-		if _, err := s.themeStore().Get(*in.Theme); err != nil {
+		if _, err := s.themeStore().Get(*in.Theme); errors.Is(err, themes.ErrNotFound) {
 			writeErr(w, http.StatusBadRequest, "That theme does not exist.")
+			return
+		} else if err != nil {
+			writeErr(w, http.StatusBadRequest, "That theme cannot be read: "+err.Error())
 			return
 		}
 	}

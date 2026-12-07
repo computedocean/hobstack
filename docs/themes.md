@@ -35,7 +35,10 @@ my-theme/
 ```
 
 Files may sit in one level of subfolders (`fonts/a.woff2`). Names are plain: letters, digits, `.`, `_`, `-`.
-`.DS_Store`, `Thumbs.db` and `__MACOSX/` are skipped. A zip or a folder with one folder around everything is fine.
+Skipped without counting toward the limits: anything hidden (a file or folder whose name starts with `.`, such as
+`.git/`, `.gitignore`, `.DS_Store`), `README*` and other Markdown files (`*.md`, except `LICENSE.md`), `Thumbs.db` and
+`__MACOSX/`. So a git checkout of a theme, or GitHub's "Download ZIP", imports as it is. A zip or a folder with one folder
+around everything is fine.
 
 Limits: 50 files, 10 MB in all, 2 MB per file, `theme.css` at most 200 KB, the name at most 40 characters.
 
@@ -70,7 +73,7 @@ Schema 2 (schema 1 files, from the first version, are read as schema 2 with only
 | `layout` | Any subset of the zones below. An unknown zone or variant is an import error. |
 | `fx` | A list of effects, see below. |
 | `fonts` | Fonts shipped in the folder: `family` (letters, digits, space, `_`, `-`), `file` (a `.woff2`), `weight` (`400` or a range `400 900`), `use` (`text`, `display` or `mono`). |
-| `background` | A picture from the folder drawn behind the whole app: `image`, `opacity` 0..1, `blur` 0..40 px, `fit` `cover` (default), `contain` or `tile`. **Set `opacity` explicitly**: a missing opacity is 0, which makes the picture invisible. |
+| `background` | A picture from the folder drawn behind the whole app: `image`, `opacity` 0..1, `blur` 0..40 px, `fit` `cover` (default), `contain` or `tile`. `opacity` is 1 when left out. |
 | `css` | The theme's stylesheet (see the rules below). The theme's card then says "Uses custom CSS". |
 | `preview` | An image from the folder for the theme's card. Without one, the card shows swatches of the palette. |
 
@@ -82,8 +85,19 @@ Schema 2 (schema 1 files, from the first version, are read as schema 2 with only
   (text on it), `--amber-bg`, `--amber-line`, `--teal` (working now), `--teal-bg`, `--teal-line`, `--red`, `--red-bg`,
   `--green`, `--blue`, `--purple`, `--me` (your chat bubbles), `--them` (the agents' bubbles), `--glow` (the color of
   the glow effect; `--amber` when unset).
-- Sizes (px, like `12px`): `--radius`, `--radius-sm`, `--border-w`.
-- `--shadow`: a preset, `none`, `soft` or `deep` (a theme.css uses it as `box-shadow: var(--shadow)`).
+- Sizes (px, like `12px`):
+  - `--radius` (default `12px`): sections, cards on the list pages, panels. The board columns and Needs you use
+    `--radius` + 2px, the modals `--radius` + 4px.
+  - `--radius-sm` (default `--radius` - 1px, so `11px`): the task cards and the Needs you cards. Buttons use
+    `--radius-sm` - 2px, text fields `--radius-sm` - 1px, list rows (`board` `list`) - 2px, `large` cards + 3px.
+    Setting only `--radius` therefore rounds everything in step; set `--radius-sm` too to round the small things apart.
+  - `--border-w` (default `1px`): the border of the task and Needs you cards, the list-page cards and sections, the
+    modals and the agent panel.
+
+  The defaults give exactly the look without a theme.
+- `--shadow`: a preset, `none`, `soft` or `deep`. Unset, every surface keeps its own shadow; set, it replaces the
+  shadow of the modals, the agent panel (drawer and `floating`), the menus, popovers and toasts. A theme.css can use it
+  too, as `box-shadow: var(--shadow)`.
 - Fonts: `--sans` (text), `--display` (headings), `--mono` (ids, paths, code). The value is a family declared in
   `fonts` or one of `system-ui`, `serif`, `monospace`, `rounded`; HobStack adds the fallbacks.
 

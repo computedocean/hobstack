@@ -431,3 +431,60 @@ func TestImportKeepsLicenseSkipsJunk(t *testing.T) {
 		t.Fatal("other .txt files stay refused")
 	}
 }
+
+// repoFiles: goodFiles as a git checkout holds them, under prefix: a .git folder (60 files, more than
+// MaxFiles), a .gitignore, a README.md and other Markdown.
+func repoFiles(prefix string) map[string][]byte {
+	files := map[string][]byte{}
+	for name, data := range goodFiles() {
+		files[prefix+name] = data
+	}
+	for i := 0; i < 60; i++ {
+		files[fmt.Sprintf("%s.git/objects/%02d/obj", prefix, i)] = []byte("git")
+	}
+	files[prefix+".gitignore"] = []byte("*.zip")
+	files[prefix+"README.md"] = []byte("# My theme")
+	files[prefix+"docs/CHANGES.md"] = []byte("v1")
+	files[prefix+"LICENSE.md"] = []byte("MIT")
+	return files
+}
+
+// A folder that is a git checkout imports: hidden files and READMEs are skipped before the files are counted.
+func TestImportFolderSkipsRepoFiles(t *testing.T) {
+	s := newStore(t)
+	if _, err := s.ImportFiles(repoFiles("my-theme/")); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(s.dir, "my-theme")
+	for _, gone := range []string{".git", ".gitignore", "README.md", "docs"} {
+		if _, err := os.Stat(filepath.Join(dir, gone)); err == nil {
+			t.Errorf("%s kept", gone)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "LICENSE.md")); err != nil {
+		t.Error("the license must be kept:", err)
+	}
+}
+
+// GitHub's "Download ZIP" puts everything under "<repo>-<branch>/"; a zip made from a checkout has .git too.
+func TestImportZipSkipsRepoFiles(t *testing.T) {
+	s := newStore(t)
+	for _, prefix := range []string{"", "my-theme-main/"} {
+		if _, err := importZip(s, makeZip(t, repoFiles(prefix))); err != nil {
+			t.Fatalf("prefix %q: %v", prefix, err)
+		}
+	}
+}
+
+func TestIgnoredEntry(t *testing.T) {
+	for name, want := range map[string]bool{
+		".DS_Store": true, "a/.DS_Store": true, "__MACOSX/x": true, "Thumbs.db": true,
+		".git/HEAD": true, "t/.github/workflows/x.yml": true, ".gitignore": true,
+		"README.md": true, "readme.txt": true, "README": true, "t/notes.md": true,
+		"theme.json": false, "bg.svg": false, "OFL.txt": false, "LICENSE.md": false, "LICENSE": false,
+	} {
+		if got := ignoredEntry(name); got != want {
+			t.Errorf("ignoredEntry(%q) = %v, want %v", name, got, want)
+		}
+	}
+}

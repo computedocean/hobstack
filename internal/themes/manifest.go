@@ -46,7 +46,7 @@ type Font struct {
 // Background is an image drawn behind the app.
 type Background struct {
 	Image   string  `json:"image"`
-	Opacity float64 `json:"opacity"`       // 0..1
+	Opacity float64 `json:"opacity"`       // 0..1; 1 when theme.json leaves it out
 	Blur    float64 `json:"blur"`          // 0..40 px
 	Fit     string  `json:"fit,omitempty"` // cover | contain | tile
 }
@@ -240,6 +240,13 @@ func Parse(raw []byte) (*Manifest, error) {
 	}
 
 	if b := m.Background; b != nil {
+		// A missing opacity would decode as 0 (an invisible picture): default it to 1.
+		var keys map[string]json.RawMessage
+		if json.Unmarshal(top["background"], &keys) == nil {
+			if _, has := keys["opacity"]; !has {
+				b.Opacity = 1
+			}
+		}
 		b.Image = strings.TrimSpace(b.Image)
 		if err := checkFile("background", b.Image, imageExts); err != nil {
 			return nil, err

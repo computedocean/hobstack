@@ -47,6 +47,23 @@ func TestParseSchema2Full(t *testing.T) {
 	}
 }
 
+// A background without "opacity" is fully visible (1), not 0; an explicit 0 stays 0.
+func TestParseBackgroundOpacityDefault(t *testing.T) {
+	for raw, want := range map[string]float64{
+		`{"schema":2,"name":"A","background":{"image":"bg.svg"}}`:              1,
+		`{"schema":2,"name":"A","background":{"image":"bg.svg","opacity":0}}`:  0,
+		`{"schema":2,"name":"A","background":{"image":"bg.svg","opacity":0.3}}`: 0.3,
+	} {
+		m, err := Parse([]byte(raw))
+		if err != nil {
+			t.Fatalf("%s: %v", raw, err)
+		}
+		if m.Background.Opacity != want {
+			t.Errorf("%s: opacity %v, want %v", raw, m.Background.Opacity, want)
+		}
+	}
+}
+
 func TestParseRefuses(t *testing.T) {
 	ok := func(extra string) string {
 		return `{"schema":2,"name":"X",` + extra + `}`

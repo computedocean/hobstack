@@ -280,6 +280,8 @@ export function appearanceSettings() {
       return;
     }
     root.replaceChildren(...head.filter(Boolean),
+      ...(defaultForced() ? [el("p", { class: "ap-forced" },
+        "Default is forced by ?theme=default in the address. Your choice is saved and shows after you remove it.")] : []),
       el("div", { class: "ap-head" }, el("h3", { class: "set-sub" }, "Theme"), importMenu()),
       el("div", { class: "ap-themes" }, s.themes.map(themeCard)),
       el("div", { class: "ap-head" }, el("h3", { class: "set-sub" }, "Layout"),

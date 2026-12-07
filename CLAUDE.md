@@ -696,22 +696,25 @@ a theme is a folder (or .zip, or a bare .json for colors only) with theme.json s
 palette plus --sans / --display / --mono = a bundled family or system-ui / serif / monospace / rounded, --radius / --radius-sm / --border-w
 in px, --shadow none / soft / deep, --glow), layout {nav top|side|rail, board columns|list|grid, chat drawer|docked|floating, card
 normal|compact|large, density normal|compact|airy}, fx [glow stars petals scanlines grain], fonts (woff2, use text / display / mono),
-background {image, opacity (required in practice: missing = 0), blur 0..40, fit cover|contain|tile}, css, preview. Package internal/themes:
+background {image, opacity (default 1), blur 0..40, fit cover|contain|tile}, css, preview. Package internal/themes:
 Parse (the only validator; Default and the built-in names are taken), CheckCSS (theme.css refused with the line on @import, any backslash,
 url( / image-set( / src( outside the theme's own files, expression(, behavior, -moz-binding), Store (built-ins from the embedded
 static/themes/<slug>/, which shadow an imported folder of the same slug and cannot be removed or replaced; imported in <data>/themes/<slug>/,
-written through a staging folder; limits 50 files / 10 MB / 2 MB per file / css 200 KB / name 40; OFL.txt / LICENSE kept and exported but
+written through a staging folder; hidden paths (.git/, .gitignore...), README* and *.md other than LICENSE.md are skipped before
+counting (ignoredEntry), so a git checkout or GitHub's Download ZIP imports; limits 50 files / 10 MB / 2 MB per file / css 200 KB / name 40; OFL.txt / LICENSE kept and exported but
 never served; Rev = a hash for ?v= cache-busting). API (web/api_themes.go): GET/POST /api/themes, DELETE /api/themes/{slug}, GET
 /api/themes/{slug}/export (zip), GET/PUT /api/appearance {theme?, overrides?}, POST /api/appearance/migrate (the first version's localStorage
 "hobstack-themes" uploaded once; a built-in name maps to the built-in), GET /themes/{slug}/{file...} (allowed types only, nosniff, a sandbox CSP
 on SVG); app.json theme (slug, "" = Default) + appearance {nav?, board?, chat?, card?, density?, fx: {name: bool}} (missing = from the theme);
-the SSE event "appearance" and a refetch on focus. UI: theme-logic.js mergeAppearance (override > theme > default) / fontFaceCSS /
+the SSE event "appearance" (also after re-importing the active theme) and a refetch on focus. UI: theme-logic.js mergeAppearance (override > theme > default) / fontFaceCSS /
 backgroundCSS (html::before, z -1), theme.js (the html attributes data-theme / data-nav / data-board / data-chat / data-card / data-density /
-data-fx, the vars, color-scheme, <link id="theme-css"> after layouts.css, the cache "hobstack-appearance" read by the inline bootstrap in
+data-fx, the vars, color-scheme (app.css reads --radius-sm (default --radius - 1px: task / Needs you cards; buttons -2px, fields -1px),
+--radius (+2px columns / Needs you, +4px modals), --border-w (1px) and --shadow (unset = each surface keeps its own; set = modals, the
+agent panel, menus); the defaults are pixel-identical to the look without a theme), <link id="theme-css"> after layouts.css, the cache "hobstack-appearance" read by the inline bootstrap in
 index.html), static/layouts.css (every variant and effect, gated by those attributes; under 1100 px nav -> top and chat -> drawer; --nav-w
 and --topbar-h 61px for side / rail; the --sp-* density scale; stars / petals on body::before / ::after at z -1 over the background,
 scanlines / grain on html::after; animations off with prefers-reduced-motion). ?theme=default ignores theme and overrides for that load
-(no cache) with the bar "Reset appearance to Default". Settings > Appearance (appearance-settings.js, #/settings/appearance): theme cards
+(no cache) with the bar "Reset appearance to Default" (and a note at the top of Settings > Appearance). Settings > Appearance (appearance-settings.js, #/settings/appearance): theme cards
 (preview or swatches, Built-in / Uses custom CSS / Current, Export, Remove), Import theme… (folder / .zip / .json, asks before replacing),
 Layout rows with schematic tiles and "From theme", Effects From theme / On / Off, Reset to theme; everything applies live. Built-ins:
 Default; Neon night (the old neon-night.json palette, side / grid / docked / large, glow + stars, Orbitron OFL woff2 as --display, a night

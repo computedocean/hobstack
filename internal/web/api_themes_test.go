@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -307,5 +308,84 @@ func TestMigrate(t *testing.T) {
 	json.Unmarshal(raw, &out)
 	if code != 200 || out.Theme != "default" {
 		t.Fatalf("builtin: %d %s", code, raw)
+	}
+}
+
+// waitAppearance: true when an "appearance" event reaches ch within a short wait.
+func waitAppearance(ch <-chan []byte) bool {
+	for {
+		select {
+		case msg := <-ch:
+			if strings.Contains(string(msg), `"appearance"`) {
+				return true
+			}
+		case <-time.After(300 * time.Millisecond):
+			return false
+		}
+	}
+}
+
+// Importing the active theme again tells the other open pages; importing another theme does not.
+func TestReimportActiveThemePublishes(t *testing.T) {
+	e := themeEnv(t)
+	if code, raw := uploadTheme(t, e, [][3]string{{"json", "mini.json", miniTheme}}); code != http.StatusOK {
+		t.Fatalf("import: %d %s", code, raw)
+	}
+	ch, cancel := e.srv.hub.Subscribe(1)
+	defer cancel()
+	other := `{"schema":2,"name":"Other","vars":{"--bg":"#202020"}}`
+	if code, raw := uploadTheme(t, e, [][3]string{{"json", "other.json", other}}); code != http.StatusOK {
+		t.Fatalf("import other: %d %s", code, raw)
+	}
+	if waitAppearance(ch) {
+		t.Fatal("an inactive theme's import must not publish")
+	}
+	if code, raw := e.do(t, "PUT", "/api/appearance", map[string]any{"theme": "mini"}); code != http.StatusOK {
+		t.Fatalf("activate: %d %s", code, raw)
+	}
+	waitAppearance(ch) // the PUT's own event
+	if code, raw := uploadTheme(t, e, [][3]string{{"json", "mini.json", miniTheme}}); code != http.StatusOK {
+		t.Fatalf("reimport: %d %s", code, raw)
+	}
+	if !waitAppearance(ch) {
+		t.Fatal("no appearance event after re-importing the active theme")
+	}
+}
+
+// A theme whose theme.json no longer parses is "cannot be read", not "does not exist".
+func TestAppearancePutUnreadableTheme(t *testing.T) {
+	e := themeEnv(t)
+	dir := filepath.Join(e.srv.dirs.Themes, "broken")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(dir, "theme.json"), []byte("{not json"), 0o644)
+	code, raw := e.do(t, "PUT", "/api/appearance", map[string]any{"theme": "broken"})
+	if code != http.StatusBadRequest || !strings.Contains(string(raw), "cannot be read") {
+		t.Fatalf("broken: %d %s", code, raw)
+	}
+	code, raw = e.do(t, "PUT", "/api/appearance", map[string]any{"theme": "ghost"})
+	if code != http.StatusBadRequest || !strings.Contains(string(raw), "does not exist") {
+		t.Fatalf("ghost: %d %s", code, raw)
+	}
+}
+
+// Deleting the active theme when app.json cannot be saved is a 500 that says so.
+func TestDeleteThemePrefsError(t *testing.T) {
+	e := themeEnv(t)
+	if code, raw := uploadTheme(t, e, [][3]string{{"json", "mini.json", miniTheme}}); code != http.StatusOK {
+		t.Fatalf("import: %d %s", code, raw)
+	}
+	if code, raw := e.do(t, "PUT", "/api/appearance", map[string]any{"theme": "mini"}); code != http.StatusOK {
+		t.Fatalf("activate: %d %s", code, raw)
+	}
+	root := e.srv.app.root
+	if err := os.Chmod(root, 0o500); err != nil { // app.json is saved through a temp file in root
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(root, 0o700) })
+	code, raw := e.do(t, "DELETE", "/api/themes/mini", nil)
+	if code != http.StatusInternalServerError || !strings.Contains(string(raw), "could not be saved") {
+		t.Fatalf("delete: %d %s", code, raw)
 	}
 }
