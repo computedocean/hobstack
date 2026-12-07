@@ -1,0 +1,423 @@
+package themes
+
+import (
+	"archive/zip"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+)
+
+// Limits of one theme package.
+const (
+	MaxFiles     = 50
+	MaxTotalSize = 10 << 20
+	MaxFileSize  = 2 << 20
+)
+
+var (
+	ErrNotFound = errors.New("theme not found")
+	ErrBuiltin  = errors.New("built-in themes cannot be changed or removed")
+)
+
+// ImportError is a refused upload, with a message fit for the user.
+type ImportError struct{ Msg string }
+
+func (e *ImportError) Error() string { return e.Msg }
+
+func refuse(format string, a ...any) error {
+	return &ImportError{Msg: fmt.Sprintf(format, a...)}
+}
+
+// Theme is one built-in or imported theme.
+type Theme struct {
+	Slug      string
+	Builtin   bool
+	Manifest  *Manifest
+	CustomCSS bool // the theme ships a stylesheet
+}
+
+// Store keeps the imported themes in dir/<slug>/ and reads the built-in ones from an FS.
+type Store struct {
+	dir     string
+	builtin fs.FS
+	mu      sync.Mutex // import and delete
+}
+
+// New makes a store. builtin has one top folder per built-in theme (the folder name is the slug).
+func New(dir string, builtin fs.FS) *Store {
+	return &Store{dir: dir, builtin: builtin}
+}
+
+// builtinOrder is how the built-in themes are listed; any others follow by name.
+var builtinOrder = []string{"default", "neon-night", "sakura"}
+
+var allExts = append(append(append([]string{}, imageExts...), fontExts...), cssExts...)
+
+// allowedFile reports whether a file name inside a theme may be stored or served.
+func allowedFile(name string) bool {
+	return name == "theme.json" || checkFile("", name, allExts) == nil
+}
+
+// validSlug is true for what Slug() can produce, so a slug is never a path.
+func validSlug(slug string) bool { return slug != "" && Slug(slug) == slug }
+
+func (s *Store) isBuiltin(slug string) bool {
+	if !validSlug(slug) {
+		return false
+	}
+	_, err := fs.Stat(s.builtin, slug+"/theme.json")
+	return err == nil
+}
+
+// parseManifest reads a theme.json. The built-in "default" is named "Default",
+// which Parse reserves for users, so built-ins are read without that check.
+func parseManifest(raw []byte, builtin bool) (*Manifest, error) {
+	if builtin {
+		var m Manifest
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return nil, err
+		}
+		return &m, nil
+	}
+	return Parse(raw)
+}
+
+func (s *Store) load(slug string) (*Theme, error) {
+	if !validSlug(slug) {
+		return nil, ErrNotFound
+	}
+	builtin := s.isBuiltin(slug)
+	var raw []byte
+	var err error
+	if builtin {
+		raw, err = fs.ReadFile(s.builtin, slug+"/theme.json")
+	} else {
+		raw, err = os.ReadFile(filepath.Join(s.dir, slug, "theme.json"))
+	}
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	m, err := parseManifest(raw, builtin)
+	if err != nil {
+		return nil, err
+	}
+	return &Theme{Slug: slug, Builtin: builtin, Manifest: m, CustomCSS: m.CSS != ""}, nil
+}
+
+// Get returns one theme by slug.
+func (s *Store) Get(slug string) (*Theme, error) { return s.load(slug) }
+
+// List returns the built-in themes (default, neon-night, sakura first) and then the
+// imported ones by name. An imported folder that no longer parses is skipped.
+func (s *Store) List() ([]Theme, error) {
+	var out []Theme
+	seen := map[string]bool{}
+	add := func(slug string) {
+		if seen[slug] {
+			return
+		}
+		seen[slug] = true
+		th, err := s.load(slug)
+		if err != nil {
+			log.Printf("themes: skipping %q: %v", slug, err)
+			return
+		}
+		out = append(out, *th)
+	}
+	for _, slug := range builtinOrder {
+		if s.isBuiltin(slug) {
+			add(slug)
+		}
+	}
+	if entries, err := fs.ReadDir(s.builtin, "."); err == nil {
+		for _, e := range entries {
+			if e.IsDir() && s.isBuiltin(e.Name()) {
+				add(e.Name())
+			}
+		}
+	}
+	entries, err := os.ReadDir(s.dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	var imported []Theme
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") || seen[e.Name()] {
+			continue
+		}
+		th, err := s.load(e.Name())
+		if err != nil {
+			log.Printf("themes: skipping %q: %v", e.Name(), err)
+			continue
+		}
+		imported = append(imported, *th)
+	}
+	sort.Slice(imported, func(i, j int) bool {
+		return strings.ToLower(imported[i].Manifest.Name) < strings.ToLower(imported[j].Manifest.Name)
+	})
+	return append(out, imported...), nil
+}
+
+// Open opens one file of a theme: theme.json or an allowed asset. Imported themes
+// are opened through os.OpenRoot, so nothing outside the theme folder can be reached.
+func (s *Store) Open(slug, file string) (fs.File, error) {
+	if !validSlug(slug) || !allowedFile(file) {
+		return nil, ErrNotFound
+	}
+	if s.isBuiltin(slug) {
+		return s.builtin.Open(slug + "/" + file)
+	}
+	root, err := os.OpenRoot(filepath.Join(s.dir, slug))
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	defer root.Close() // a file opened from it stays open
+	f, err := root.Open(file)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	return f, nil
+}
+
+// ImportZip imports a theme from a zip archive.
+func (s *Store) ImportZip(r io.ReaderAt, size int64) (*Theme, error) {
+	zr, err := zip.NewReader(r, size)
+	if err != nil {
+		return nil, refuse("This is not a valid zip file.")
+	}
+	var entries []*zip.File
+	for _, f := range zr.File {
+		if f.FileInfo().IsDir() || ignoredEntry(f.Name) {
+			continue
+		}
+		if f.Mode()&fs.ModeSymlink != 0 || !f.Mode().IsRegular() {
+			return nil, refuse("%q is a link or special file; only plain files are allowed.", f.Name)
+		}
+		entries = append(entries, f)
+	}
+	if len(entries) > MaxFiles {
+		return nil, refuse("The theme has more than %d files.", MaxFiles)
+	}
+	// The size is counted while reading: the sizes in the zip headers can lie.
+	files := map[string][]byte{}
+	total := 0
+	for _, f := range entries {
+		if _, dup := files[f.Name]; dup {
+			return nil, refuse("%q is in the zip twice.", f.Name)
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return nil, refuse("%q cannot be read from the zip.", f.Name)
+		}
+		data, err := io.ReadAll(io.LimitReader(rc, MaxFileSize+1))
+		rc.Close()
+		if err != nil {
+			return nil, refuse("%q cannot be read from the zip.", f.Name)
+		}
+		if len(data) > MaxFileSize {
+			return nil, refuse("%q is larger than %d MB.", f.Name, MaxFileSize>>20)
+		}
+		total += len(data)
+		if total > MaxTotalSize {
+			return nil, refuse("The theme is larger than %d MB.", MaxTotalSize>>20)
+		}
+		files[f.Name] = data
+	}
+	return s.ImportFiles(files)
+}
+
+// ignoredEntry skips the junk that Finder and Explorer add to archives.
+func ignoredEntry(name string) bool {
+	return strings.HasPrefix(name, "__MACOSX/") || path.Base(name) == ".DS_Store" || path.Base(name) == "Thumbs.db"
+}
+
+// ImportJSON imports a bare theme.json (a theme that needs no other file).
+func (s *Store) ImportJSON(raw []byte) (*Theme, error) {
+	return s.ImportFiles(map[string][]byte{"theme.json": raw})
+}
+
+// ImportFiles imports a theme from relative path -> content (a folder upload).
+// A single folder around everything is stripped.
+func (s *Store) ImportFiles(files map[string][]byte) (*Theme, error) {
+	files = stripTop(files)
+	if len(files) > MaxFiles {
+		return nil, refuse("The theme has more than %d files.", MaxFiles)
+	}
+	total := 0
+	for name, data := range files {
+		if !allowedFile(name) {
+			return nil, refuse("%q is not allowed in a theme (only plain file names, and: %s).", name, strings.Join(allExts, ", "))
+		}
+		if len(data) > MaxFileSize {
+			return nil, refuse("%q is larger than %d MB.", name, MaxFileSize>>20)
+		}
+		total += len(data)
+	}
+	if total > MaxTotalSize {
+		return nil, refuse("The theme is larger than %d MB.", MaxTotalSize>>20)
+	}
+	raw, ok := files["theme.json"]
+	if !ok {
+		return nil, refuse("The theme has no theme.json.")
+	}
+	m, err := Parse(raw)
+	if err != nil {
+		return nil, &ImportError{Msg: err.Error()}
+	}
+	slug := Slug(m.Name)
+	if slug == "" {
+		return nil, refuse("The theme name needs at least one letter or number.")
+	}
+	if s.isBuiltin(slug) {
+		return nil, refuse("%q is a built-in theme; rename yours", m.Name)
+	}
+	for _, f := range m.Files() {
+		if _, ok := files[f]; !ok {
+			return nil, refuse("theme.json refers to %q, which is not in the upload.", f)
+		}
+	}
+	has := func(p string) bool { _, ok := files[p]; return ok }
+	for name, data := range files {
+		if strings.HasSuffix(strings.ToLower(name), ".css") {
+			if err := CheckCSS(data, has); err != nil {
+				return nil, &ImportError{Msg: name + ": " + err.Error()}
+			}
+		}
+	}
+	if err := s.write(slug, files); err != nil {
+		return nil, err
+	}
+	return &Theme{Slug: slug, Manifest: m, CustomCSS: m.CSS != ""}, nil
+}
+
+// stripTop removes the one folder that holds everything, when theme.json is not at the top.
+func stripTop(files map[string][]byte) map[string][]byte {
+	if _, ok := files["theme.json"]; ok {
+		return files
+	}
+	top := ""
+	for name := range files {
+		i := strings.Index(name, "/")
+		if i <= 0 || (top != "" && name[:i] != top) {
+			return files
+		}
+		top = name[:i]
+	}
+	out := make(map[string][]byte, len(files))
+	for name, data := range files {
+		out[name[len(top)+1:]] = data
+	}
+	return out
+}
+
+// write puts the files in a staging folder and swaps it in for <dir>/<slug>.
+// The names were checked, so they are plain "name" or "dir/name".
+func (s *Store) write(slug string, files map[string][]byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := os.MkdirAll(s.dir, 0o755); err != nil {
+		return err
+	}
+	var b [6]byte
+	rand.Read(b[:])
+	staging := filepath.Join(s.dir, ".staging-"+hex.EncodeToString(b[:]))
+	if err := os.Mkdir(staging, 0o755); err != nil {
+		return err
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			os.RemoveAll(staging)
+		}
+	}()
+	for name, data := range files {
+		p := filepath.Join(staging, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			return err
+		}
+	}
+	dest := filepath.Join(s.dir, slug)
+	if err := os.RemoveAll(dest); err != nil {
+		return err
+	}
+	if err := os.Rename(staging, dest); err != nil {
+		return err
+	}
+	ok = true
+	return nil
+}
+
+// Delete removes an imported theme.
+func (s *Store) Delete(slug string) error {
+	if s.isBuiltin(slug) {
+		return ErrBuiltin
+	}
+	if !validSlug(slug) {
+		return ErrNotFound
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	dest := filepath.Join(s.dir, slug)
+	if _, err := os.Stat(dest); err != nil {
+		return ErrNotFound
+	}
+	return os.RemoveAll(dest)
+}
+
+// Export writes the theme folder as a zip (built-in themes too).
+func (s *Store) Export(slug string, w io.Writer) error {
+	if !validSlug(slug) {
+		return ErrNotFound
+	}
+	var src fs.FS
+	if s.isBuiltin(slug) {
+		sub, err := fs.Sub(s.builtin, slug)
+		if err != nil {
+			return err
+		}
+		src = sub
+	} else {
+		if _, err := os.Stat(filepath.Join(s.dir, slug, "theme.json")); err != nil {
+			return ErrNotFound
+		}
+		src = os.DirFS(filepath.Join(s.dir, slug))
+	}
+	zw := zip.NewWriter(w)
+	err := fs.WalkDir(src, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		f, err := src.Open(p)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		zf, err := zw.Create(p)
+		if err != nil {
+			return err
+		}
+		_, err = io.Copy(zf, f)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	return zw.Close()
+}
