@@ -115,3 +115,20 @@
   html[data-nav="side"] body.has-rail .page, html[data-nav="rail"] body.has-rail .page { padding-left: 32px; }
   html[data-nav="side"] body.has-rail .ws-main, html[data-nav="rail"] body.has-rail .ws-main { padding-left: 24px; }
 }
+
+/* ---------- chat: docked and floating ----------
+   drawer (today's look) overlays the board from the right edge. docked: the panel is a column of the page, the board
+   shrinks beside it (a split view). floating: a window in the bottom-right corner over the board. Open / closed is the
+   same state as the drawer's ("hobstack-drawer": .ws.drawer-open and .console[hidden]). Under 1100 px both render like drawer. */
+@media (min-width: 1101px) {
+  html[data-chat="docked"] { --chat-w: clamp(400px, 32vw, 520px); }
+  html[data-chat="docked"] .ws.drawer-open > .ws-body { grid-template-columns: minmax(0, 1fr) var(--chat-w); }
+  /* a grid item that sticks under the top bar, so it stays in view when the board scrolls */
+  html[data-chat="docked"] .console { position: sticky; top: var(--topbar-h); right: auto; bottom: auto; z-index: 1;
+    width: auto; height: calc(100vh - var(--topbar-h)); box-shadow: none; border-left: 1px solid var(--line); }
+
+  html[data-chat="floating"] .console { right: 16px; top: auto; bottom: 16px; z-index: 18;
+    width: min(440px, 100vw - 32px); height: min(640px, 100vh - var(--topbar-h) - 32px);
+    border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .3); }
+}
