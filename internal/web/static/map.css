@@ -46,7 +46,7 @@
 .map-stage { transform-origin: 0 0; padding: 24px; display: flex; justify-content: center; }
 .map-loading { padding: 24px; }
 /* full screen: the title bar + canvas over the page (setFull in map.js); z 25: over the top bar (15), under the modals (30+) */
-.map-viewer.full { position: fixed; inset: 12px; z-index: 25; background: var(--bg); border: 1px solid var(--line-2); border-radius: 14px;
+.map-viewer.full { position: fixed; inset: 12px 12px 12px calc(var(--nav-w) + 12px); z-index: 25; background: var(--bg); border: 1px solid var(--line-2); border-radius: 14px;
   padding: 12px 14px 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
 .map-viewer.full .map-canvas { flex: 1; height: auto; min-height: 0; }
 .map-viewer.full .map-notes { display: none; }

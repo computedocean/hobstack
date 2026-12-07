@@ -4,7 +4,6 @@ import { railEnabled, setRailEnabled } from "./recent-rail.js";
 import { tabsEnabled, setTabsEnabled, tabMaxAge, setTabMaxAge } from "./project-tabs.js";
 import { TAB_AGES } from "./project-tabs-logic.js";
 import { resetOnboarding, maybeShowIntro } from "./onboarding.js";
-import { listThemes, activeThemeName, setActiveTheme, importTheme, removeTheme } from "./theme.js";
 
 // app-settings.js: the app's own settings, one section each in Settings: General (start at login, window,
 // floating button, quit), Interface (tabs, recent projects, tips) and Notifications. HobStack runs without a
@@ -132,7 +131,6 @@ export function interfaceSettings() {
         window.hobstackApp && settingRow("Recent projects on the side",
           "Up to 5 recently opened projects at the left edge of this window; click one to open it.",
           toggle(railEnabled(), "Recent projects on the side", (on) => setRailEnabled(on))),
-        themeRow(draw),
         settingRow("Tips", "The welcome intro and the short note at the top of each page the first time you open it.",
           el("button", { type: "button", class: "btn small", onclick: () => {
             resetOnboarding();
@@ -142,35 +140,6 @@ export function interfaceSettings() {
   }
   draw();
   return box;
-}
-
-// themeRow: Theme = Default or an imported theme file (theme.js); Import theme… reads a .json file,
-// Remove deletes the selected imported theme
-function themeRow(redraw) {
-  const themes = listThemes();
-  const active = activeThemeName();
-  const file = el("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: async (e) => {
-    const f = e.target.files && e.target.files[0];
-    e.target.value = "";
-    if (!f) return;
-    try {
-      const t = importTheme(await f.text());
-      toast(`Theme "${t.name}" imported`, "ok");
-      redraw();
-    } catch (err) { toast(err.message); }
-  } });
-  return settingRow("Theme", "Colors of HobStack in this window. Import a theme file (.json) to add one.",
-    el("div", { class: "set-inline" },
-      el("select", { class: "select-small", value: active, "aria-label": "Theme", onchange: (e) => { setActiveTheme(e.target.value); redraw(); } },
-        el("option", { value: "" }, "Default"),
-        themes.map((t) => el("option", { value: t.name }, t.name))),
-      el("button", { type: "button", class: "btn small", onclick: () => file.click() }, "Import theme…"),
-      active && themes.some((t) => t.name === active) && el("button", { type: "button", class: "btn small", onclick: () => {
-        if (!confirm(`Remove the theme "${active}"?`)) return;
-        removeTheme(active);
-        redraw();
-      } }, "Remove"),
-      file));
 }
 
 // notificationSettings: Settings > Notifications (system notifications; app.json)

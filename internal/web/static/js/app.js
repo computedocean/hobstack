@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { toast } from "./ui.js";
+import { el, toast } from "./ui.js";
 import { projectsView, projectFormView } from "./projects.js";
 import { workspaceView, parseWorkspaceRoute } from "./workspace.js";
 import { setupView } from "./setup.js";
@@ -21,7 +21,40 @@ import { initUpdates } from "./update.js";
 import { initClaudeSetup, claudeChecked } from "./claude-setup.js";
 import { initViewing } from "./viewing.js";
 import { placeTip, maybeShowIntro } from "./onboarding.js";
-import { applyTheme } from "./theme.js";
+import { applyCached, loadAppearance, migrateLocalThemes, defaultForced, setAppearance } from "./theme.js";
+import { withoutThemeParam } from "./theme-logic.js";
+
+// The appearance (theme + layout): the cached copy at once (index.html already put its attributes on <html>), then
+// the server's. ?theme=default shows the Default look for this load; in the hash it would break the routes, so
+// it leaves the hash (defaultForced keeps the answer for the whole load).
+applyCached();
+if (location.hash.includes("theme=default")) {
+  history.replaceState(null, "", location.pathname + location.search + withoutThemeParam(location.hash));
+}
+loadAppearance().then(() => migrateLocalThemes());
+// pages without a project stream get changes made in another window when they come back to the front
+window.addEventListener("focus", () => loadAppearance());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadAppearance(); });
+if (defaultForced()) document.body.append(defaultLookBar());
+
+// defaultLookBar: the fixed bar shown with ?theme=default; the button clears the theme and the overrides for good
+function defaultLookBar() {
+  return el("div", { class: "theme-default-bar", role: "status" },
+    el("strong", {}, "Showing the default look"),
+    el("button", { type: "button", class: "btn small primary", onclick: async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        await setAppearance({ theme: "", overrides: {} });
+        // reload without the parameter (it may already be gone from the hash: replaceState + reload covers both)
+        history.replaceState(null, "", location.pathname + withoutThemeParam(location.search) + withoutThemeParam(location.hash));
+        location.reload();
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message);
+      }
+    } }, "Reset appearance to Default"));
+}
 
 // The app used to be called foreman: the saved preferences ("foreman-drawer", "foreman-category"...) move once
 // to the new "hobstack-..." keys, so the panels' state and the filters are not lost.
@@ -180,7 +213,6 @@ function routeLoading(on) {
 
 window.addEventListener("hashchange", route);
 initViewing();
-applyTheme();
 
 // Cmd/Ctrl+K on any page: the shared search / ask field in the top bar (omnibox.js). On window, in capture, registered
 // before the modals: it works over the code explorer or the task modal too (the bar rises above them while focused).

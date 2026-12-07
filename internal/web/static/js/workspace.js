@@ -30,6 +30,7 @@ import { moveAction, moveTask } from "./board-move.js";
 import { deletedPanel } from "./deleted.js";
 import { taskMatcher } from "./omnibox-logic.js";
 import { onPasteFiles, fileThumb, releaseThumb } from "./paste.js";
+import { loadAppearance } from "./theme.js";
 
 // long chat messages are shown collapsed: the visible lines (user message / agent code block)
 const USER_LINES = 10;
@@ -2289,6 +2290,8 @@ export async function workspaceView(root, projectId, route) {
       if (ev.type === "brainstorm") { brainstorm.refresh(ev.data?.topicId || 0); return; }
       if (ev.type === "memory") { memory.refresh(); return; }
       if (ev.type === "map") { map.refresh(); return; }
+      // the theme or the layout changed (Settings > Appearance, here or in another window)
+      if (ev.type === "appearance") { loadAppearance(); return; }
       // an MCP server was connected / disconnected: its sign-in cards in Needs you close or come back
       if (ev.type === "mcp_auth") { scheduleReload(); return; }
       // Run history: only on task changes (a new run, a status, attached files), not on every message

@@ -1,48 +1,147 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseTheme, validValue, upsertTheme } from "../../internal/web/static/js/theme-logic.js";
+import { ZONES, EFFECTS, mergeAppearance, fontFaceCSS, backgroundCSS, forcedDefault, withoutThemeParam } from "../../internal/web/static/js/theme-logic.js";
 
-const good = { schema: 1, name: "Neon", colorScheme: "dark", vars: { "--bg": "#0e0b1f", "--amber-bg": "rgba(255, 62, 165, .14)", "--radius": "14px" } };
+const DEFAULT_ATTRS = {
+  "data-nav": "top", "data-board": "columns", "data-chat": "drawer", "data-card": "normal", "data-density": "normal",
+  "data-fx": "", "data-theme": "default",
+};
 
-test("parseTheme accepts a valid theme, from text or object", () => {
-  const t = parseTheme(JSON.stringify(good));
-  assert.equal(t.name, "Neon");
-  assert.equal(t.colorScheme, "dark");
-  assert.deepEqual(t.vars, good.vars);
-  assert.equal(parseTheme({ ...good, colorScheme: undefined }).colorScheme, "dark");
+// active: what GET /api/appearance returns in "active" (the theme's view)
+const neon = {
+  slug: "neon-night",
+  manifest: {
+    schema: 2, name: "Neon night", colorScheme: "dark",
+    vars: { "--bg": "#0e0b1f", "--radius": "14px" },
+    layout: { nav: "side", board: "grid", chat: "docked", card: "large" },
+    fx: ["stars", "glow"],
+  },
+};
+
+test("ZONES and EFFECTS match the Go lists, default first", () => {
+  assert.deepEqual(ZONES, {
+    nav: ["top", "side", "rail"], board: ["columns", "list", "grid"], chat: ["drawer", "docked", "floating"],
+    card: ["normal", "compact", "large"], density: ["normal", "compact", "airy"],
+  });
+  assert.deepEqual(EFFECTS, ["glow", "stars", "petals", "scanlines", "grain"]);
 });
 
-test("parseTheme refuses bad files with a readable message", () => {
-  const cases = [
-    ["{nope", /not valid JSON/],
-    [[], /JSON object/],
-    [{ ...good, schema: 2 }, /newer HobStack/],
-    [{ ...good, name: "" }, /no name/],
-    [{ ...good, name: "x".repeat(41) }, /longer than 40/],
-    [{ ...good, name: "default" }, /built-in/],
-    [{ ...good, colorScheme: "blue" }, /colorScheme/],
-    [{ ...good, vars: {} }, /no variables/],
-    [{ ...good, vars: { "--bg": "red" } }, /not a plain color/],
-    [{ ...good, vars: { "--bg": "url(http://x/a.png)" } }, /not a plain color/],
-    [{ ...good, vars: { "--bg": "#000; background: url(x)" } }, /not a plain color/],
-    [{ ...good, vars: { "--sans": "Comic Sans" } }, /Unknown variable --sans/],
-    [{ ...good, vars: { "--radius": "1em" } }, /12px/],
-  ];
-  for (const [input, re] of cases) assert.throws(() => parseTheme(input), re, JSON.stringify(input));
+test("mergeAppearance: no theme, no overrides = today's look", () => {
+  const m = mergeAppearance(null, {}, false);
+  assert.deepEqual(m.attrs, DEFAULT_ATTRS);
+  assert.deepEqual(m.vars, {});
+  assert.equal(m.colorScheme, "");
+  assert.deepEqual(mergeAppearance(undefined, undefined), m);
 });
 
-test("validValue", () => {
-  assert.ok(validValue("--bg", "#abc"));
-  assert.ok(validValue("--bg", "#AABBCCDD"));
-  assert.ok(validValue("--bg", "rgb(1, 2, 3)"));
-  assert.ok(!validValue("--bg", "rgba(1, 2, 3, 2)"));
-  assert.ok(!validValue("--bg", 5));
-  assert.ok(validValue("--radius", "0px"));
-  assert.ok(!validValue("--radius", "100px"));
+test("mergeAppearance: the theme's layout, vars and fx", () => {
+  const m = mergeAppearance(neon, {}, false);
+  assert.deepEqual(m.attrs, {
+    "data-nav": "side", "data-board": "grid", "data-chat": "docked", "data-card": "large", "data-density": "normal",
+    "data-fx": "glow stars", "data-theme": "neon-night",
+  });
+  assert.deepEqual(m.vars, { "--bg": "#0e0b1f", "--radius": "14px" });
+  assert.equal(m.colorScheme, "dark");
 });
 
-test("upsertTheme replaces by name, case-insensitive, sorted", () => {
-  const list = upsertTheme([{ name: "Zen", vars: {} }, { name: "neon", vars: { a: 1 } }], { name: "Neon", vars: { b: 2 } });
-  assert.deepEqual(list.map((t) => t.name), ["Neon", "Zen"]);
-  assert.deepEqual(list[0].vars, { b: 2 });
+test("mergeAppearance: overrides win over the theme", () => {
+  const m = mergeAppearance(neon, { nav: "rail", density: "airy", board: "columns" }, false);
+  assert.equal(m.attrs["data-nav"], "rail");
+  assert.equal(m.attrs["data-density"], "airy");
+  assert.equal(m.attrs["data-board"], "columns");
+  assert.equal(m.attrs["data-chat"], "docked"); // not overridden: from the theme
+});
+
+test("mergeAppearance: unknown values fall back", () => {
+  const bad = { slug: "x", manifest: { layout: { nav: "diagonal", board: "grid" }, fx: ["sparkles", "grain"] } };
+  const m = mergeAppearance(bad, { chat: "popup", card: 3 }, false);
+  assert.equal(m.attrs["data-nav"], "top");      // unknown in the theme -> default
+  assert.equal(m.attrs["data-board"], "grid");
+  assert.equal(m.attrs["data-chat"], "drawer");  // unknown override -> the theme's (none) -> default
+  assert.equal(m.attrs["data-card"], "normal");
+  assert.equal(m.attrs["data-fx"], "grain");     // unknown effect dropped
+  // an unknown override does not hide a valid theme choice
+  assert.equal(mergeAppearance(neon, { nav: "bogus" }).attrs["data-nav"], "side");
+  // unknown variables are dropped
+  const v = mergeAppearance({ slug: "y", manifest: { vars: { "--bg": "#000", "--evil": "#111", color: "red" } } }, {});
+  assert.deepEqual(v.vars, { "--bg": "#000" });
+});
+
+test("mergeAppearance: fx overrides turn effects on and off", () => {
+  assert.equal(mergeAppearance(neon, { fx: { stars: false } }).attrs["data-fx"], "glow");
+  assert.equal(mergeAppearance(neon, { fx: { petals: true } }).attrs["data-fx"], "glow stars petals");
+  assert.equal(mergeAppearance(null, { fx: { grain: true, glow: true, nope: true } }).attrs["data-fx"], "glow grain");
+  assert.equal(mergeAppearance(neon, { fx: { glow: false, stars: false } }).attrs["data-fx"], "");
+});
+
+test("mergeAppearance: forceDefault ignores the theme and the overrides", () => {
+  const m = mergeAppearance(neon, { nav: "rail", fx: { petals: true } }, true);
+  assert.deepEqual(m.attrs, DEFAULT_ATTRS);
+  assert.deepEqual(m.vars, {});
+  assert.equal(m.colorScheme, "");
+});
+
+test("mergeAppearance: font variables become font stacks, --shadow a box-shadow", () => {
+  const t = { slug: "f", manifest: {
+    fonts: [{ family: "Orbitron", file: "orbitron.woff2", use: "display" }],
+    vars: { "--display": "Orbitron", "--sans": "system-ui", "--mono": "monospace", "--shadow": "none" },
+  } };
+  const v = mergeAppearance(t, {}).vars;
+  assert.equal(v["--display"], '"Orbitron", system-ui, sans-serif');
+  assert.match(v["--sans"], /^system-ui, /);
+  assert.match(v["--mono"], /monospace$/);
+  assert.equal(v["--shadow"], "none");
+  assert.match(mergeAppearance({ slug: "f", manifest: { vars: { "--shadow": "deep" } } }, {}).vars["--shadow"], /rgba/);
+});
+
+test("fontFaceCSS", () => {
+  const css = fontFaceCSS("neon-night", [
+    { family: "Orbitron", file: "fonts/orbitron.woff2", weight: "400 900", use: "display" },
+    { family: "Plain", file: "plain.woff2" },
+  ]);
+  assert.match(css, /@font-face \{[^}]*font-family: "Orbitron";[^}]*src: url\("\/themes\/neon-night\/fonts\/orbitron\.woff2"\) format\("woff2"\);[^}]*font-weight: 400 900;/);
+  assert.match(css, /font-family: "Plain";[^}]*url\("\/themes\/neon-night\/plain\.woff2"\)/);
+  assert.doesNotMatch(css.split("Plain")[1], /font-weight/);
+  // anything outside the allowed characters is left out, never interpolated
+  assert.equal(fontFaceCSS("x", [{ family: 'Evil"}', file: "a.woff2" }]), "");
+  assert.equal(fontFaceCSS("x", [{ family: "Ok", file: 'a.woff2");x' }]), "");
+  assert.equal(fontFaceCSS("x", [{ family: "Ok", file: "../a.woff2" }]), "");
+  assert.equal(fontFaceCSS("X Y", [{ family: "Ok", file: "a.woff2" }]), "");
+  assert.doesNotMatch(fontFaceCSS("x", [{ family: "Ok", file: "a.woff2", weight: "400;}" }]), /400;/);
+  assert.equal(fontFaceCSS("x", null), "");
+});
+
+test("backgroundCSS", () => {
+  const css = backgroundCSS("sakura", { image: "bg.svg", opacity: 0.25, blur: 0, fit: "cover" });
+  assert.match(css, /url\("\/themes\/sakura\/bg\.svg"\)/);
+  assert.match(css, /opacity: 0\.25;/);
+  assert.match(css, /background-size: cover;/);
+  assert.doesNotMatch(css, /blur/);
+  const blurred = backgroundCSS("s", { image: "a/b.png", opacity: 1, blur: 8, fit: "tile" });
+  assert.match(blurred, /filter: blur\(8px\);/);
+  assert.match(blurred, /background-repeat: repeat;/);
+  assert.match(backgroundCSS("s", { image: "b.png", opacity: 0.5, fit: "contain" }), /background-size: contain;/);
+  // out of range numbers are clamped
+  assert.match(backgroundCSS("s", { image: "b.png", opacity: 7, blur: 99 }), /opacity: 1;[\s\S]*blur\(40px\)/);
+  assert.equal(backgroundCSS("s", { image: "https://x/a.png", opacity: 1 }), "");
+  assert.equal(backgroundCSS("s", { image: 'a.png")', opacity: 1 }), "");
+  assert.equal(backgroundCSS("s", null), "");
+});
+
+test("forcedDefault reads ?theme=default from the search or the hash", () => {
+  assert.equal(forcedDefault("?theme=default", "#/"), true);
+  assert.equal(forcedDefault("?a=1&theme=default", ""), true);
+  assert.equal(forcedDefault("", "#/settings?theme=default"), true);
+  assert.equal(forcedDefault("", "#/library/skill/add?project=1&theme=default"), true);
+  assert.equal(forcedDefault("?theme=neon", "#/"), false);
+  assert.equal(forcedDefault("", "#/p/1"), false);
+});
+
+test("withoutThemeParam drops theme=default from a query, keeps the rest", () => {
+  assert.equal(withoutThemeParam("?theme=default"), "");
+  assert.equal(withoutThemeParam("?a=1&theme=default"), "?a=1");
+  assert.equal(withoutThemeParam("#/settings?theme=default"), "#/settings");
+  assert.equal(withoutThemeParam("#/library/skill/add?project=1&theme=default"), "#/library/skill/add?project=1");
+  assert.equal(withoutThemeParam("#/p/1"), "#/p/1");
+  assert.equal(withoutThemeParam(""), "");
 });

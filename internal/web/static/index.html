@@ -7,6 +7,23 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="layouts.css">
+<script>
+// The last appearance (cached by js/theme.js) on <html> before the first paint, so a theme does not flash the
+// default look. ?theme=default (in the search or the hash) skips it.
+(function () {
+  try {
+    var forced = /[?&]theme=default(?:&|$)/;
+    if (forced.test(location.search) || forced.test(location.hash)) return;
+    var c = JSON.parse(localStorage.getItem("hobstack-appearance") || "null");
+    if (!c || typeof c !== "object") return;
+    var r = document.documentElement, k;
+    for (k in c.attrs || {}) if (/^data-[a-z]+$/.test(k) && typeof c.attrs[k] === "string") r.setAttribute(k, c.attrs[k]);
+    for (k in c.vars || {}) if (/^--[a-z0-9-]+$/.test(k) && typeof c.vars[k] === "string") r.style.setProperty(k, c.vars[k]);
+    if (c.colorScheme === "dark" || c.colorScheme === "light") r.style.setProperty("color-scheme", c.colorScheme);
+  } catch (e) { /* no storage or a broken cache: the default look until app.js loads the appearance */ }
+})();
+</script>
 <script type="module" src="js/app.js"></script>
 </head>
 <body>

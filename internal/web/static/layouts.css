@@ -1,0 +1,24 @@
+/* layouts.css: the layout variants and effects of the appearance (themes). Loaded after app.css; a theme's own
+   theme.css comes after this file (js/theme.js puts it there), so a theme can override anything here.
+
+   js/theme.js writes the active variants as attributes on <html>:
+     data-nav     top | side | rail            (the navigation; --nav-w and --topbar-h follow it)
+     data-board   columns | list | grid        (the board's columns)
+     data-chat    drawer | docked | floating   (the agent panel)
+     data-card    normal | compact | large     (the task card)
+     data-density normal | compact | airy      (scales --sp-1..--sp-4 from app.css)
+     data-fx      a list of: glow stars petals scanlines grain
+     data-theme   the active theme's slug ("default" without a theme)
+   The first variant of each zone is today's look and has no rules here: with no theme and no overrides the app
+   looks exactly as app.css draws it. Under 1100 px of window width nav falls back to top and chat to drawer.
+
+   Layout variables (defaults in app.css :root): --topbar-h (the top bar's height, the sticky offsets follow it),
+   --nav-w (the room taken on the left by a side / rail navigation: .view's padding, the fixed panels),
+   --sp-1..--sp-4 (density). */
+
+/* ?theme=default: the Default look for this page load, with the way back to it for good */
+.theme-default-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 79; /* over the modals (up to 75), under the toast (80) */
+  display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 16px; border-radius: 12px;
+  background: var(--deep); border: 1px solid var(--amber-line); box-shadow: 0 12px 34px rgba(0, 0, 0, .45);
+  font-size: 13.5px; color: var(--soft); white-space: nowrap; max-width: calc(100vw - 32px); }
+.theme-default-bar strong { color: var(--text); font-weight: 650; }

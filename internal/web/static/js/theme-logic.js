@@ -1,9 +1,22 @@
-// theme-logic.js: the pure part of themes (no DOM, tested in scripts/jstest/theme.test.mjs).
-// A theme file is JSON: {"schema": 1, "name": "...", "colorScheme": "dark"|"light", "vars": {"--bg": "#0e0b1f", ...}}.
-// Only the palette variables of app.css can be set, and only to plain colors or a radius, so an imported
-// file cannot inject CSS (no url(), no expressions, no other properties).
+// theme-logic.js: the pure part of themes and appearance (no DOM, tested in scripts/jstest/theme.test.mjs).
+// Themes are checked by the server (internal/themes is the only validator); here the active theme and the
+// user's overrides are merged into the attributes and variables put on <html>, and the CSS text for the
+// theme's fonts and background is built. Every value that goes into CSS text is checked again against a
+// narrow character set, so a hand-edited cache or app.json cannot inject anything.
 
-// THEME_VARS: the variables a theme may set (the palette in app.css :root)
+// ZONES: the variants of each layout zone, the first one = today's look (the same lists as themes.Zones in Go)
+export const ZONES = {
+  nav: ["top", "side", "rail"],
+  board: ["columns", "list", "grid"],
+  chat: ["drawer", "docked", "floating"],
+  card: ["normal", "compact", "large"],
+  density: ["normal", "compact", "airy"],
+};
+
+// EFFECTS: the decorative effects, in the order they are written in data-fx (themes.Effects in Go)
+export const EFFECTS = ["glow", "stars", "petals", "scanlines", "grain"];
+
+// THEME_VARS: the variables a theme may set (themes.Vars in Go)
 export const THEME_VARS = [
   "--deep", "--bg", "--col", "--card", "--card-hi", "--line", "--line-2",
   "--text", "--soft", "--muted", "--dim",
@@ -11,52 +24,127 @@ export const THEME_VARS = [
   "--teal", "--teal-bg", "--teal-line",
   "--red", "--red-bg", "--green", "--blue", "--purple",
   "--me", "--them", "--radius",
+  "--sans", "--display", "--mono", "--radius-sm", "--border-w", "--shadow", "--glow",
 ];
 
-const MAX_NAME = 40;
-const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-// rgb()/rgba() with numbers only: "rgba(255, 62, 165, .14)"
-const RGB = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)$/i;
-const RADIUS = /^\d{1,2}px$/;
+// the font stacks behind a theme's family, and the system families a font variable may name
+const FALLBACK = { "--mono": "ui-monospace, monospace" };
+const SYSTEM_FONTS = {
+  "system-ui": 'system-ui, -apple-system, "Segoe UI", sans-serif',
+  serif: "ui-serif, Georgia, serif",
+  monospace: "ui-monospace, monospace",
+  rounded: 'ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif',
+};
+// --shadow is a preset name in theme.json; on the page it is a box-shadow value
+const SHADOWS = { none: "none", soft: "0 4px 14px rgba(0, 0, 0, .18)", deep: "0 12px 34px rgba(0, 0, 0, .45)" };
 
-// validValue: a color for every variable, a length in px (0-99) for --radius
-export function validValue(name, value) {
-  if (typeof value !== "string") return false;
-  const v = value.trim();
-  if (name === "--radius") return RADIUS.test(v);
-  return HEX.test(v) || RGB.test(v);
+const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/;
+const SLUG = /^[a-z0-9-]{1,40}$/;
+const FILE = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?$/;
+const WEIGHT = /^\d{3}(?: \d{3})?$/;
+
+function pick(zone, ...candidates) {
+  return candidates.find((v) => ZONES[zone].includes(v)) || ZONES[zone][0];
 }
 
-// parseTheme: checks a theme file (text or an already parsed object); returns {name, colorScheme, vars}
-// with the values trimmed, or throws an Error whose message can be shown as is.
-export function parseTheme(input) {
-  let t = input;
-  if (typeof input === "string") {
-    if (input.length > 64 * 1024) throw new Error("The theme file is too large (max 64 KB).");
-    try { t = JSON.parse(input); } catch { throw new Error("The theme file is not valid JSON."); }
+// themeVars: the manifest's variables as they go on <html> (font names -> stacks, shadow presets -> values)
+function themeVars(manifest) {
+  const families = new Set((manifest.fonts || []).map((f) => f && f.family).filter((f) => typeof f === "string" && FAMILY.test(f)));
+  const out = {};
+  for (const [k, raw] of Object.entries(manifest.vars || {})) {
+    if (!THEME_VARS.includes(k) || typeof raw !== "string") continue;
+    const v = raw.trim();
+    if (k === "--sans" || k === "--display" || k === "--mono") {
+      if (SYSTEM_FONTS[v]) out[k] = SYSTEM_FONTS[v];
+      else if (families.has(v)) out[k] = `"${v}", ${FALLBACK[k] || "system-ui, sans-serif"}`;
+    } else if (k === "--shadow") {
+      if (SHADOWS[v]) out[k] = SHADOWS[v];
+    } else {
+      out[k] = v;
+    }
   }
-  if (!t || typeof t !== "object" || Array.isArray(t)) throw new Error("The theme file must be a JSON object.");
-  if (t.schema !== 1) throw new Error("This theme needs a newer HobStack (schema must be 1).");
-  const name = typeof t.name === "string" ? t.name.trim() : "";
-  if (!name) throw new Error("The theme has no name.");
-  if (name.length > MAX_NAME) throw new Error(`The theme name is longer than ${MAX_NAME} characters.`);
-  if (name.toLowerCase() === "default") throw new Error('"Default" is the built-in theme; pick another name.');
-  const colorScheme = t.colorScheme === undefined ? "dark" : t.colorScheme;
-  if (colorScheme !== "dark" && colorScheme !== "light") throw new Error('colorScheme must be "dark" or "light".');
-  if (!t.vars || typeof t.vars !== "object" || Array.isArray(t.vars)) throw new Error("The theme has no vars.");
-  const vars = {};
-  for (const [k, v] of Object.entries(t.vars)) {
-    if (!THEME_VARS.includes(k)) throw new Error(`Unknown variable ${k}.`);
-    if (!validValue(k, v)) throw new Error(`${k}: "${String(v).slice(0, 40)}" is not a plain color` + (k === "--radius" ? " (use e.g. 12px)." : " (use #rrggbb or rgba(...))."));
-    vars[k] = v.trim();
-  }
-  if (!Object.keys(vars).length) throw new Error("The theme sets no variables.");
-  return { name, colorScheme, vars };
+  return out;
 }
 
-// upsertTheme: the stored list with the theme added, or replacing the one with the same name (case-insensitive)
-export function upsertTheme(list, theme) {
-  const out = (list || []).filter((t) => t.name.toLowerCase() !== theme.name.toLowerCase());
-  out.push(theme);
-  return out.sort((a, b) => a.name.localeCompare(b.name));
+// mergeAppearance: active = the theme as GET /api/appearance returns it ({slug, manifest}) or null for Default;
+// overrides = the user's choices ({nav?, board?, chat?, card?, density?, fx?: {effect: on}}).
+// An override wins over the theme; an unknown value counts as missing, so the zone falls back to the theme's
+// choice and then to the default. forceDefault (?theme=default) ignores both.
+// Returns {attrs: {"data-nav": ...}, vars: {"--bg": ...}, colorScheme: "dark" | "light" | "" (= app.css's)}.
+export function mergeAppearance(active, overrides, forceDefault = false) {
+  const manifest = (!forceDefault && active && active.manifest) || {};
+  const over = (!forceDefault && overrides) || {};
+  const layout = manifest.layout || {};
+  const attrs = {};
+  for (const zone of Object.keys(ZONES)) attrs["data-" + zone] = pick(zone, over[zone], layout[zone]);
+
+  const fx = new Set(Array.isArray(manifest.fx) ? manifest.fx : []);
+  for (const [name, on] of Object.entries(over.fx || {})) {
+    if (on) fx.add(name); else fx.delete(name);
+  }
+  attrs["data-fx"] = EFFECTS.filter((e) => fx.has(e)).join(" ");
+
+  const slug = !forceDefault && active && typeof active.slug === "string" && SLUG.test(active.slug) ? active.slug : "default";
+  attrs["data-theme"] = slug;
+  const scheme = manifest.colorScheme === "light" || manifest.colorScheme === "dark" ? manifest.colorScheme : "";
+  return { attrs, vars: themeVars(manifest), colorScheme: active && !forceDefault ? scheme : "" };
+}
+
+// themeURL: /themes/<slug>/<file>, or "" when either has a character outside the allowed set
+export function themeURL(slug, file) {
+  if (typeof slug !== "string" || typeof file !== "string" || !SLUG.test(slug) || !FILE.test(file) || file.includes("..")) return "";
+  return `/themes/${slug}/${file}`;
+}
+
+// fontFaceCSS: one @font-face per font of the theme (fonts are woff2 files in the theme folder)
+export function fontFaceCSS(slug, fonts) {
+  if (!Array.isArray(fonts)) return "";
+  const out = [];
+  for (const f of fonts) {
+    if (!f || typeof f.family !== "string" || !FAMILY.test(f.family)) continue;
+    const url = themeURL(slug, f.file);
+    if (!url) continue;
+    const weight = typeof f.weight === "string" && WEIGHT.test(f.weight) ? ` font-weight: ${f.weight};` : "";
+    out.push(`@font-face { font-family: "${f.family}"; src: url("${url}") format("woff2");${weight} font-display: swap; }`);
+  }
+  return out.join("\n");
+}
+
+function clamp(n, lo, hi) {
+  const x = Number(n);
+  return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : lo;
+}
+
+// backgroundCSS: the theme's image as a fixed layer behind the page (html::before, under the content;
+// body::before / ::after are left for the effects). blur grows the layer so its edges stay outside the window.
+export function backgroundCSS(slug, bg) {
+  if (!bg) return "";
+  const url = themeURL(slug, bg.image);
+  if (!url) return "";
+  const opacity = clamp(bg.opacity, 0, 1);
+  const blur = Math.round(clamp(bg.blur, 0, 40));
+  const fit = bg.fit === "contain" || bg.fit === "tile" ? bg.fit : "cover";
+  const size = fit === "tile" ? "background-size: auto; background-repeat: repeat;"
+    : `background-size: ${fit}; background-repeat: no-repeat;`;
+  return `html::before { content: ""; position: fixed; inset: ${blur ? -2 * blur : 0}px; z-index: -1; pointer-events: none;` +
+    ` background-image: url("${url}"); background-position: center; ${size} opacity: ${opacity};` +
+    (blur ? ` filter: blur(${blur}px);` : "") + " }";
+}
+
+// forcedDefault: the page was opened with ?theme=default (in the address's search or in the hash's query)
+export function forcedDefault(search, hash) {
+  const has = (q) => new URLSearchParams(q).get("theme") === "default";
+  const h = String(hash || "");
+  const qi = h.indexOf("?");
+  return has(String(search || "").replace(/^\?/, "")) || (qi >= 0 && has(h.slice(qi + 1)));
+}
+
+// withoutThemeParam: a search ("?a=1&theme=default") or a hash ("#/settings?theme=default") without
+// theme=default; the other parameters stay as they were written
+export function withoutThemeParam(s) {
+  const str = String(s || "");
+  const qi = str.indexOf("?");
+  if (qi < 0) return str;
+  const rest = str.slice(qi + 1).split("&").filter((p) => p && p !== "theme=default");
+  return str.slice(0, qi) + (rest.length ? "?" + rest.join("&") : "");
 }
