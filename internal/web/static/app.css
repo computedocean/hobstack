@@ -1860,6 +1860,45 @@ pre.upd-error, pre.upd-note { font: 12px/1.5 var(--mono); background: var(--deep
 .upd-card .upd-new { background: var(--amber-bg); }
 .upd-card .upd-ok { background: var(--teal-bg); color: var(--teal); }
 .upd-skipped { background: var(--card); color: var(--muted); }
+
+/* Settings > Appearance (appearance-settings.js): theme cards, the zone tiles, the effect switches */
+.ap-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.ap-head .set-sub { margin: 0; }
+.ap-import-panel { display: grid; gap: 2px; padding: 6px; min-width: 240px; }
+.ap-import-item { height: auto; width: 100%; padding: 7px 10px; display: grid; justify-content: start; justify-items: start; gap: 0; text-align: left; }
+.ap-import-item > span:first-child { color: var(--text); font-weight: 600; }
+.ap-import-item .hint { font-size: 12px; }
+.ap-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.ap-theme { display: grid; grid-template-rows: 1fr auto; border: 1px solid var(--line); border-radius: 11px; background: var(--bg); overflow: hidden; min-width: 0; }
+.ap-theme:hover { border-color: var(--line-2); }
+.ap-theme.on { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
+.ap-theme-pick { display: grid; align-content: start; gap: 3px; padding: 10px 10px 4px; background: none; border: 0; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; min-width: 0; }
+.ap-theme-pick:disabled { cursor: default; }
+.ap-theme-pick:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; border-radius: 10px; }
+.ap-preview, .ap-swatches { width: 100%; aspect-ratio: 16 / 9; border-radius: 7px; border: 1px solid var(--line); margin-bottom: 6px; }
+.ap-preview { object-fit: cover; display: block; background: var(--deep); }
+.ap-swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 16px; place-items: center; }
+.ap-swatch { width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(127, 127, 127, .35); }
+.ap-theme-name { font-weight: 600; display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.ap-current { font-size: 11px; font-weight: 600; color: var(--amber); background: var(--amber-bg); padding: 0 7px; border-radius: 999px; }
+.ap-theme-author { font-size: 12px; }
+.ap-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.ap-label { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--card); padding: 1px 7px; border-radius: 6px; }
+.ap-label.css { color: var(--purple); }
+.ap-theme-actions { display: flex; gap: 14px; padding: 6px 10px 10px; font-size: 13px; }
+.ap-theme-actions .link-btn { color: var(--muted); text-decoration: none; }
+.ap-theme-actions .link-btn:hover { color: var(--text); text-decoration: underline; }
+.ap-theme-actions .ap-remove:hover { color: var(--red); }
+.set-row.ap-zone { flex-direction: column; align-items: stretch; gap: var(--sp-2); }
+.ap-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 9px; max-width: 560px; }
+.ap-tiles .seg-btn { display: grid; justify-items: center; gap: 4px; padding: 8px 6px 6px; font-size: 12px; border-left: 1px solid var(--line-2); min-width: 0; }
+.ap-tiles .seg-btn:first-child { border-left: 0; }
+.ap-tiles .seg-btn > span { overflow-wrap: anywhere; text-align: center; line-height: 1.3; }
+.ap-tiles .seg-btn:hover:not(:disabled):not(.active) { color: var(--soft); background: var(--card); }
+.ap-tiles .seg-btn.active { background: var(--amber-bg); color: var(--amber); }
+.ap-schematic { display: block; }
+.ap-seg:not(.ap-tiles) .seg-btn { white-space: nowrap; }
 @media (max-width: 760px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .settings-nav { position: static; display: flex; flex-wrap: wrap; gap: 4px; }

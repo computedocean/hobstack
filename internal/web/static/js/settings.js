@@ -3,6 +3,7 @@ import { globalCommands } from "./commands.js";
 import { accountsSettings } from "./accounts.js";
 import { updateSettings } from "./update.js";
 import { generalSettings, interfaceSettings, notificationSettings } from "./app-settings.js";
+import { appearanceSettings } from "./appearance-settings.js";
 
 // settingsView: the app's settings, one section at a time, picked from the menu on the left
 // (#/settings/<section>; #/settings = General). Switching sections changes the address through
@@ -10,6 +11,7 @@ import { generalSettings, interfaceSettings, notificationSettings } from "./app-
 export const SETTINGS_SECTIONS = [
   ["general", "General", generalSettings],
   ["interface", "Interface", interfaceSettings],
+  ["appearance", "Appearance", appearanceSettings],
   ["notifications", "Notifications", notificationSettings],
   ["accounts", "Claude accounts", accountsSettings],
   ["commands", "Commands", globalCommands],

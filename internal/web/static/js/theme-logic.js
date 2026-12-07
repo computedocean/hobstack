@@ -101,19 +101,23 @@ export function mergeAppearance(active, overrides, forceDefault = false) {
   return { attrs, vars: themeVars(manifest), colorScheme: isObject(active) && !forceDefault ? scheme : "" };
 }
 
-// themeURL: /themes/<slug>/<file>, or "" when either has a character outside the allowed set
-export function themeURL(slug, file) {
+const REV = /^[0-9a-f]{1,64}$/;
+
+// themeURL: /themes/<slug>/<file>, or "" when either has a character outside the allowed set. rev (the theme's
+// rev from the API, changes on re-import) is added as ?v=<rev> so the browser does not keep the old file.
+export function themeURL(slug, file, rev = "") {
   if (typeof slug !== "string" || typeof file !== "string" || !SLUG.test(slug) || !FILE.test(file) || file.includes("..")) return "";
-  return `/themes/${slug}/${file}`;
+  const v = typeof rev === "string" && REV.test(rev) ? `?v=${rev}` : "";
+  return `/themes/${slug}/${file}${v}`;
 }
 
 // fontFaceCSS: one @font-face per font of the theme (fonts are woff2 files in the theme folder)
-export function fontFaceCSS(slug, fonts) {
+export function fontFaceCSS(slug, fonts, rev = "") {
   if (!Array.isArray(fonts)) return "";
   const out = [];
   for (const f of fonts) {
     if (!f || typeof f.family !== "string" || !FAMILY.test(f.family)) continue;
-    const url = themeURL(slug, f.file);
+    const url = themeURL(slug, f.file, rev);
     if (!url) continue;
     const weight = typeof f.weight === "string" && WEIGHT.test(f.weight) ? ` font-weight: ${f.weight};` : "";
     out.push(`@font-face { font-family: "${f.family}"; src: url("${url}") format("woff2");${weight} font-display: swap; }`);
@@ -128,9 +132,9 @@ function clamp(n, lo, hi) {
 
 // backgroundCSS: the theme's image as a fixed layer behind the page (html::before, under the content;
 // body::before / ::after are left for the effects). blur grows the layer so its edges stay outside the window.
-export function backgroundCSS(slug, bg) {
+export function backgroundCSS(slug, bg, rev = "") {
   if (!bg) return "";
-  const url = themeURL(slug, bg.image);
+  const url = themeURL(slug, bg.image, rev);
   if (!url) return "";
   const opacity = clamp(bg.opacity, 0, 1);
   const blur = Math.round(clamp(bg.blur, 0, 40));
@@ -158,4 +162,30 @@ export function withoutThemeParam(s) {
   if (qi < 0) return str;
   const rest = str.slice(qi + 1).split("&").filter((p) => p && p !== "theme=default");
   return str.slice(0, qi) + (rest.length ? "?" + rest.join("&") : "");
+}
+
+// themeSlug: the folder name the server gives a theme, from its name (themes.Slug in Go): lower-case letters
+// and digits, any run of other characters = one "-", at most 40. Settings uses it to ask before replacing.
+export function themeSlug(name) {
+  let out = "";
+  let dash = false;
+  for (const ch of String(name || "").toLowerCase()) {
+    if ((ch >= "a" && ch <= "z") || (ch >= "0" && ch <= "9")) {
+      if (dash && out) out += "-";
+      dash = false;
+      out += ch;
+    } else dash = true;
+  }
+  return out.length > 40 ? out.slice(0, 40).replace(/-+$/, "") : out;
+}
+
+// themeJSONPath: which of an upload's relative paths is its theme.json: at the top, or under the one folder
+// that holds everything (the server strips that folder the same way); "" when there is none
+export function themeJSONPath(paths) {
+  const list = (paths || []).map((p) => String(p).replace(/\\/g, "/"));
+  if (list.includes("theme.json")) return "theme.json";
+  const tops = new Set(list.map((p) => (p.indexOf("/") > 0 ? p.slice(0, p.indexOf("/")) : "")));
+  if (tops.size !== 1 || tops.has("")) return "";
+  const p = [...tops][0] + "/theme.json";
+  return list.includes(p) ? p : "";
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ZONES, EFFECTS, mergeAppearance, fontFaceCSS, backgroundCSS, forcedDefault, withoutThemeParam, THEME_VARS } from "../../internal/web/static/js/theme-logic.js";
+import { ZONES, EFFECTS, mergeAppearance, fontFaceCSS, backgroundCSS, themeURL, forcedDefault, withoutThemeParam, THEME_VARS, themeSlug, themeJSONPath } from "../../internal/web/static/js/theme-logic.js";
 
 const DEFAULT_ATTRS = {
   "data-nav": "top", "data-board": "columns", "data-chat": "drawer", "data-card": "normal", "data-density": "normal",
@@ -151,6 +151,14 @@ test("backgroundCSS", () => {
   assert.equal(backgroundCSS("s", null), "");
 });
 
+test("the theme's rev is a cache-buster on its file URLs", () => {
+  assert.equal(themeURL("neon", "theme.css", "ab12cd"), "/themes/neon/theme.css?v=ab12cd");
+  assert.equal(themeURL("neon", "theme.css"), "/themes/neon/theme.css");
+  assert.equal(themeURL("neon", "theme.css", '1")x'), "/themes/neon/theme.css"); // a strange rev is left out
+  assert.match(fontFaceCSS("n", [{ family: "Ok", file: "a.woff2" }], "ff00"), /url\("\/themes\/n\/a\.woff2\?v=ff00"\)/);
+  assert.match(backgroundCSS("n", { image: "bg.svg", opacity: 1 }, "ff00"), /url\("\/themes\/n\/bg\.svg\?v=ff00"\)/);
+});
+
 test("forcedDefault reads ?theme=default from the search or the hash", () => {
   assert.equal(forcedDefault("?theme=default", "#/"), true);
   assert.equal(forcedDefault("?a=1&theme=default", ""), true);
@@ -167,4 +175,20 @@ test("withoutThemeParam drops theme=default from a query, keeps the rest", () =>
   assert.equal(withoutThemeParam("#/library/skill/add?project=1&theme=default"), "#/library/skill/add?project=1");
   assert.equal(withoutThemeParam("#/p/1"), "#/p/1");
   assert.equal(withoutThemeParam(""), "");
+});
+
+test("themeSlug matches themes.Slug in Go", () => {
+  assert.equal(themeSlug("Neon night"), "neon-night");
+  assert.equal(themeSlug("  My -- Theme!! 2 "), "my-theme-2");
+  assert.equal(themeSlug("Ünïcode"), "n-code");
+  assert.equal(themeSlug("!!!"), "");
+  assert.equal(themeSlug("a".repeat(39) + " b"), "a".repeat(39));
+});
+
+test("themeJSONPath finds theme.json at the top or in the one folder", () => {
+  assert.equal(themeJSONPath(["theme.json", "bg.svg"]), "theme.json");
+  assert.equal(themeJSONPath(["Neon/theme.json", "Neon/fonts/a.woff2"]), "Neon/theme.json");
+  assert.equal(themeJSONPath(["A/theme.json", "B/theme.json"]), "");
+  assert.equal(themeJSONPath(["A/x/theme.json"]), "");
+  assert.equal(themeJSONPath([]), "");
 });

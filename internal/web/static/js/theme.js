@@ -54,8 +54,9 @@ export function applyAppearance(state, { cache = true } = {}) {
   const active = FORCED ? null : state?.active || null;
   const merged = mergeAppearance(active, state?.overrides, FORCED);
   const m = active?.manifest || {};
-  const assets = active ? [fontFaceCSS(active.slug, m.fonts), backgroundCSS(active.slug, m.background)].filter(Boolean).join("\n") : "";
-  const cssHref = active?.customCss ? themeURL(active.slug, m.css || "theme.css") : "";
+  const rev = active?.rev || ""; // changes on re-import: the new files replace the cached ones on an open page
+  const assets = active ? [fontFaceCSS(active.slug, m.fonts, rev), backgroundCSS(active.slug, m.background, rev)].filter(Boolean).join("\n") : "";
+  const cssHref = active?.customCss ? themeURL(active.slug, m.css || "theme.css", rev) : "";
   paint(merged, assets, cssHref);
   if (cache && !FORCED) {
     try {

@@ -128,6 +128,34 @@ func TestThemesAPIImportListDelete(t *testing.T) {
 	}
 }
 
+// rev: in the list and on the active theme, and it changes when the theme is imported again with another theme.css
+func TestThemeRevChangesOnReimport(t *testing.T) {
+	e := themeEnv(t)
+	manifest := `{"schema":2,"name":"Styled","css":"theme.css"}`
+	importCSS := func(css string) string {
+		code, raw := uploadTheme(t, e, [][3]string{{"files", "Styled/theme.json", manifest}, {"files", "Styled/theme.css", css}})
+		if code != http.StatusOK {
+			t.Fatalf("import: %d %s", code, raw)
+		}
+		var v map[string]any
+		json.Unmarshal(raw, &v)
+		return v["rev"].(string)
+	}
+	first := importCSS(".x { color: red }")
+	if code, raw := e.do(t, "PUT", "/api/appearance", map[string]any{"theme": "styled"}); code != http.StatusOK {
+		t.Fatalf("activate: %d %s", code, raw)
+	}
+	active := getAppearance(t, e)["active"].(map[string]any)
+	if first == "" || active["rev"] != first {
+		t.Fatalf("rev %q, active %v", first, active["rev"])
+	}
+	second := importCSS(".x { color: blue }")
+	active = getAppearance(t, e)["active"].(map[string]any)
+	if second == first || active["rev"] != second {
+		t.Fatalf("rev after re-import: %q (was %q), active %v", second, first, active["rev"])
+	}
+}
+
 func TestThemesUploadTooBig(t *testing.T) {
 	e := themeEnv(t)
 	code, _ := uploadTheme(t, e, [][3]string{{"json", "big.json", strings.Repeat("x", 13<<20)}})

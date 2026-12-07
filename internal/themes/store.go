@@ -3,6 +3,7 @@ package themes
 import (
 	"archive/zip"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -44,7 +45,8 @@ type Theme struct {
 	Slug      string
 	Builtin   bool
 	Manifest  *Manifest
-	CustomCSS bool // the theme ships a stylesheet
+	CustomCSS bool   // the theme ships a stylesheet
+	Rev       string // changes when the theme is imported again (the page adds it to the file URLs as a cache-buster)
 }
 
 // Store keeps the imported themes in dir/<slug>/ and reads the built-in ones from an FS.
@@ -144,7 +146,29 @@ func (s *Store) load(slug string) (*Theme, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Theme{Slug: slug, Builtin: builtin, Manifest: m, CustomCSS: m.CSS != ""}, nil
+	return &Theme{Slug: slug, Builtin: builtin, Manifest: m, CustomCSS: m.CSS != "", Rev: s.rev(slug, builtin, raw, m)}, nil
+}
+
+// rev: a short hash of theme.json and theme.css, plus the folder's time for an imported theme (an import writes
+// a new folder, so a changed font or image changes it too). Built-in themes change only with the binary.
+func (s *Store) rev(slug string, builtin bool, manifest []byte, m *Manifest) string {
+	h := sha256.New()
+	h.Write(manifest)
+	if m.CSS != "" {
+		var css []byte
+		if builtin {
+			css, _ = fs.ReadFile(s.builtin, slug+"/"+m.CSS)
+		} else {
+			css, _ = os.ReadFile(filepath.Join(s.dir, slug, filepath.FromSlash(m.CSS)))
+		}
+		h.Write(css)
+	}
+	if !builtin {
+		if st, err := os.Stat(filepath.Join(s.dir, slug)); err == nil {
+			fmt.Fprintf(h, "|%d", st.ModTime().UnixNano())
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
 // Get returns one theme by slug.
@@ -355,7 +379,7 @@ func (s *Store) ImportFiles(files map[string][]byte) (*Theme, error) {
 	if err := s.write(slug, files); err != nil {
 		return nil, err
 	}
-	return &Theme{Slug: slug, Manifest: m, CustomCSS: m.CSS != ""}, nil
+	return &Theme{Slug: slug, Manifest: m, CustomCSS: m.CSS != "", Rev: s.rev(slug, false, raw, m)}, nil
 }
 
 // stripTop removes the one folder that holds everything, when theme.json is not at the top.

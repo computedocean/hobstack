@@ -78,10 +78,11 @@ type themeView struct {
 	CustomCSS  bool             `json:"customCss"`
 	Manifest   *themes.Manifest `json:"manifest"`
 	PreviewURL string           `json:"previewUrl"`
+	Rev        string           `json:"rev"` // changes on re-import; the page adds ?v=<rev> to the theme's file URLs
 }
 
 func viewTheme(t themes.Theme) themeView {
-	v := themeView{Slug: t.Slug, Builtin: t.Builtin, CustomCSS: t.CustomCSS, Manifest: t.Manifest}
+	v := themeView{Slug: t.Slug, Builtin: t.Builtin, CustomCSS: t.CustomCSS, Manifest: t.Manifest, Rev: t.Rev}
 	if t.Manifest != nil && t.Manifest.Preview != "" {
 		v.PreviewURL = "/themes/" + url.PathEscape(t.Slug) + "/" + t.Manifest.Preview
 	}

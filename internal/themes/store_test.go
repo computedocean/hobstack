@@ -124,6 +124,32 @@ func TestImportReplaces(t *testing.T) {
 	}
 }
 
+// the rev changes when theme.css changes on a re-import (theme.json the same), and stays put between reads
+func TestRevChangesOnReimport(t *testing.T) {
+	s := newStore(t)
+	first, err := s.ImportFiles(goodFiles())
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, _ := s.Get("my-theme")
+	if first.Rev == "" || again.Rev != first.Rev {
+		t.Fatalf("rev %q then %q", first.Rev, again.Rev)
+	}
+	f := goodFiles()
+	f["theme.css"] = []byte(`body{color:red}`)
+	second, err := s.ImportFiles(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Rev == first.Rev {
+		t.Fatal("rev must change on re-import")
+	}
+	b, _ := s.Get("sakura")
+	if b.Rev == "" {
+		t.Fatal("built-in themes have a rev too")
+	}
+}
+
 func TestImportRefuses(t *testing.T) {
 	big := bytes.Repeat([]byte("a"), 3<<20)
 	with := func(k string, v []byte) map[string][]byte {
