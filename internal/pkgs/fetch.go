@@ -15,7 +15,7 @@ import (
 const (
 	manifestFile  = "hobstack.json"
 	readmeFile    = "README.md"
-	maxReadmeSize = 256 << 10
+	MaxReadmeBytes = 256 << 10 // a larger README is left out when fetching, and refused when sharing
 	maxShotSize   = 2 << 20
 )
 
@@ -44,7 +44,7 @@ func (f *Fetcher) Latest(ctx context.Context, src Source) (string, error) {
 
 // GitHub reads hobstack.json, README.md and the screenshot of the package at commit sha, and writes
 // them into destDir (nothing else is downloaded). A missing hobstack.json or an invalid one is an error;
-// the README and the screenshot are optional, and a screenshot over 2 MB is ignored.
+// the README and the screenshot are optional, and a README over 256 KB or a screenshot over 2 MB is ignored.
 func (f *Fetcher) GitHub(ctx context.Context, src Source, sha, destDir string) (*Fetched, error) {
 	file := func(name string) string { return path.Join(src.Path, name) } // Path "" gives just the name
 
@@ -68,14 +68,15 @@ func (f *Fetcher) GitHub(ctx context.Context, src Source, sha, destDir string) (
 		return nil, err
 	}
 
-	readme, err := f.Remote.RawFile(ctx, src.Repo, sha, file(readmeFile), maxReadmeSize)
+	readme, err := f.Remote.RawFile(ctx, src.Repo, sha, file(readmeFile), MaxReadmeBytes)
 	switch {
 	case err == nil:
 		out.Readme = readme
 		if err := writeIn(root, readmeFile, readme); err != nil {
 			return nil, err
 		}
-	case errors.Is(err, skillsrc.ErrNotFound):
+	case errors.Is(err, skillsrc.ErrNotFound), errors.Is(err, skillsrc.ErrTooLarge):
+		// no README, or one over 256 KB: the package is shown without it
 	default:
 		return nil, err
 	}
@@ -126,14 +127,15 @@ func ReadFolder(dir, destDir string) (*Fetched, error) {
 		return nil, err
 	}
 
-	readme, err := readRegular(src, readmeFile, maxReadmeSize)
+	readme, err := readRegular(src, readmeFile, MaxReadmeBytes)
 	switch {
 	case err == nil:
 		out.Readme = readme
 		if err := writeIn(root, readmeFile, readme); err != nil {
 			return nil, err
 		}
-	case errors.Is(err, os.ErrNotExist):
+	case errors.Is(err, os.ErrNotExist), errors.Is(err, skillsrc.ErrTooLarge):
+		// no README, or one over 256 KB: the package is shown without it
 	default:
 		return nil, err
 	}

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"hobstack/internal/config"
 	"hobstack/internal/skillsrc"
 	"hobstack/internal/store"
 )
@@ -217,6 +218,48 @@ func TestCheckUpdates(t *testing.T) {
 	}
 	if got, _ = st.GetPackage(p.ID); got.CheckedAt == nil || !got.CheckedAt.Equal(later) {
 		t.Errorf("checked_at should move to %v: %+v", later, got.CheckedAt)
+	}
+}
+
+// A latest manifest this build cannot parse (it needs a newer HobStack) still records the check, the commit and
+// its version, so the next check does not download it again.
+func TestCheckUpdatesUnparsableLatest(t *testing.T) {
+	old := config.Version
+	t.Cleanup(func() { config.Version = old })
+	config.Version = "1.0.0"
+	var manifests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/hobstack.json"):
+			manifests.Add(1)
+			w.Write([]byte(strings.Replace(miniManifest, `"1.0.0"`, `"2.0.0","minHobstack":"99.0.0"`, 1)))
+		case strings.HasPrefix(r.URL.Path, "/api/"):
+			w.Write([]byte(`[{"sha":"def5678"}]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	rm := skillsrc.NewRemote()
+	rm.RawURL, rm.APIURL = srv.URL+"/raw", srv.URL+"/api"
+	f := &Fetcher{Remote: rm}
+
+	st := openTestStore(t)
+	p := &store.Package{Source: "github", Repo: "o/r", Path: "team", Version: "1.0.0", Name: "Mini", Ref: "abc1234"}
+	if err := st.AddPackage(p); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	if err := CheckUpdates(context.Background(), st, f, now); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.GetPackage(p.ID)
+	if got.CheckedAt == nil || got.Latest != "def5678" || got.LatestVersion != "2.0.0" {
+		t.Fatalf("not recorded: %+v", got)
+	}
+	// a day later the commit is the same: no new download
+	if err := CheckUpdates(context.Background(), st, f, now.Add(25*time.Hour)); err != nil || manifests.Load() != 1 {
+		t.Fatalf("downloaded again: %v %d", err, manifests.Load())
 	}
 }
 

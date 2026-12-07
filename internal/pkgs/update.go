@@ -2,6 +2,7 @@ package pkgs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"path"
@@ -70,7 +71,14 @@ func latestOf(ctx context.Context, f *Fetcher, src Source, p store.Package) (com
 	}
 	m, err := Parse(data)
 	if err != nil {
-		return "", "", err
+		// a manifest this build cannot use (e.g. it needs a newer HobStack): still remember the commit and,
+		// when the JSON decodes, its version, so it is not downloaded and logged again at every check
+		var head struct {
+			Version string `json:"version"`
+		}
+		json.Unmarshal(data, &head) // a broken JSON leaves the version empty
+		log.Printf("package updates: %s: the latest hobstack.json: %v", src.Repo, err)
+		return commit, head.Version, nil
 	}
 	return commit, m.Version, nil
 }

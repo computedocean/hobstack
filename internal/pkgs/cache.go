@@ -125,7 +125,7 @@ func loadCached(dir, commit string) (*Fetched, error) {
 	if out.Manifest, err = Parse(data); err != nil {
 		return nil, err
 	}
-	if readme, err := readRegular(root, readmeFile, maxReadmeSize); err == nil {
+	if readme, err := readRegular(root, readmeFile, MaxReadmeBytes); err == nil {
 		out.Readme = readme
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err

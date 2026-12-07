@@ -125,6 +125,38 @@ func TestFetchGitHub(t *testing.T) {
 	}
 }
 
+// A README over 256 KB is left out (the package still installs), from GitHub and from a folder.
+func TestFetchLargeReadme(t *testing.T) {
+	big := strings.Repeat("x", MaxReadmeBytes+1)
+	f := fakeGitHub(t, map[string]string{"hobstack.json": miniManifest, "README.md": big})
+	dest := t.TempDir()
+	got, err := f.GitHub(context.Background(), Source{Repo: "o/r"}, "abc1234", dest)
+	if err != nil {
+		t.Fatalf("github: %v", err)
+	}
+	if got.Readme != nil {
+		t.Fatalf("github readme: %d bytes", len(got.Readme))
+	}
+	if n := dirNames(t, dest); n != "hobstack.json" {
+		t.Errorf("github dest: %v", n)
+	}
+
+	src := t.TempDir()
+	os.WriteFile(filepath.Join(src, "hobstack.json"), []byte(miniManifest), 0o644)
+	os.WriteFile(filepath.Join(src, "README.md"), []byte(big), 0o644)
+	dest = t.TempDir()
+	got, err = ReadFolder(src, dest)
+	if err != nil {
+		t.Fatalf("folder: %v", err)
+	}
+	if got.Readme != nil {
+		t.Fatalf("folder readme: %d bytes", len(got.Readme))
+	}
+	if n := dirNames(t, dest); n != "hobstack.json" {
+		t.Errorf("folder dest: %v", n)
+	}
+}
+
 func TestReadFolder(t *testing.T) {
 	src := t.TempDir()
 	os.WriteFile(filepath.Join(src, "hobstack.json"), []byte(miniManifest), 0o644)
