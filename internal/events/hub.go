@@ -39,6 +39,26 @@ func (h *Hub) Publish(projectID int64, typ string, data any) {
 	}
 }
 
+// PublishAll sends {type, data} to the subscribers of every project (e.g. the appearance changed:
+// each open page reloads it). Same rules as Publish: it never blocks.
+func (h *Hub) PublishAll(typ string, data any) {
+	payload, err := json.Marshal(map[string]any{"type": typ, "data": data})
+	if err != nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for pid, set := range h.subs {
+		for ch := range set {
+			select {
+			case ch <- payload:
+			default:
+				h.remove(pid, ch)
+			}
+		}
+	}
+}
+
 // remove removes the subscriber and closes its channel; called under h.mu.
 // Only whoever finds it in the map closes it, so it is not closed twice.
 func (h *Hub) remove(projectID int64, ch chan []byte) {

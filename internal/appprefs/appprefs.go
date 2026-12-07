@@ -40,6 +40,25 @@ type Prefs struct {
 	SkipVersion string `json:"skipVersion,omitempty"`
 	// AutoUpdated: the last automatic update, shown in Settings after the restart
 	AutoUpdated *Updated `json:"autoUpdated,omitempty"`
+
+	// appearance (Settings > Interface): the active theme's slug ("" = Default) and the user's overrides on top of it
+	Theme      string      `json:"theme,omitempty"`
+	Appearance *Appearance `json:"appearance,omitempty"`
+}
+
+// Appearance: the user's layout and effect choices; an empty value = what the theme says.
+type Appearance struct {
+	Nav     string          `json:"nav,omitempty"`
+	Board   string          `json:"board,omitempty"`
+	Chat    string          `json:"chat,omitempty"`
+	Card    string          `json:"card,omitempty"`
+	Density string          `json:"density,omitempty"`
+	FX      map[string]bool `json:"fx,omitempty"` // effect -> on / off; a missing effect follows the theme
+}
+
+// Empty: no override at all.
+func (a Appearance) Empty() bool {
+	return a.Nav == "" && a.Board == "" && a.Chat == "" && a.Card == "" && a.Density == "" && len(a.FX) == 0
 }
 
 // Updated: an automatic update from one version to another.

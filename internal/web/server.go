@@ -37,6 +37,7 @@ import (
 	"hobstack/internal/skillsrc"
 	"hobstack/internal/store"
 	"hobstack/internal/team"
+	"hobstack/internal/themes"
 )
 
 //go:embed static
@@ -46,6 +47,7 @@ var staticFS embed.FS
 type Dirs struct {
 	Projects   string // the projects' files: <Projects>/<id>/files
 	Workspaces string // the working folders created by default: <Workspaces>/<slug>
+	Themes     string // the imported themes: <Themes>/<slug>/ ("" = themes are not available)
 }
 
 type Server struct {
@@ -88,6 +90,9 @@ type Server struct {
 
 	claude *claudeSetup // nil = no Claude Code page (tests)
 	app    *appControl  // nil = no Settings > App (tests)
+
+	themeOnce sync.Once
+	themeSt   *themes.Store // built on first use from dirs.Themes; nil when that is ""
 
 	// oauth signs in to remote MCP servers (SetMCPAuth); nil = Connect answers 503, no callback / proxy.
 	// oauthProbe asks a server at install whether it needs a sign-in (nil = no probe, as in most tests).
@@ -136,6 +141,8 @@ func (s *Server) Handler() http.Handler {
 	static, _ := fs.Sub(staticFS, "static")
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(static))
+	mux.HandleFunc("GET /themes/{slug}/{file...}", s.themeFile) // wins over the static files: built-in themes are served by the store
+	s.themeRoutes(mux)
 	mux.HandleFunc("GET /api/info", s.info)
 	mux.HandleFunc("GET /api/update", s.getUpdate)
 	mux.HandleFunc("POST /api/update/check", s.checkUpdate)

@@ -325,7 +325,7 @@ func start(args []string) error {
 	// the project map's cartographer: its tokens are resolved first
 	cm := cartograph.New(mgr, st, func(pid int64) { hub.Publish(pid, "map", nil) }, url, filepath.Join(paths.Root, "setup"))
 	webSrv := web.New(st, tm, mgr, hub, mcp.NewServer(cm.Wrap(dm.Wrap(sm.Wrap(tm)))),
-		web.Dirs{Projects: paths.Projects, Workspaces: paths.Workspaces}, picker.Pick, picker.Available())
+		web.Dirs{Projects: paths.Projects, Workspaces: paths.Workspaces, Themes: filepath.Join(paths.Root, "themes")}, picker.Pick, picker.Available())
 	webSrv.SetSetup(sm)
 	webSrv.SetClaude(ctx, home, claudeBin == "")
 	webSrv.SetDraft(dm)
