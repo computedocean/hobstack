@@ -127,6 +127,9 @@
   html[data-chat="docked"] .console { position: sticky; top: var(--topbar-h); right: auto; bottom: auto; z-index: 1;
     width: auto; height: calc(100vh - var(--topbar-h)); box-shadow: none; border-left: 1px solid var(--line); }
 
+  /* the board scrolls inside its own pane, so the page has no scrollbar that looks like the chat's */
+  html[data-chat="docked"] .ws.drawer-open > .ws-body > .ws-main { max-height: calc(100vh - var(--topbar-h)); overflow-y: auto; }
+
   html[data-chat="floating"] .console { right: 16px; top: auto; bottom: 16px; z-index: 18;
     width: min(440px, 100vw - 32px); height: min(640px, 100vh - var(--topbar-h) - 32px);
     border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
