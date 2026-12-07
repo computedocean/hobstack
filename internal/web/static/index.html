@@ -17,9 +17,16 @@
     if (forced.test(location.search) || forced.test(location.hash)) return;
     var c = JSON.parse(localStorage.getItem("hobstack-appearance") || "null");
     if (!c || typeof c !== "object") return;
-    var r = document.documentElement, k;
-    for (k in c.attrs || {}) if (/^data-[a-z]+$/.test(k) && typeof c.attrs[k] === "string") r.setAttribute(k, c.attrs[k]);
-    for (k in c.vars || {}) if (/^--[a-z0-9-]+$/.test(k) && typeof c.vars[k] === "string") r.style.setProperty(k, c.vars[k]);
+    // the variables a theme may set: must stay equal to THEME_VARS in js/theme-logic.js (scripts/jstest/theme.test.mjs checks it)
+    var VARS = ["--deep", "--bg", "--col", "--card", "--card-hi", "--line", "--line-2", "--text", "--soft", "--muted", "--dim", "--amber", "--amber-ink", "--amber-bg", "--amber-line", "--teal", "--teal-bg", "--teal-line", "--red", "--red-bg", "--green", "--blue", "--purple", "--me", "--them", "--radius", "--sans", "--display", "--mono", "--radius-sm", "--border-w", "--shadow", "--glow"];
+    var ATTRS = ["data-nav", "data-board", "data-chat", "data-card", "data-density", "data-fx", "data-theme"];
+    var unsafe = /url\(|image-set\(|[;{}\\]/i;
+    var r = document.documentElement, k, v;
+    for (k in c.attrs || {}) if (ATTRS.indexOf(k) >= 0 && typeof c.attrs[k] === "string") r.setAttribute(k, c.attrs[k]);
+    for (k in c.vars || {}) {
+      v = c.vars[k];
+      if (VARS.indexOf(k) >= 0 && typeof v === "string" && !unsafe.test(v)) r.style.setProperty(k, v);
+    }
     if (c.colorScheme === "dark" || c.colorScheme === "light") r.style.setProperty("color-scheme", c.colorScheme);
   } catch (e) { /* no storage or a broken cache: the default look until app.js loads the appearance */ }
 })();

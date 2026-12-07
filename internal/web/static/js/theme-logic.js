@@ -1,8 +1,11 @@
 // theme-logic.js: the pure part of themes and appearance (no DOM, tested in scripts/jstest/theme.test.mjs).
 // Themes are checked by the server (internal/themes is the only validator); here the active theme and the
 // user's overrides are merged into the attributes and variables put on <html>, and the CSS text for the
-// theme's fonts and background is built. Every value that goes into CSS text is checked again against a
-// narrow character set, so a hand-edited cache or app.json cannot inject anything.
+// theme's fonts and background is built. The input may come from an old or hand-edited cache, so every field's
+// shape is checked (a wrong shape counts as missing). Checked again here: zone values and effects against the
+// lists, variable names against THEME_VARS, variable values for url( / image-set( / ; / { / } / backslash
+// (dropped), and the slug, file names, font families and weights that go into CSS text against narrow
+// character sets (anything else is left out, never interpolated).
 
 // ZONES: the variants of each layout zone, the first one = today's look (the same lists as themes.Zones in Go)
 export const ZONES = {
@@ -43,17 +46,25 @@ const SLUG = /^[a-z0-9-]{1,40}$/;
 const FILE = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?$/;
 const WEIGHT = /^\d{3}(?: \d{3})?$/;
 
+// isObject: a plain object (not null, not an array)
+function isObject(x) { return x !== null && typeof x === "object" && !Array.isArray(x); }
+
+// UNSAFE_VALUE: never in a variable's value (Go accepts only colors, px lengths and names, none has these)
+const UNSAFE_VALUE = /url\(|image-set\(|[;{}\\]/i;
+
 function pick(zone, ...candidates) {
   return candidates.find((v) => ZONES[zone].includes(v)) || ZONES[zone][0];
 }
 
 // themeVars: the manifest's variables as they go on <html> (font names -> stacks, shadow presets -> values)
 function themeVars(manifest) {
-  const families = new Set((manifest.fonts || []).map((f) => f && f.family).filter((f) => typeof f === "string" && FAMILY.test(f)));
+  const fonts = Array.isArray(manifest.fonts) ? manifest.fonts : [];
+  const families = new Set(fonts.map((f) => f && f.family).filter((f) => typeof f === "string" && FAMILY.test(f)));
   const out = {};
-  for (const [k, raw] of Object.entries(manifest.vars || {})) {
+  for (const [k, raw] of Object.entries(isObject(manifest.vars) ? manifest.vars : {})) {
     if (!THEME_VARS.includes(k) || typeof raw !== "string") continue;
     const v = raw.trim();
+    if (UNSAFE_VALUE.test(v)) continue;
     if (k === "--sans" || k === "--display" || k === "--mono") {
       if (SYSTEM_FONTS[v]) out[k] = SYSTEM_FONTS[v];
       else if (families.has(v)) out[k] = `"${v}", ${FALLBACK[k] || "system-ui, sans-serif"}`;
@@ -72,22 +83,22 @@ function themeVars(manifest) {
 // choice and then to the default. forceDefault (?theme=default) ignores both.
 // Returns {attrs: {"data-nav": ...}, vars: {"--bg": ...}, colorScheme: "dark" | "light" | "" (= app.css's)}.
 export function mergeAppearance(active, overrides, forceDefault = false) {
-  const manifest = (!forceDefault && active && active.manifest) || {};
-  const over = (!forceDefault && overrides) || {};
-  const layout = manifest.layout || {};
+  const manifest = !forceDefault && isObject(active) && isObject(active.manifest) ? active.manifest : {};
+  const over = !forceDefault && isObject(overrides) ? overrides : {};
+  const layout = isObject(manifest.layout) ? manifest.layout : {};
   const attrs = {};
   for (const zone of Object.keys(ZONES)) attrs["data-" + zone] = pick(zone, over[zone], layout[zone]);
 
   const fx = new Set(Array.isArray(manifest.fx) ? manifest.fx : []);
-  for (const [name, on] of Object.entries(over.fx || {})) {
+  for (const [name, on] of Object.entries(isObject(over.fx) ? over.fx : {})) {
     if (on) fx.add(name); else fx.delete(name);
   }
   attrs["data-fx"] = EFFECTS.filter((e) => fx.has(e)).join(" ");
 
-  const slug = !forceDefault && active && typeof active.slug === "string" && SLUG.test(active.slug) ? active.slug : "default";
+  const slug = !forceDefault && isObject(active) && typeof active.slug === "string" && SLUG.test(active.slug) ? active.slug : "default";
   attrs["data-theme"] = slug;
   const scheme = manifest.colorScheme === "light" || manifest.colorScheme === "dark" ? manifest.colorScheme : "";
-  return { attrs, vars: themeVars(manifest), colorScheme: active && !forceDefault ? scheme : "" };
+  return { attrs, vars: themeVars(manifest), colorScheme: isObject(active) && !forceDefault ? scheme : "" };
 }
 
 // themeURL: /themes/<slug>/<file>, or "" when either has a character outside the allowed set

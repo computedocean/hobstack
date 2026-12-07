@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ZONES, EFFECTS, mergeAppearance, fontFaceCSS, backgroundCSS, forcedDefault, withoutThemeParam } from "../../internal/web/static/js/theme-logic.js";
+import { ZONES, EFFECTS, mergeAppearance, fontFaceCSS, backgroundCSS, forcedDefault, withoutThemeParam, THEME_VARS } from "../../internal/web/static/js/theme-logic.js";
 
 const DEFAULT_ATTRS = {
   "data-nav": "top", "data-board": "columns", "data-chat": "drawer", "data-card": "normal", "data-density": "normal",
@@ -92,6 +92,29 @@ test("mergeAppearance: font variables become font stacks, --shadow a box-shadow"
   assert.match(v["--mono"], /monospace$/);
   assert.equal(v["--shadow"], "none");
   assert.match(mergeAppearance({ slug: "f", manifest: { vars: { "--shadow": "deep" } } }, {}).vars["--shadow"], /rgba/);
+});
+
+test("mergeAppearance survives badly shaped fields (old or corrupt cache)", () => {
+  const odd = { slug: "odd", manifest: { fonts: { family: "X" }, vars: ["--bg"], layout: "side", fx: "glow", colorScheme: 5 } };
+  const m = mergeAppearance(odd, { fx: ["glow"], nav: {} });
+  assert.equal(m.attrs["data-nav"], "top");
+  assert.equal(m.attrs["data-fx"], "");
+  assert.deepEqual(m.vars, {});
+  assert.doesNotThrow(() => mergeAppearance({ slug: "x", manifest: { fonts: "Orbitron", vars: { "--display": "Orbitron" } } }, null));
+  assert.doesNotThrow(() => mergeAppearance({ slug: "x", manifest: 7 }, 7));
+});
+
+test("mergeAppearance drops variable values that could load or inject anything", () => {
+  const vars = { "--bg": "url(x)", "--col": "image-set(a)", "--card": "#000;color:red", "--line": "#000}", "--text": "\\23 000", "--soft": "#abc" };
+  assert.deepEqual(mergeAppearance({ slug: "v", manifest: { vars } }, {}).vars, { "--soft": "#abc" });
+});
+
+test("the inline bootstrap in index.html lists exactly THEME_VARS", async () => {
+  const fs = await import("node:fs");
+  const html = fs.readFileSync(new URL("../../internal/web/static/index.html", import.meta.url), "utf8");
+  const m = html.match(/var VARS = (\[[^\]]*\]);/);
+  assert.ok(m, "index.html has `var VARS = [...]`");
+  assert.deepEqual(JSON.parse(m[1]), THEME_VARS);
 });
 
 test("fontFaceCSS", () => {

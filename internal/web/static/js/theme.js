@@ -71,9 +71,19 @@ export function applyCached() {
     applyAppearance(null, { cache: false });
     return;
   }
-  let c = null;
-  try { c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); } catch { /* broken cache: ignored */ }
-  if (c && c.state) applyAppearance(c.state, { cache: false });
+  // runs at the top of app.js before the router: a broken cache must never stop the app, so it is dropped
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (c && c.state) applyAppearance(c.state, { cache: false });
+  } catch {
+    clearCache();
+    try { applyAppearance(null, { cache: false }); } catch { /* the default look stays */ }
+  }
+}
+
+// clearCache: forgets the cached appearance (the next load starts from the default look until the fetch)
+export function clearCache() {
+  try { localStorage.removeItem(CACHE_KEY); } catch { /* no storage */ }
 }
 
 // loadAppearance: fetches the saved appearance and applies it; a failed fetch keeps what is shown

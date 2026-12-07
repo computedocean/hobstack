@@ -2185,7 +2185,7 @@ button.bs-tag.merged:hover { color: var(--blue); text-decoration: underline; }
 }
 
 /* the recent projects on the left (recent-rail.js), only in the app's own window */
-.recent-rail { position: fixed; left: 8px; top: 50%; transform: translateY(-50%); z-index: 14; display: flex; flex-direction: column;
+.recent-rail { position: fixed; left: calc(var(--nav-w) + 8px); top: 50%; transform: translateY(-50%); z-index: 14; display: flex; flex-direction: column;
   gap: 8px; padding: 8px 6px; border-radius: 14px; background: var(--deep); border: 1px solid var(--line); }
 .rr-item { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
   background: var(--tone); color: var(--ink); font-weight: 700; font-size: 13px; text-decoration: none; opacity: .85;

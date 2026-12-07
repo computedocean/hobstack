@@ -21,7 +21,7 @@ import { initUpdates } from "./update.js";
 import { initClaudeSetup, claudeChecked } from "./claude-setup.js";
 import { initViewing } from "./viewing.js";
 import { placeTip, maybeShowIntro } from "./onboarding.js";
-import { applyCached, loadAppearance, migrateLocalThemes, defaultForced, setAppearance } from "./theme.js";
+import { applyCached, loadAppearance, migrateLocalThemes, defaultForced, setAppearance, clearCache } from "./theme.js";
 import { withoutThemeParam } from "./theme-logic.js";
 
 // The appearance (theme + layout): the cached copy at once (index.html already put its attributes on <html>), then
@@ -46,6 +46,7 @@ function defaultLookBar() {
       btn.disabled = true;
       try {
         await setAppearance({ theme: "", overrides: {} });
+        clearCache(); // the old theme's copy must not flash in the reloaded page (forced mode wrote no new one)
         // reload without the parameter (it may already be gone from the hash: replaceState + reload covers both)
         history.replaceState(null, "", location.pathname + withoutThemeParam(location.search) + withoutThemeParam(location.hash));
         location.reload();
