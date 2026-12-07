@@ -1,0 +1,47 @@
+/* Sakura: soft petals of white over the spring branch; small touches only. */
+
+/* columns: frosted white sections, so the branch shows around them */
+.col {
+  background: rgba(255, 255, 255, .58);
+  border: 1px solid rgba(255, 111, 163, .18);
+  backdrop-filter: blur(4px);
+}
+.task { border-color: rgba(232, 195, 212, .7); box-shadow: 0 2px 10px rgba(168, 139, 255, .08); }
+.task:hover { border-color: rgba(255, 111, 163, .55); box-shadow: 0 4px 16px rgba(255, 111, 163, .16); }
+.task.is-yours { border-color: rgba(255, 111, 163, .6); }
+
+/* buttons: the pink one stays pink on hover; the lavender focus ring */
+.btn.primary:hover { background: #ff8ab5; }
+input:focus, textarea:focus, select:focus { outline-color: #a88bff; }
+
+/* the logo blossom pink, headings with a touch of lavender */
+.logo { background: linear-gradient(135deg, #ff6fa3, #a88bff); color: #ffffff; }
+h1 { color: #4a2f55; }
+
+/* the floating chat: a soft card */
+.console { box-shadow: 0 18px 48px rgba(122, 74, 110, .22); }
+.modal { box-shadow: 0 24px 60px rgba(122, 74, 110, .25); }
+.modal-overlay { background: rgba(80, 50, 80, .32); }
+.needs-you { background: rgba(255, 246, 249, .9); }
+
+/* the board's toolbar sits over the branch: a frosted strip keeps it readable (the margin undoes the padding) */
+.board-toolbar { background: rgba(255, 248, 251, .78); border-radius: 14px; padding: 6px 10px; margin: -6px -10px; backdrop-filter: blur(6px); }
+.avatar.more { background: #e8c3d4; color: #5a4760; }
+
+/* the few slate grays of the default look, in blossom tones */
+.pill-task-queued { background: #f6dfe9; color: #5a4760; }
+.switch-track { background: #e8c3d4; }
+.switch-track::after { background: #ffffff; }
+.bar { background: #f3d9e4; }
+.p-day { background: #ecd3df; }
+
+/* code colors deep enough to read on the light background */
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-type, .hljs-meta .hljs-keyword { color: #7a55e0; }
+.hljs-string, .hljs-regexp { color: #1f857c; }
+.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet { color: #d0407a; }
+.hljs-title, .hljs-title.function_, .hljs-title.class_, .hljs-section { color: #4a63d0; }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-selector-class, .hljs-selector-id { color: #2f78b0; }
+.hljs-meta, .hljs-doctag { color: #b8582a; }
+
+/* the Projects table sits over the branch: frosted like the columns */
+.ptable { background: rgba(255, 250, 252, .8); backdrop-filter: blur(4px); }

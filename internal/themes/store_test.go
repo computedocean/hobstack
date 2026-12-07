@@ -357,3 +357,77 @@ func TestNewSweepsLeftovers(t *testing.T) {
 		t.Fatalf("got %v", entries)
 	}
 }
+
+// A "neon-night" folder imported before the built-in existed (the old localStorage theme) is shadowed:
+// List shows the built-in once, Get / Open resolve to it, and it cannot be removed or replaced.
+func TestBuiltinShadowsImportedSlug(t *testing.T) {
+	s := newStore(t)
+	old := filepath.Join(s.dir, "neon-night")
+	os.MkdirAll(old, 0o755)
+	os.WriteFile(filepath.Join(old, "theme.json"), []byte(`{"schema":1,"name":"Neon night","vars":{"--bg":"#123456"}}`), 0o644)
+
+	list, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, th := range list {
+		if th.Slug == "neon-night" {
+			n++
+			if !th.Builtin || th.Manifest.Vars["--bg"] != "#000000" {
+				t.Fatalf("listed the imported copy: %+v", th)
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("neon-night listed %d times", n)
+	}
+	th, err := s.Get("neon-night")
+	if err != nil || !th.Builtin || th.Manifest.Vars["--bg"] != "#000000" {
+		t.Fatalf("Get: %v %+v", err, th)
+	}
+	f, err := s.Open("neon-night", "theme.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(f)
+	f.Close()
+	if strings.Contains(string(b), "#123456") {
+		t.Fatal("Open served the imported copy")
+	}
+	if err := s.Delete("neon-night"); !errors.Is(err, ErrBuiltin) {
+		t.Fatalf("Delete: %v", err)
+	}
+	if _, err := s.ImportJSON([]byte(`{"schema":1,"name":"Neon night","vars":{"--bg":"#654321"}}`)); err == nil {
+		t.Fatal("re-importing a built-in name must be refused")
+	}
+}
+
+// A theme exported with its font license (OFL.txt) imports again; Finder junk is skipped in folder uploads.
+func TestImportKeepsLicenseSkipsJunk(t *testing.T) {
+	s := newStore(t)
+	files := goodFiles()
+	files["OFL.txt"] = []byte("SIL Open Font License")
+	files[".DS_Store"] = []byte("junk")
+	if _, err := s.ImportFiles(files); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.dir, "my-theme", "OFL.txt")); err != nil {
+		t.Fatal("license not kept:", err)
+	}
+	if _, err := os.Stat(filepath.Join(s.dir, "my-theme", ".DS_Store")); err == nil {
+		t.Fatal(".DS_Store kept")
+	}
+	if _, err := s.Open("my-theme", "OFL.txt"); err == nil {
+		t.Fatal("the license must not be served")
+	}
+	var buf bytes.Buffer
+	if err := s.Export("my-theme", &buf); err != nil || !strings.Contains(buf.String(), "OFL.txt") {
+		t.Fatalf("export: %v", err)
+	}
+	bad := goodFiles()
+	bad["notes.txt"] = []byte("x")
+	if _, err := s.ImportFiles(bad); err == nil {
+		t.Fatal("other .txt files stay refused")
+	}
+}

@@ -1,6 +1,8 @@
 {
-  "schema": 1,
+  "schema": 2,
   "name": "Neon night",
+  "version": "1.0.0",
+  "author": "HobStack",
   "colorScheme": "dark",
   "vars": {
     "--deep": "#0a0816",
@@ -28,6 +30,15 @@
     "--purple": "#b98cff",
     "--me": "#2b2165",
     "--them": "#1a1542",
-    "--radius": "14px"
-  }
+    "--radius": "14px",
+    "--display": "Orbitron",
+    "--glow": "#ff3ea5",
+    "--shadow": "deep"
+  },
+  "layout": { "nav": "side", "board": "grid", "chat": "docked", "card": "large", "density": "normal" },
+  "fx": ["glow", "stars"],
+  "fonts": [{ "family": "Orbitron", "file": "orbitron.woff2", "weight": "400 900", "use": "display" }],
+  "background": { "image": "bg.svg", "opacity": 0.25, "blur": 0, "fit": "cover" },
+  "css": "theme.css",
+  "preview": "preview.png"
 }

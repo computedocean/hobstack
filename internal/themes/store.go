@@ -87,6 +87,16 @@ func allowedFile(name string) bool {
 	return true
 }
 
+// licenseFile is true for the license text a theme may carry next to a bundled font (OFL.txt, LICENSE...).
+// It is kept with the theme and exported with it, but never served to the page.
+func licenseFile(name string) bool {
+	switch strings.ToUpper(name) {
+	case "OFL.TXT", "LICENSE", "LICENSE.TXT", "LICENSE.MD":
+		return true
+	}
+	return false
+}
+
 // reservedName is true for Windows device names (CON.png, nul.svg, COM1...), which cannot be files there.
 func reservedName(seg string) bool {
 	stem := strings.ToUpper(seg)
@@ -310,13 +320,19 @@ func (s *Store) ImportJSON(raw []byte) (*Theme, error) {
 // ImportFiles imports a theme from relative path -> content (a folder upload).
 // A single folder around everything is stripped.
 func (s *Store) ImportFiles(files map[string][]byte) (*Theme, error) {
-	files = stripTop(files)
+	kept := make(map[string][]byte, len(files))
+	for name, data := range files {
+		if !ignoredEntry(name) { // .DS_Store and the like, also in a folder upload
+			kept[name] = data
+		}
+	}
+	files = stripTop(kept)
 	if len(files) > MaxFiles {
 		return nil, refuse("The theme has more than %d files.", MaxFiles)
 	}
 	total := 0
 	for name, data := range files {
-		if !allowedFile(name) {
+		if !allowedFile(name) && !licenseFile(name) {
 			return nil, refuse("%q is not allowed in a theme (only plain file names, and: %s).", name, strings.Join(allExts, ", "))
 		}
 		if len(data) > MaxFileSize {

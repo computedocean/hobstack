@@ -84,7 +84,7 @@ Rules for all variants:
 ## The theme format
 
 A theme is a folder (imported as a folder or a .zip; a single `.json` file is still accepted for color-only themes,
-so `neon-night.json` from the first version keeps working):
+so the color-only themes of the first version keep working):
 
 ```
 neon-night/
@@ -185,7 +185,7 @@ A new Settings section **Appearance** (the Theme row leaves Interface):
 ## Built-in themes
 
 - **Default**: today's palette and layout (top, columns, drawer, normal, normal, no fx).
-- **Neon night**: the palette from neon-night.json, nav `side`, board `grid`, chat `docked`, card `large`, fx `glow
+- **Neon night**: the palette of the first version's Neon night, nav `side`, board `grid`, chat `docked`, card `large`, fx `glow
   stars`, a display font for headings, a dark night-city background at low opacity, a theme.css with neon borders.
 - **Sakura**: light palette (cream, sakura pink, lavender), nav `rail`, board `list`, chat `floating`, density `airy`,
   fx `petals`, rounder corners.

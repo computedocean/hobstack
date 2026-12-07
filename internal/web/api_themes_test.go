@@ -289,7 +289,7 @@ func TestMigrate(t *testing.T) {
 		t.Fatalf("%v", a)
 	}
 	// an existing imported slug is never replaced, and an active theme is only set while none is chosen
-	body["themes"] = []map[string]any{{"schema": 1, "name": "Ocean", "vars": map[string]string{"--bg": "#ffffff"}}}
+	body["themes"] = []map[string]any{{"schema": 1, "name": "Ocean", "vars": map[string]string{"--bg": "#abcdef"}}}
 	body["active"] = "Default"
 	code, raw = e.do(t, "POST", "/api/appearance/migrate", body)
 	json.Unmarshal(raw, &out)
@@ -298,7 +298,7 @@ func TestMigrate(t *testing.T) {
 	}
 	e.do(t, "GET", "/api/themes", nil)
 	_, raw = e.do(t, "GET", "/api/themes", nil)
-	if !strings.Contains(string(raw), "#001122") || strings.Contains(string(raw), "#ffffff") {
+	if !strings.Contains(string(raw), "#001122") || strings.Contains(string(raw), "#abcdef") {
 		t.Fatalf("replaced: %s", raw)
 	}
 	// with nothing chosen, an active built-in name maps to that built-in

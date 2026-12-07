@@ -1,0 +1,43 @@
+/* Neon night: neon edges on the columns, the hovered card and the modals; the city shows through the columns. */
+
+/* columns: glass over the skyline, a thin cyan edge */
+.col {
+  background: rgba(20, 16, 48, .72);
+  border: 1px solid rgba(45, 226, 230, .28);
+  box-shadow: 0 0 0 1px rgba(255, 62, 165, .06), 0 0 22px rgba(45, 226, 230, .08);
+  backdrop-filter: blur(3px);
+}
+.col-head { font-family: var(--display); letter-spacing: .08em; text-transform: uppercase; font-size: 13px; font-weight: 700; }
+.col-count { font-family: var(--sans); text-transform: none; }
+.needs-you { background: rgba(10, 8, 22, .82); box-shadow: 0 0 22px rgba(255, 62, 165, .18); }
+
+/* the bars let the night through (no backdrop-filter here: it would move the fixed side bar) */
+.topbar { background: rgba(14, 11, 31, .86); border-bottom-color: rgba(45, 226, 230, .22); }
+html[data-nav] .tb-row1 { background: rgba(10, 8, 22, .9); border-right-color: rgba(45, 226, 230, .22); }
+html[data-nav="top"] .tb-row1 { background: rgba(10, 8, 22, .92); }
+
+/* cards: a pink neon edge on hover */
+.task { border-color: rgba(185, 140, 255, .14); }
+.task:hover { border-color: #ff3ea5; box-shadow: 0 0 0 1px rgba(255, 62, 165, .7), 0 0 18px rgba(255, 62, 165, .45); }
+.task-title { letter-spacing: .01em; }
+
+/* modals: a cyan frame with a pink halo */
+.modal {
+  border: 1px solid rgba(45, 226, 230, .55);
+  box-shadow: 0 0 0 1px rgba(255, 62, 165, .25), 0 0 36px rgba(45, 226, 230, .22), 0 24px 70px rgba(0, 0, 0, .6);
+}
+.modal-overlay { background: rgba(5, 3, 15, .74); }
+
+/* the brand and the headings in the display font */
+.logo { font-family: var(--display); box-shadow: 0 0 14px rgba(255, 62, 165, .55); }
+h1 { letter-spacing: .04em; }
+.btn.primary:hover { background: #ff63b8; }
+.avatar.more { background: #3d3380; }
+.pill-task-queued { background: #2b2165; }
+.switch-track { background: #3d3380; }
+.bar, .p-day { background: #2a2357; }
+.ptable { background: rgba(14, 11, 31, .72); }
+
+/* panels over the skyline stay solid enough to read */
+.console { box-shadow: -1px 0 0 rgba(45, 226, 230, .25), -12px 0 30px rgba(0, 0, 0, .35); }
+.card, .section { border-color: rgba(45, 226, 230, .2); }

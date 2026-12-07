@@ -41,7 +41,7 @@ type Prefs struct {
 	// AutoUpdated: the last automatic update, shown in Settings after the restart
 	AutoUpdated *Updated `json:"autoUpdated,omitempty"`
 
-	// appearance (Settings > Interface): the active theme's slug ("" = Default) and the user's overrides on top of it
+	// appearance (Settings > Appearance): the active theme's slug ("" = Default) and the user's overrides on top of it
 	Theme      string      `json:"theme,omitempty"`
 	Appearance *Appearance `json:"appearance,omitempty"`
 }

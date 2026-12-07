@@ -1,0 +1,161 @@
+# HobStack themes
+
+A theme changes how HobStack looks: the colors, the fonts, a background picture, the layout of the main zones
+(navigation, board, chat, cards, spacing), decorative effects and, if needed, a stylesheet of its own.
+Themes are picked in **Settings > Appearance**. The same section imports, exports and removes them, and lets you
+override any layout zone or effect of the active theme.
+
+HobStack ships three built-in themes that cannot be removed or replaced: **Default**, **Neon night** and **Sakura**.
+Their files are in `internal/web/static/themes/<slug>/` and are a good starting point for your own.
+
+## Making a theme
+
+1. In Settings > Appearance, click **Export** on the built-in theme closest to what you want (Neon night has every
+   part: palette, font, background, effects and a theme.css). You get a zip.
+2. Unzip it, change `name` in `theme.json` (a built-in name is refused) and edit what you like.
+3. **Import theme…** > Folder (or zip the folder again and use .zip). Importing a theme with the same name again
+   replaces it after a confirmation, and the open pages pick up the new files at once.
+
+A theme that only sets colors can also be a single `.json` file (Import theme… > .json).
+
+If a theme breaks the page so badly that you cannot reach Settings, open HobStack with `?theme=default` in the
+address (for example `http://127.0.0.1:7777/?theme=default`). That one load ignores the theme and your overrides,
+and the bar at the bottom has **Reset appearance to Default**.
+
+## The folder
+
+```
+my-theme/
+  theme.json       required
+  theme.css        optional, must be in the top folder
+  bg.svg           optional assets: png, jpg/jpeg, webp, avif, gif, svg
+  display.woff2    fonts: woff2 only
+  OFL.txt          optional license text for a bundled font (OFL.txt, LICENSE, LICENSE.txt, LICENSE.md); kept and exported, never served
+  preview.png      optional, shown on the theme's card in Settings (640x400 looks best)
+```
+
+Files may sit in one level of subfolders (`fonts/a.woff2`). Names are plain: letters, digits, `.`, `_`, `-`.
+`.DS_Store`, `Thumbs.db` and `__MACOSX/` are skipped. A zip or a folder with one folder around everything is fine.
+
+Limits: 50 files, 10 MB in all, 2 MB per file, `theme.css` at most 200 KB, the name at most 40 characters.
+
+## theme.json
+
+Schema 2 (schema 1 files, from the first version, are read as schema 2 with only `name`, `colorScheme` and `vars`):
+
+```json
+{
+  "schema": 2,
+  "name": "Neon night",
+  "version": "1.0.0",
+  "author": "HobStack",
+  "colorScheme": "dark",
+  "vars": { "--bg": "#0e0b1f", "--amber": "#ff3ea5", "--display": "Orbitron", "--shadow": "deep" },
+  "layout": { "nav": "side", "board": "grid", "chat": "docked", "card": "large", "density": "normal" },
+  "fx": ["glow", "stars"],
+  "fonts": [{ "family": "Orbitron", "file": "orbitron.woff2", "weight": "400 900", "use": "display" }],
+  "background": { "image": "bg.svg", "opacity": 0.25, "blur": 0, "fit": "cover" },
+  "css": "theme.css",
+  "preview": "preview.png"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `schema` | 1 or 2. |
+| `name` | Required, at most 40 characters; the theme's id (slug) comes from it. `Default` and the built-in names are taken. |
+| `version`, `author` | Shown on the theme's card. |
+| `colorScheme` | `dark` (the default) or `light`: the browser's own controls (scroll bars, date pickers) follow it. |
+| `vars` | CSS variables, see below. A value that is not allowed is an import error that names the variable. |
+| `layout` | Any subset of the zones below. An unknown zone or variant is an import error. |
+| `fx` | A list of effects, see below. |
+| `fonts` | Fonts shipped in the folder: `family` (letters, digits, space, `_`, `-`), `file` (a `.woff2`), `weight` (`400` or a range `400 900`), `use` (`text`, `display` or `mono`). |
+| `background` | A picture from the folder drawn behind the whole app: `image`, `opacity` 0..1, `blur` 0..40 px, `fit` `cover` (default), `contain` or `tile`. **Set `opacity` explicitly**: a missing opacity is 0, which makes the picture invisible. |
+| `css` | The theme's stylesheet (see the rules below). The theme's card then says "Uses custom CSS". |
+| `preview` | An image from the folder for the theme's card. Without one, the card shows swatches of the palette. |
+
+### Variables
+
+- Palette (colors: `#rgb`, `#rrggbb`, `#rrggbbaa` or `rgb()` / `rgba()` with plain numbers): `--deep` (top bar, fields,
+  side panels), `--bg` (page), `--col` (board columns, sections), `--card`, `--card-hi` (hover), `--line`, `--line-2`,
+  `--text`, `--soft`, `--muted`, `--dim`, `--amber` (the main action and "you have something to do"), `--amber-ink`
+  (text on it), `--amber-bg`, `--amber-line`, `--teal` (working now), `--teal-bg`, `--teal-line`, `--red`, `--red-bg`,
+  `--green`, `--blue`, `--purple`, `--me` (your chat bubbles), `--them` (the agents' bubbles), `--glow` (the color of
+  the glow effect; `--amber` when unset).
+- Sizes (px, like `12px`): `--radius`, `--radius-sm`, `--border-w`.
+- `--shadow`: a preset, `none`, `soft` or `deep` (a theme.css uses it as `box-shadow: var(--shadow)`).
+- Fonts: `--sans` (text), `--display` (headings), `--mono` (ids, paths, code). The value is a family declared in
+  `fonts` or one of `system-ui`, `serif`, `monospace`, `rounded`; HobStack adds the fallbacks.
+
+## Zones and variants
+
+The active variants are attributes on `<html>`, for example
+`<html data-theme="neon-night" data-nav="side" data-board="grid" data-chat="docked" data-card="large" data-density="normal" data-fx="glow stars">`.
+
+| Zone | Variants (first = default) | What changes |
+|---|---|---|
+| `nav` | `top` · `side` · `rail` | `top`: the two-row bar. `side`: row 1 (logo, project tabs, team, Start/Stop) becomes a left sidebar with the tab names. `rail`: the same sidebar narrow, tabs as colored initials. |
+| `board` | `columns` · `list` · `grid` | `columns`: side by side. `list`: each column is a full-width section, cards as rows. `grid`: each column is a section of larger tiles. Needs you sits above the board in `list` / `grid`. |
+| `chat` | `drawer` · `docked` · `floating` | `drawer`: over the board. `docked`: beside the board, which gets narrower. `floating`: a window in the bottom-right corner. |
+| `card` | `normal` · `compact` · `large` | The task cards' size; `compact` hides the second line. |
+| `density` | `normal` · `compact` · `airy` | The spacing of the board, chat, Projects / Memory tables, Settings rows and modals. |
+
+In a window narrower than 1100 px, `nav` goes back to `top` and `chat` to `drawer`; the other zones still apply.
+
+Effects (`fx`, any of them): `glow` (primary buttons, focused fields, the hovered card and working agents glow in
+`--glow`), `stars` (a slow starfield), `petals` (falling petals), `scanlines`, `grain`. They are pure CSS, never catch
+clicks and stop moving under the system's "reduce motion" setting.
+
+The user's overrides (Settings > Appearance > Layout / Effects) win over the theme; **Reset to theme** clears them.
+
+## theme.css
+
+`theme.css` is loaded after HobStack's own stylesheets, so it can change anything. It is checked at import and
+refused, with the line number, when it has:
+
+- `@import`;
+- a backslash anywhere (no CSS escapes);
+- `url(…)`, `image-set(…)`, `-webkit-image-set(…)` or `src(…)` pointing at anything but a file of the theme: no
+  scheme (`https:`, `data:`…), no `//`, no `..`, no leading `/`. `url(bg.svg)` and `url("fonts/a.woff2")` are fine;
+  the paths are relative to theme.css;
+- `expression(`, `behavior`, `-moz-binding`.
+
+So a theme can never load anything from the network. A few more things to know:
+
+- The background picture is `html::before`; the `stars` and `petals` effects use `body::before` / `body::after`,
+  `scanlines` / `grain` use `html::after`. Leave those pseudo-elements alone.
+- `backdrop-filter`, `filter` or `transform` on `.topbar`, `.tb-row1` or anything that holds fixed panels moves those
+  panels (a fixed element is placed against such an ancestor). Use them on `.col`, cards and other leaves.
+- Select by the attributes to style one variant only, e.g. `html[data-board="list"] .task { … }`. A rule of
+  `layouts.css` that is scoped by an attribute needs the same weight to be overridden (`html[data-nav] .tb-row1`).
+
+## The stable contract
+
+What a theme may rely on; anything else in the markup or in HobStack's CSS may change in an update:
+
+- The `<html>` attributes `data-theme`, `data-nav`, `data-board`, `data-chat`, `data-card`, `data-density`, `data-fx`.
+- The variables listed above.
+- These classes:
+
+| Class | What it is |
+|---|---|
+| `.topbar`, `.tb-row1`, `.tb-row2` | The top bar and its two rows (row 1 is the sidebar with `nav` `side` / `rail`). |
+| `.ws`, `.ws-main` | A project's page and its main column (the board, Team, Files…). |
+| `.console` | The agent panel (chat and details) in every `chat` variant. |
+| `.board`, `.col`, `.col-head`, `.col-cards` | The board, one column (or section), its heading and its cards. |
+| `.task`, `.task-title` | A task card and its title. |
+| `.needs-you` | The Needs you column / band. |
+| `.modal` | A modal window (the task, the file view…). |
+| `.btn`, `.btn.primary` | Buttons and the main action. |
+| `.card` | A card on the list pages (projects, Library…). |
+| `.page` | The content of a page that is not a project (Projects, Library, Settings…). |
+| `.chat`, `.msg` | A chat thread and one message in it. |
+
+## Safety
+
+- Go is the only validator: theme.json, theme.css and the assets are checked by the server at import, and a theme that
+  fails is not stored.
+- Theme files are served from `/themes/<slug>/<file>` only for the allowed types, with their real MIME type,
+  `nosniff`, and SVGs with a sandbox CSP, so a script inside an SVG never runs.
+- Bundled fonts in the built-in themes are under the SIL Open Font License (the license is next to the font), and the
+  backgrounds are HobStack's own SVG drawings.
