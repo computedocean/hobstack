@@ -34,6 +34,7 @@ import (
 	"hobstack/internal/mcpregistry"
 	"hobstack/internal/opener"
 	"hobstack/internal/picker"
+	"hobstack/internal/pkgs"
 	"hobstack/internal/runner"
 	"hobstack/internal/selfupdate"
 	"hobstack/internal/setup"
@@ -350,6 +351,8 @@ func start(args []string) error {
 	}
 	// the daily check of the Library skill sources (at startup and every hour)
 	go syncSkillSources(ctx, st, skillsrc.NewRemote(), home)
+	// the same for the community packages (a newer version at the source)
+	go pkgs.SyncUpdates(ctx, st, &pkgs.Fetcher{Remote: skillsrc.NewRemote()})
 	// the "Open" buttons: Finder, editor, browser (the editors are detected now)
 	webSrv.SetOpener(opener.New())
 
