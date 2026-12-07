@@ -30,8 +30,13 @@ export async function projectsView(root) {
   if (current !== ALL && !cats.includes(current)) current = ALL;
   // view: the projects in the layout the theme asks for (<html data-projects>, see theme-logic.js ZONES.projects);
   // an unknown or missing value is the table
-  function view() {
+  function layoutKind() {
     const kind = document.documentElement.dataset.projects;
+    return kind === "cards" || kind === "list" ? kind : "table";
+  }
+  let drawnKind = layoutKind();
+  function view() {
+    const kind = drawnKind;
     if (kind === "cards" || kind === "list") {
       const card = kind === "cards";
       rows = projects.map((p) => ({ p, node: (card ? projectCard : projectListRow)(p, peak, onCategory) }));
@@ -102,7 +107,10 @@ export async function projectsView(root) {
   // the theme (or Settings > Appearance) can switch the layout while the page is open: rebuild the view in place;
   // the search field and the category stay, filter() applies them to the new nodes
   const looks = new MutationObserver(() => {
-    if (!shownView) return;
+    // only a real layout change rebuilds: theme.js repaints the attributes on every focus / visibility change
+    const kind = layoutKind();
+    if (!shownView || kind === drawnKind) return;
+    drawnKind = kind;
     const next = view();
     shownView.replaceWith(next);
     shownView = next;

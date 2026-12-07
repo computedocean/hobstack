@@ -84,7 +84,7 @@ func TestParseRefuses(t *testing.T) {
 		{"font family undeclared", ok(`"vars":{"--sans":"Comic"}`), "vars"},
 		{"nav bottom", ok(`"layout":{"nav":"bottom"}`), "layout"},
 		{"projects tiles", ok(`"layout":{"projects":"tiles"}`), "layout"},
-		{"unknown zone",ok(`"layout":{"footer":"top"}`), "layout"},
+		{"unknown zone", ok(`"layout":{"footer":"top"}`), "layout"},
 		{"fx fire", ok(`"fx":["fire"]`), "fx"},
 		{"font use", ok(`"fonts":[{"family":"A","file":"a.woff2","use":"body"}]`), "fonts"},
 		{"font slash", ok(`"fonts":[{"family":"A","file":"a/b/c.woff2","use":"text"}]`), "fonts"},

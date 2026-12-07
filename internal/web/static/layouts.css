@@ -336,4 +336,5 @@ html[data-fx~="scanlines"][data-fx~="grain"]::after { opacity: .5;
 
 @media (prefers-reduced-motion: reduce) {
   html[data-fx~="stars"] body::before, html[data-fx~="petals"] body::after { animation: none; }
+  .proj-card, .proj-card:hover { transform: none; transition: none; }
 }

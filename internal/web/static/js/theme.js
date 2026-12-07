@@ -19,7 +19,11 @@ export function defaultForced() { return FORCED; }
 // paint: puts the merged appearance on <html> and the theme's fonts / background / theme.css in <head>
 function paint(merged, assets, cssHref) {
   const root = document.documentElement;
-  for (const name of ATTRS) root.setAttribute(name, merged.attrs[name] ?? "");
+  // only when the value differs: a no-op setAttribute still fires MutationObservers (the Projects page watches data-projects)
+  for (const name of ATTRS) {
+    const want = merged.attrs[name] ?? "";
+    if (root.getAttribute(name) !== want) root.setAttribute(name, want);
+  }
   for (const v of THEME_VARS) root.style.removeProperty(v);
   for (const [k, v] of Object.entries(merged.vars)) root.style.setProperty(k, v);
   if (merged.colorScheme) root.style.setProperty("color-scheme", merged.colorScheme);
