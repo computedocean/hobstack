@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
+	"hobstack/internal/pkgs"
 	wizard "hobstack/internal/setup"
 	"hobstack/internal/store"
 )
@@ -51,17 +53,10 @@ func (s *Server) startSetup(w http.ResponseWriter, r *http.Request) {
 	if len(in.Workdirs) == 0 && in.Workdir != "" {
 		in.Workdirs = []string{in.Workdir} // the old API: a single folder
 	}
-	var acct wizard.Account
-	if in.AccountID != 0 {
-		a, err := s.st.Account(in.AccountID)
-		if errors.Is(err, store.ErrNotFound) {
-			fail(w, badRequest("unknown Claude account; reload the page"))
-			return
-		} else if err != nil {
-			fail(w, err)
-			return
-		}
-		acct = wizard.Account{ID: a.ID, Env: a.Env()}
+	acct, err := s.setupAccount(in.AccountID)
+	if err != nil {
+		fail(w, err)
+		return
 	}
 	sess, err := s.wizard.StartAs(acct, in.Workdirs, in.Description, in.Model)
 	if err != nil {
@@ -69,6 +64,112 @@ func (s *Server) startSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, sess)
+}
+
+// setupAccount: the Claude account chosen at step 1 (0 = Default).
+func (s *Server) setupAccount(id int64) (wizard.Account, error) {
+	if id == 0 {
+		return wizard.Account{}, nil
+	}
+	a, err := s.st.Account(id)
+	if errors.Is(err, store.ErrNotFound) {
+		return wizard.Account{}, badRequest("unknown Claude account; reload the page")
+	} else if err != nil {
+		return wizard.Account{}, err
+	}
+	return wizard.Account{ID: a.ID, Env: a.Env()}, nil
+}
+
+// startSetupFromPackage: POST {packageId, workdirs, accountId, category} -> 201 {session}. A new project from a
+// community package: the session is Ready at once, with the package's team as the proposal (no analysis).
+// The category is only checked here; the page keeps it and sends it again when it creates the project.
+func (s *Server) startSetupFromPackage(w http.ResponseWriter, r *http.Request) {
+	if s.wizard == nil {
+		writeErr(w, http.StatusNotImplemented, "the wizard is not available")
+		return
+	}
+	var in struct {
+		PackageID int64    `json:"packageId"`
+		Workdirs  []string `json:"workdirs"`
+		AccountID int64    `json:"accountId"` // 0 = Default
+		Category  string   `json:"category"`
+	}
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	if err := maxLen("category", strings.TrimSpace(in.Category), 40); err != nil {
+		fail(w, err)
+		return
+	}
+	pkg, m, ok := s.loadPackageByID(w, in.PackageID)
+	if !ok {
+		return
+	}
+	if m.Team == nil || len(m.Team.Agents) == 0 {
+		fail(w, badRequest("this package has no team; use it on an existing project"))
+		return
+	}
+	acct, err := s.setupAccount(in.AccountID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	sess, err := s.wizard.StartFromPackage(acct, in.Workdirs, wizard.PackageRef{ID: pkg.ID, Name: m.Name}, packageProposal(m))
+	if err != nil {
+		setupFail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"session": sess})
+}
+
+// packageProposal: the wizard's proposal from a package: its name, the brief and the team.
+func packageProposal(m *pkgs.Manifest) wizard.Proposal {
+	p := wizard.Proposal{Name: m.Name, Rationale: m.Description, Agents: slices.Clone(m.Team.Agents)}
+	if m.Workflow != nil && m.Workflow.Brief != nil {
+		p.Goal, p.Context = m.Workflow.Brief.Goal, m.Workflow.Brief.Context
+	}
+	return p
+}
+
+// packageBundle builds the workflow of the session's package for the new project p. The team comes from the
+// page's proposal (edited by the user or the chat), not from the manifest: the manifest's agents are replaced
+// by it and Build checks the choices as on an existing project (a new project has no agents, so a role mapped
+// to an agent id is refused). An error is the user's (400).
+func (s *Server) packageBundle(ref wizard.PackageRef, p store.Project, prop wizard.Proposal, choices *pkgs.Choices) (store.PackageBundle, error) {
+	pkg, err := s.st.GetPackage(ref.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.PackageBundle{}, badRequest("the package was removed; start again from the gallery")
+	} else if err != nil {
+		return store.PackageBundle{}, err
+	}
+	m, err := pkgs.Parse(pkg.Manifest)
+	if err != nil {
+		return store.PackageBundle{}, badRequest(err.Error())
+	}
+	mc := *m // copy: only the team changes
+	mc.Team = &pkgs.TeamPart{Agents: prop.Agents}
+	t := pkgs.Target{Project: p, NewProject: true, MemoryKeys: map[string]bool{}}
+	if t.GlobalRules, err = s.st.CommandRules(0); err != nil {
+		return store.PackageBundle{}, err
+	}
+	c := pkgs.DefaultChoices(&mc, t)
+	if choices != nil {
+		c = *choices
+	}
+	// the team always comes with a new project, as roots; the names are edited in the proposal
+	c.Team, c.Under, c.Renames = true, nil, nil
+	b, err := pkgs.Build(&mc, t, c, time.Now())
+	if err != nil {
+		return b, badRequest(err.Error())
+	}
+	b.Record.PackageID = pkg.ID
+	// Build puts every agent in the first folder (packages carry none); keep the folders chosen in the proposal
+	members := prop.Members()
+	for i := range b.Agents {
+		b.Agents[i].Folder = members[i].Folder
+	}
+	return b, nil
 }
 
 func (s *Server) getSetup(w http.ResponseWriter, r *http.Request) {
@@ -127,6 +228,8 @@ func (s *Server) createProjectFromSetup(w http.ResponseWriter, r *http.Request) 
 		Proposal  wizard.Proposal `json:"proposal"`
 		// Category: the category chosen at step 3 (not part of the analyst's proposal)
 		Category string `json:"category"`
+		// Choices: the workflow of the package, for a session made from a package (nil = the defaults)
+		Choices *pkgs.Choices `json:"choices"`
 	}
 	if err := decode(r, &in); err != nil {
 		fail(w, err)
@@ -135,6 +238,16 @@ func (s *Server) createProjectFromSetup(w http.ResponseWriter, r *http.Request) 
 	// the user can also tick shell/web, so no strictTools
 	if err := wizard.ValidateProposal(&in.Proposal, false, nil); err != nil {
 		setupFail(w, err)
+		return
+	}
+	var sess wizard.Session
+	hasSession := false
+	if s.wizard != nil && in.SetupID != "" {
+		sess, hasSession = s.wizard.Get(in.SetupID)
+	}
+	if in.Choices != nil && (!hasSession || sess.Package == nil) {
+		// without the session we do not know the package: refuse rather than drop the workflow silently
+		fail(w, badRequest("the setup session from the package is gone; open the package again"))
 		return
 	}
 	folders := slices.Clone(in.Proposal.Folders) // copy: we do not modify the proposal
@@ -147,6 +260,16 @@ func (s *Server) createProjectFromSetup(w http.ResponseWriter, r *http.Request) 
 	if err := maxLen("category", p.Category, 40); err != nil {
 		fail(w, err)
 		return
+	}
+	// a package's workflow: built (and its choices checked) before any folder is created
+	var bundle *store.PackageBundle
+	if hasSession && sess.Package != nil {
+		b, err := s.packageBundle(*sess.Package, p, in.Proposal, in.Choices)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		bundle = &b
 	}
 	seen := map[string]bool{}
 	for i, f := range folders {
@@ -177,10 +300,8 @@ func (s *Server) createProjectFromSetup(w http.ResponseWriter, r *http.Request) 
 	// the account chosen at step 1: from the session (also when the wizard page was reopened); without a session
 	// (restart, expired) from the body, so the project does not end up on Default without you knowing
 	accountID := in.AccountID
-	if s.wizard != nil && in.SetupID != "" {
-		if sess, ok := s.wizard.Get(in.SetupID); ok {
-			accountID = sess.AccountID
-		}
+	if hasSession {
+		accountID = sess.AccountID
 	}
 	ref, err := s.accountRef(accountID)
 	if err != nil {
@@ -188,16 +309,32 @@ func (s *Server) createProjectFromSetup(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	p.AccountID = ref
-	if _, err := s.st.CreateProjectWithTeam(&p, in.Proposal.Members()); errors.Is(err, store.ErrConflict) {
-		writeErr(w, http.StatusBadRequest, "an agent with this name already exists in the project")
-		return
-	} else if err != nil {
+	var agents []store.Agent
+	if bundle != nil {
+		// the project, the team and the package's workflow in one transaction
+		agents, err = s.st.CreateProjectWithBundle(&p, *bundle)
+		var bce store.BundleConflictError
+		if errors.As(err, &bce) || errors.Is(err, store.ErrConflict) {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	} else {
+		_, err = s.st.CreateProjectWithTeam(&p, in.Proposal.Members())
+		if errors.Is(err, store.ErrConflict) {
+			writeErr(w, http.StatusBadRequest, "an agent with this name already exists in the project")
+			return
+		}
+	}
+	if err != nil {
 		fail(w, err)
 		return
 	}
 	// as in createProject: a folder left over from an old project with the same id
 	if err := os.RemoveAll(filepath.Join(s.dirs.Projects, strconv.FormatInt(p.ID, 10))); err != nil {
 		log.Printf("cleaning up old project folder %d: %v", p.ID, err)
+	}
+	if bundle != nil {
+		s.afterBundle(p.ID, agents, *bundle)
 	}
 	if s.wizard != nil && in.SetupID != "" {
 		s.wizard.Dismiss(in.SetupID) // the session may have expired; it does not matter

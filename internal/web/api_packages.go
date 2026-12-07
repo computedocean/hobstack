@@ -513,6 +513,11 @@ func (s *Server) loadPackage(w http.ResponseWriter, r *http.Request) (store.Pack
 		fail(w, err)
 		return store.Package{}, nil, false
 	}
+	return s.loadPackageByID(w, id)
+}
+
+// loadPackageByID reads the package id and parses its manifest (an answer is written on failure).
+func (s *Server) loadPackageByID(w http.ResponseWriter, id int64) (store.Package, *pkgs.Manifest, bool) {
 	p, err := s.st.GetPackage(id)
 	if err != nil {
 		fail(w, err)
@@ -640,8 +645,12 @@ func (s *Server) applyPackage(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	s.afterBundle(t.Project.ID, agents, b)
+	writeJSON(w, http.StatusCreated, map[string]any{"agents": agents})
+}
 
-	pid := t.Project.ID
+// afterBundle tells the open pages what a written bundle changed and wakes the project's team.
+func (s *Server) afterBundle(pid int64, agents []store.Agent, b store.PackageBundle) {
 	if len(agents) > 0 {
 		s.hub.Publish(pid, "agent", map[string]int64{"id": agents[0].ID})
 	}
@@ -653,7 +662,6 @@ func (s *Server) applyPackage(w http.ResponseWriter, r *http.Request) {
 	}
 	s.hub.Publish(pid, "project", map[string]int64{"id": pid})
 	s.team.Kick(pid)
-	writeJSON(w, http.StatusCreated, map[string]any{"agents": agents})
 }
 
 // applyConflict answers 409 with a fresh plan. Choices that point at agents no longer in the project are

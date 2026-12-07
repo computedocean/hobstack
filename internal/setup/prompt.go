@@ -82,18 +82,36 @@ func turnPrompt(s *Session) string {
 		}
 		return s.brief + "\n" + want
 	}
-	folder := "There is no folder yet: the project is new."
-	switch {
-	case len(s.Workdirs) == 1:
-		folder = "Folder: " + s.Workdirs[0]
-	case len(s.Workdirs) > 1:
-		folder = "Folders (parts of the same product; you are in the first one and can read all of them):\n- " + strings.Join(s.Workdirs, "\n- ")
-	}
+	folder := folderLine(s.Workdirs)
 	want := "The user did not describe anything; infer it from the code."
 	if s.Description != "" {
 		want = "What the user wants: " + s.Description
 	}
 	return folder + "\n" + want
+}
+
+// folderLine: the chosen folders, for the analyst's message.
+func folderLine(workdirs []string) string {
+	switch {
+	case len(workdirs) == 1:
+		return "Folder: " + workdirs[0]
+	case len(workdirs) > 1:
+		return "Folders (parts of the same product; you are in the first one and can read all of them):\n- " + strings.Join(workdirs, "\n- ")
+	}
+	return "There is no folder yet: the project is new."
+}
+
+// packageChatTurn: the first chat message of a session made from a package. The analyst has not read the
+// project yet (there was no analysis), so the turn says where the team comes from and asks it to read first.
+func packageChatTurn(pkg string, workdirs []string, current Proposal, message string) (string, error) {
+	base, err := chatTurn(current, message)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("The proposal below is the team of the community package %q; nobody has read this project yet.\n", pkg) +
+		folderLine(workdirs) + "\n" +
+		"Adapt this team to the code in these folders: first read what you need (as in an analysis), then handle the user's message.\n\n" +
+		base, nil
 }
 
 // chatTurn: the message for a chat run (the current proposal + the user's request).

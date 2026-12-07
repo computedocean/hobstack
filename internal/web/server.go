@@ -190,6 +190,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/projects/{id}/folders/{fid}/setup", s.startFolderSetup)
 	mux.HandleFunc("POST /api/projects/{id}/agents/setup", s.addAgentsFromSetup)
 	mux.HandleFunc("POST /api/projects/setup", s.createProjectFromSetup)
+	mux.HandleFunc("POST /api/projects/setup/from-package", s.startSetupFromPackage)
 
 	mux.HandleFunc("POST /api/projects/{id}/agents", s.createAgent)
 	mux.HandleFunc("PUT /api/agents/{id}", s.updateAgent)

@@ -420,3 +420,101 @@ func TestStartAsCarriesAccount(t *testing.T) {
 		t.Fatalf("StartFolder: Env = %v", got)
 	}
 }
+
+// packageProposal: the team of a package as the web layer passes it (no folders).
+func packageProposal() Proposal {
+	return Proposal{Name: "Review crew", Goal: "Ship reviewed code", Agents: []ProposedAgent{
+		{Name: "Ana", Role: "Tech lead", Tools: []string{"write", "shell"}},
+		{Name: "Bob", Role: "Backend dev", ReportsTo: "Ana", Tools: []string{"write", "web"}},
+	}}
+}
+
+func TestStartFromPackage(t *testing.T) {
+	m, f := newTest(t)
+	a, b := t.TempDir(), t.TempDir()
+	acct := Account{ID: 7, Env: []string{"CLAUDE_CODE_OAUTH_TOKEN=tok"}}
+	s, err := m.StartFromPackage(acct, []string{a, b}, PackageRef{ID: 3, Name: "Review crew"}, packageProposal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.specs) != 0 {
+		t.Fatalf("no run should start: %+v", f.specs)
+	}
+	if s.Status != StatusReady || s.Package == nil || s.Package.ID != 3 || s.Package.Name != "Review crew" ||
+		s.AccountID != 7 || s.Title != "Review crew" || s.Busy {
+		t.Fatalf("session: %+v", s)
+	}
+	if s.Proposal == nil || len(s.Proposal.Agents) != 2 || s.Proposal.Agents[1].ReportsTo != "Ana" {
+		t.Fatalf("proposal: %+v", s.Proposal)
+	}
+	// several folders: the proposal lists them, as the analyst would
+	if len(s.Proposal.Folders) != 2 || s.Proposal.Folders[0].Path != a || s.Proposal.Folders[1].Path != b {
+		t.Fatalf("folders: %+v", s.Proposal.Folders)
+	}
+	if got, ok := m.Get(s.ID); !ok || got.Package == nil {
+		t.Fatalf("get: %+v %v", got, ok)
+	}
+
+	// invalid inputs: no agents, a missing folder
+	empty := packageProposal()
+	empty.Agents = nil
+	if _, err := m.StartFromPackage(Account{}, []string{a}, PackageRef{ID: 3}, empty); err == nil {
+		t.Fatal("a proposal without agents should be refused")
+	}
+	if _, err := m.StartFromPackage(Account{}, []string{filepath.Join(a, "missing")}, PackageRef{ID: 3}, packageProposal()); err == nil {
+		t.Fatal("a missing folder should be refused")
+	}
+}
+
+// the first chat message of a package session starts a fresh analyst run on the chosen folders; the next one resumes it
+func TestPackageChatColdStart(t *testing.T) {
+	m, f := newTest(t)
+	a, b := t.TempDir(), t.TempDir()
+	acct := Account{ID: 7, Env: []string{"CLAUDE_CODE_OAUTH_TOKEN=tok"}}
+	s, err := m.StartFromPackage(acct, []string{a, b}, PackageRef{ID: 3, Name: "Review crew"}, packageProposal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur, _ := cloneProposal(*s.Proposal)
+	cur.Agents[0].Name = "Ana Lead" // the user's own edit goes into the turn
+	cur.Agents[1].ReportsTo = "Ana Lead"
+	if _, err := m.Chat(s.ID, "We use Go here", cur); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.specs) != 1 {
+		t.Fatalf("specs: %d", len(f.specs))
+	}
+	spec := f.specs[0]
+	args := strings.Join(spec.Args, " ")
+	if spec.Dir != a || !hasArgPair(spec.Args, "--add-dir", b) || countFlag(spec.Args, "--resume") != 0 {
+		t.Fatalf("spec: dir %s args %v", spec.Dir, spec.Args)
+	}
+	if !strings.Contains(args, "mcp__team__propose_setup") || !strings.Contains(args, "--permission-mode dontAsk") ||
+		!strings.Contains(args, `"Bash"`) || strings.Join(spec.Env, " ") != "CLAUDE_CODE_OAUTH_TOKEN=tok" {
+		t.Fatalf("not read-only like the analyst: %v env %v", spec.Args, spec.Env)
+	}
+	for _, want := range []string{`"name": "Ana Lead"`, "We use Go here", "Adapt this team to the code in these folders", a, b, "Review crew"} {
+		if !strings.Contains(spec.Prompt, want) {
+			t.Fatalf("the turn lacks %q:\n%s", want, spec.Prompt)
+		}
+	}
+	// the cold run can propose through MCP, like any chat run
+	bk := m.Wrap(innerBackend{})
+	c, ok := bk.Resolve(tokenOf(t, spec))
+	if !ok || c.SetupID != s.ID {
+		t.Fatalf("resolve: %+v %v", c, ok)
+	}
+	f.done[spec.ID](runner.Outcome{RunID: spec.ID, Status: "done", SessionID: "sid-pkg", Result: "Read it."})
+
+	got, _ := m.Get(s.ID)
+	if got.Busy || got.Status != StatusReady || got.Package == nil {
+		t.Fatalf("after the cold run: %+v", got)
+	}
+	if _, err := m.Chat(s.ID, "Add a tester", *got.Proposal); err != nil {
+		t.Fatal(err)
+	}
+	next := f.specs[1]
+	if !hasArgPair(next.Args, "--resume", "sid-pkg") || strings.Contains(next.Prompt, "Adapt this team") || next.Dir != a {
+		t.Fatalf("second chat should resume: %v\n%s", next.Args, next.Prompt)
+	}
+}

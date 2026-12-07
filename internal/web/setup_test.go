@@ -464,3 +464,115 @@ func TestCreateFromSetupWithCategory(t *testing.T) {
 		t.Fatalf("too long: %d", code)
 	}
 }
+
+// wizardPkgManifest: two agents, a "review" role bound to Bob, a stage on that role, a rule, a memory key and a brief.
+const wizardPkgManifest = `{
+  "schema": 1, "name": "Review crew", "version": "1.2.0", "description": "Two agents and a review stage",
+  "roles": [ { "id": "review", "title": "Reviewer", "agent": "Bob", "match": ["review"] } ],
+  "team": { "agents": [
+    { "name": "Ana", "role": "Tech lead", "tools": ["write", "shell"] },
+    { "name": "Bob", "role": "Reviewer", "reportsTo": "Ana", "tools": ["write"] }
+  ] },
+  "workflow": {
+    "brief": { "goal": "Ship reviewed code", "context": "Every change is reviewed." },
+    "stages": [ { "name": "Review", "kind": "check", "roles": ["review"] } ],
+    "commandRules": [ { "prefix": "rm -rf", "mode": "block" } ],
+    "memory": [ { "key": "conventions.api", "summary": "REST" } ]
+  }
+}`
+
+// startFromPackage installs the package row and opens a wizard session from it on dir.
+func startFromPackage(t *testing.T, e *env, dir string) (store.Package, wizard.Session) {
+	t.Helper()
+	pkg := store.Package{Source: "github", Repo: "o/r", Path: "pkg", Ref: "abc", Version: "1.2.0", Name: "Review crew",
+		Manifest: json.RawMessage(wizardPkgManifest)}
+	if err := e.st.AddPackage(&pkg); err != nil {
+		t.Fatal(err)
+	}
+	code, raw := e.do(t, "POST", "/api/projects/setup/from-package", map[string]any{"packageId": pkg.ID, "workdirs": []string{dir}})
+	var out struct{ Session wizard.Session }
+	json.Unmarshal(raw, &out)
+	if code != http.StatusCreated {
+		t.Fatalf("from-package: %d %s", code, raw)
+	}
+	return pkg, out.Session
+}
+
+func TestSetupFromPackage(t *testing.T) {
+	e := setup(t)
+	cs := &chatStarter{done: map[string]func(runner.Outcome){}}
+	e.srv.SetSetup(wizard.New(cs, "http://127.0.0.1:0", t.TempDir()))
+	dir := t.TempDir()
+	pkg, sess := startFromPackage(t, e, dir)
+	if len(cs.specs) != 0 {
+		t.Fatalf("no analysis should run: %d", len(cs.specs))
+	}
+	if sess.Status != wizard.StatusReady || sess.Package == nil || sess.Package.ID != pkg.ID || sess.Proposal == nil ||
+		len(sess.Proposal.Agents) != 2 || sess.Proposal.Name != "Review crew" || sess.Proposal.Goal != "Ship reviewed code" {
+		t.Fatalf("session: %+v %+v", sess, sess.Proposal)
+	}
+	if code, _ := e.do(t, "POST", "/api/projects/setup/from-package", map[string]any{"packageId": 999, "workdirs": []string{dir}}); code != http.StatusNotFound {
+		t.Fatalf("unknown package: %d", code)
+	}
+
+	// the page's proposal (edited: a third agent) is the team; the choices bring the workflow
+	prop := *sess.Proposal
+	prop.Agents = append(prop.Agents, wizard.ProposedAgent{Name: "Cy", Role: "Tester", ReportsTo: "Ana"})
+	choices := map[string]any{"team": true, "roles": map[string]int64{"review": 0}, "brief": true}
+	code, raw := e.do(t, "POST", "/api/projects/setup",
+		map[string]any{"setupId": sess.ID, "workdir": dir, "proposal": prop, "choices": choices, "category": "Work"})
+	var p store.Project
+	json.Unmarshal(raw, &p)
+	if code != http.StatusCreated || p.ID == 0 || p.Category != "Work" {
+		t.Fatalf("create: %d %s", code, raw)
+	}
+	agents, _ := e.st.ListAgents(p.ID)
+	byName := map[string]int64{}
+	for _, a := range agents {
+		byName[a.Name] = a.ID
+	}
+	if len(agents) != 3 || byName["Cy"] == 0 {
+		t.Fatalf("agents: %+v", agents)
+	}
+	stages, _ := e.st.ListStages(p.ID)
+	if len(stages) != 1 || stages[0].Name != "Review" || len(stages[0].AgentIDs) != 1 || stages[0].AgentIDs[0] != byName["Bob"] {
+		t.Fatalf("stages: %+v", stages)
+	}
+	pps, _ := e.st.ProjectPackages(p.ID)
+	if len(pps) != 1 || pps[0].PackageID != pkg.ID || pps[0].Version != "1.2.0" {
+		t.Fatalf("project packages: %+v", pps)
+	}
+	if mem, _ := e.st.ListMemory(p.ID, false); len(mem) != 1 {
+		t.Fatalf("memory: %+v", mem)
+	}
+	if rules, _ := e.st.CommandRules(p.ID); len(rules) != 1 || rules[0].Prefix != "rm -rf" {
+		t.Fatalf("rules: %+v", rules)
+	}
+	// the session is used up
+	if _, raw := e.do(t, "GET", "/api/setup", nil); strings.Contains(string(raw), sess.ID) {
+		t.Fatalf("the session should be gone from the list: %s", raw)
+	}
+}
+
+// a role mapped to an agent id is invalid on a new project (it has no agents yet): 400 and nothing created
+func TestSetupFromPackageInvalidChoice(t *testing.T) {
+	e := withSetup(t)
+	dir := t.TempDir()
+	_, sess := startFromPackage(t, e, dir)
+	before := len(e.projects(t))
+	choices := map[string]any{"team": true, "roles": map[string]int64{"review": 5}}
+	code, raw := e.do(t, "POST", "/api/projects/setup",
+		map[string]any{"setupId": sess.ID, "workdir": dir, "proposal": sess.Proposal, "choices": choices})
+	if code != http.StatusBadRequest || !strings.Contains(string(raw), "review") {
+		t.Fatalf("invalid choice: %d %s", code, raw)
+	}
+	// choices without a package session: refused, not created without the workflow
+	code, raw = e.do(t, "POST", "/api/projects/setup",
+		map[string]any{"setupId": "gone", "workdir": dir, "proposal": sess.Proposal, "choices": map[string]any{"team": true}})
+	if code != http.StatusBadRequest {
+		t.Fatalf("choices without a session: %d %s", code, raw)
+	}
+	if len(e.projects(t)) != before {
+		t.Fatal("nothing should have been created")
+	}
+}
