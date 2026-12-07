@@ -1,0 +1,44 @@
+name: Build gallery index
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the gallery
+        uses: actions/checkout@v4
+
+      - name: Check out HobStack (the index builder)
+        uses: actions/checkout@v4
+        with:
+          repository: vladutt/hobstack
+          path: hobstack
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: hobstack/go.mod
+
+      - name: Build index.json
+        working-directory: hobstack
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: go run ./cmd/hobstack-gallery -out ../index.json
+
+      - name: Commit index.json if it changed
+        run: |
+          git config user.name "hobstack-gallery"
+          git config user.email "actions@users.noreply.github.com"
+          git add index.json
+          if git diff --cached --quiet; then
+            echo "index.json unchanged"
+          else
+            git commit -m "Update index"
+            git push
+          fi
