@@ -44,6 +44,7 @@ type searchResult struct {
 // skipped; a failure of the search itself (rate limit included) is an error, so the caller keeps the old index.
 func (b *Builder) Build(ctx context.Context) (Index, error) {
 	idx := Index{Schema: gallerySchema, Generated: time.Now().UTC(), Packages: []IndexEntry{}}
+	seen := map[string]bool{} // the search can repeat a repo between pages; keep the first
 	for page := 1; page <= searchPages; page++ {
 		var res searchResult
 		q := fmt.Sprintf("/search/repositories?q=topic:hobstack-package&sort=stars&per_page=%d&page=%d", searchPerPage, page)
@@ -58,6 +59,10 @@ func (b *Builder) Build(ctx context.Context) (Index, error) {
 			break
 		}
 		for _, it := range res.Items {
+			if seen[it.FullName] {
+				continue
+			}
+			seen[it.FullName] = true
 			e, err := b.entry(ctx, it.FullName, it.DefaultBranch)
 			if err != nil {
 				b.logf("skipping %s: %v", it.FullName, err)

@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: gallery-index
+  cancel-in-progress: false
+
 jobs:
   index:
     runs-on: ubuntu-latest
@@ -24,6 +28,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: hobstack/go.mod
+          cache-dependency-path: hobstack/go.sum
 
       - name: Build index.json
         working-directory: hobstack
@@ -33,12 +38,17 @@ jobs:
 
       - name: Commit index.json if it changed
         run: |
-          git config user.name "hobstack-gallery"
-          git config user.email "actions@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add index.json
-          if git diff --cached --quiet; then
-            echo "index.json unchanged"
-          else
+          if ! git diff --cached --quiet; then
             git commit -m "Update index"
             git push
+          # GitHub turns scheduled workflows off after 60 days without repo activity: when nothing
+          # changed, make an empty commit if the last one is older than 50 days.
+          elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt $(( 50 * 86400 )) ]; then
+            git commit --allow-empty -m "Keep the scheduled index alive"
+            git push
+          else
+            echo "index.json unchanged"
           fi

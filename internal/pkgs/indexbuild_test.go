@@ -24,7 +24,12 @@ func galleryFake(t *testing.T, searchStatus int) *Builder {
 			w.WriteHeader(searchStatus)
 			return
 		}
-		if r.URL.Query().Get("page") != "1" {
+		switch r.URL.Query().Get("page") {
+		case "1":
+		case "2": // the same repo again (the search can repeat results between pages)
+			fmt.Fprint(w, `{"items":[{"full_name":"o/good","default_branch":"main","stargazers_count":8,"pushed_at":"2026-12-02T10:00:00Z"}]}`)
+			return
+		default:
 			fmt.Fprint(w, `{"items":[]}`)
 			return
 		}
@@ -67,6 +72,17 @@ func TestIndexBuild(t *testing.T) {
 		e.Agents != 1 || e.Roles != 1 || strings.Join(e.Kinds, ",") != "team" || e.Path != "" ||
 		e.UpdatedAt.Year() != 2026 {
 		t.Fatalf("bad entry %+v", e)
+	}
+}
+
+// A repo that appears on two search pages is listed once (the first).
+func TestIndexBuildDedupe(t *testing.T) {
+	idx, err := galleryFake(t, 200).Build(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Packages) != 1 || idx.Packages[0].Stars != 7 {
+		t.Fatalf("want the first o/good only, got %+v", idx.Packages)
 	}
 }
 

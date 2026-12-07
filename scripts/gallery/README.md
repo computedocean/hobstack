@@ -18,4 +18,8 @@ A scheduled GitHub Action rebuilds it every 30 minutes from every public repo th
 - Repos with an invalid or missing `hobstack.json` are logged and left out.
 - `index.json` is rewritten only when the list of packages changes (the `generated` time is ignored), so there is
   no commit when nothing changed.
+- GitHub turns scheduled workflows off in a public repo after 60 days without activity. Because `index.json` is
+  committed only on change, the workflow makes an empty "Keep the scheduled index alive" commit when the last commit is
+  older than 50 days.
+- The `vladutt/hobstack` repo must be public: the second checkout is unauthenticated.
 - If GitHub's search is rate limited the run fails and the previous `index.json` stays.
