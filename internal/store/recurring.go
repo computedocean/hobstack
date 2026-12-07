@@ -55,9 +55,12 @@ func scanRecurring(sc scanner) (RecurringTask, error) {
 	return r, nil
 }
 
-func (s *Store) CreateRecurring(r *RecurringTask) error {
+func (s *Store) CreateRecurring(r *RecurringTask) error { return insertRecurring(s.db, r) }
+
+// insertRecurring writes a new recurring task (on the db or inside a transaction) and sets r.ID and r.CreatedAt.
+func insertRecurring(ex execer, r *RecurringTask) error {
 	ts := now()
-	res, err := s.db.Exec(`INSERT INTO recurring_tasks (project_id, title, description, assignee_id, kind, every_hours, at, weekdays,
+	res, err := ex.Exec(`INSERT INTO recurring_tasks (project_id, title, description, assignee_id, kind, every_hours, at, weekdays,
 		auto_accept, enabled, next_run_at, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.ProjectID, r.Title, r.Description, nullPtr(r.AssigneeID), r.Schedule.Kind, r.Schedule.EveryHours, r.Schedule.At,
 		r.Schedule.Weekdays, r.AutoAccept, r.Enabled, runAt(r.NextRunAt), ts, nullPtr(r.CreatedBy))

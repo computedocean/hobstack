@@ -1,5 +1,7 @@
 package store
 
+import "database/sql"
+
 const (
 	CmdAllow = "allow"
 	CmdAsk   = "ask"
@@ -56,6 +58,20 @@ func (s *Store) SetCommandRules(projectID int64, rules []CommandRule) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// upsertCommandRules adds the rules to the level inside the caller's transaction, keeping the level's other
+// rules: a rule with a prefix the level already has replaces its mode.
+func upsertCommandRules(tx *sql.Tx, projectID int64, rules []CommandRule) error {
+	ts := now()
+	for _, r := range rules {
+		if _, err := tx.Exec(`INSERT INTO command_rules (project_id, prefix, mode, updated_at) VALUES (?, ?, ?, ?)
+			ON CONFLICT (project_id, prefix) DO UPDATE SET mode = excluded.mode, updated_at = excluded.updated_at`,
+			projectID, r.Prefix, r.Mode, ts); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Store) ResetGlobalCommandRules() error { return s.SetCommandRules(0, DefaultCommandRules) }

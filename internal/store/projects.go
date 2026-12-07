@@ -51,30 +51,13 @@ func scanProject(sc scanner) (Project, error) {
 // CreateProject saves the project and creates its default lead in the same
 // transaction, so a project never exists without a lead.
 func (s *Store) CreateProject(p *Project) (Agent, error) {
-	defaultFolders(p)
-	created := now()
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return Agent{}, err
 	}
 	defer tx.Rollback() // does nothing after Commit
 
-	if p.Category, err = canonicalCategory(tx, p.Category, 0); err != nil {
-		return Agent{}, err
-	}
-	res, err := tx.Exec(`INSERT INTO projects (name, goal, context, workdir, paused, max_parallel, budget_usd, autonomy, created_at, account_id, category, task_sessions, context_limit)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.Name, p.Goal, p.Context, p.Workdir, p.Paused, p.MaxParallel, p.BudgetUSD, p.Autonomy, created, nullPtr(p.AccountID), p.Category, p.TaskSessions, p.ContextLimit)
-	if err != nil {
-		return Agent{}, err
-	}
-	p.Notify = true // the column's default value
-	if p.ID, err = res.LastInsertId(); err != nil {
-		return Agent{}, err
-	}
-	p.CreatedAt = parseTime(created)
-	if err := saveFolders(tx, p.ID, p.Folders); err != nil {
+	if err := insertProject(tx, p); err != nil {
 		return Agent{}, err
 	}
 
@@ -98,62 +81,55 @@ type NewMember struct {
 // Lead) in a single transaction: on any error nothing remains.
 // The validation of the links (cycles, root) is done beforehand, by the caller.
 func (s *Store) CreateProjectWithTeam(p *Project, team []NewMember) ([]Agent, error) {
-	defaultFolders(p)
-	created := now()
 	tx, err := s.db.Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 
-	if p.Category, err = canonicalCategory(tx, p.Category, 0); err != nil {
+	if err := insertProject(tx, p); err != nil {
 		return nil, err
+	}
+	agents, err := insertTeam(tx, p.ID, team, folderByIndex(p.Folders), false)
+	if err != nil {
+		return nil, err
+	}
+	return agents, tx.Commit()
+}
+
+// insertProject writes the project row and its folders inside the caller's transaction and fills
+// p.ID, p.CreatedAt, p.Notify, p.Category (canonical spelling) and the folders' IDs.
+func insertProject(tx *sql.Tx, p *Project) error {
+	defaultFolders(p)
+	created := now()
+	var err error
+	if p.Category, err = canonicalCategory(tx, p.Category, 0); err != nil {
+		return err
 	}
 	res, err := tx.Exec(`INSERT INTO projects (name, goal, context, workdir, paused, max_parallel, budget_usd, autonomy, created_at, account_id, category, task_sessions, context_limit)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.Name, p.Goal, p.Context, p.Workdir, p.Paused, p.MaxParallel, p.BudgetUSD, p.Autonomy, created, nullPtr(p.AccountID), p.Category, p.TaskSessions, p.ContextLimit)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	p.Notify = true // the column's default value
 	if p.ID, err = res.LastInsertId(); err != nil {
-		return nil, err
+		return err
 	}
 	p.CreatedAt = parseTime(created)
-	if err := saveFolders(tx, p.ID, p.Folders); err != nil {
-		return nil, err
-	}
+	return saveFolders(tx, p.ID, p.Folders)
+}
 
-	// first all the agents, without links; then the links, once we have the ids
-	agents := make([]Agent, len(team))
-	for i, m := range team {
-		a := m.Agent
-		a.ProjectID, a.ParentID, a.ReviewerID, a.Detached = p.ID, nil, nil, false
-		a.FolderID = nil // index 0 (or invalid) = the first folder
-		if m.Folder > 0 && m.Folder < len(p.Folders) {
-			id := p.Folders[m.Folder].ID
-			a.FolderID = &id
+// folderByIndex: a member's folder is NewMember.Folder, an index in the given folders (in their order);
+// index 0 (or an invalid one) = the first folder, saved as NULL as everywhere.
+func folderByIndex(folders []Folder) func(m NewMember) *int64 {
+	return func(m NewMember) *int64 {
+		if m.Folder > 0 && m.Folder < len(folders) {
+			id := folders[m.Folder].ID
+			return &id
 		}
-		if err := insertAgent(tx, &a); err != nil {
-			return nil, err
-		}
-		agents[i] = a
+		return nil
 	}
-	idAt := func(i int) *int64 {
-		if i < 0 || i >= len(agents) {
-			return nil
-		}
-		id := agents[i].ID
-		return &id
-	}
-	for i, m := range team {
-		agents[i].ParentID, agents[i].ReviewerID = idAt(m.Parent), idAt(m.Reviewer)
-		if _, err := tx.Exec(`UPDATE agents SET parent_id = ?, reviewer_id = ? WHERE id = ?`,
-			nullPtr(agents[i].ParentID), nullPtr(agents[i].ReviewerID), agents[i].ID); err != nil {
-			return nil, err
-		}
-	}
-	return agents, tx.Commit()
 }
 
 func (s *Store) GetProject(id int64) (Project, error) {

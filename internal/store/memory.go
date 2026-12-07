@@ -190,21 +190,40 @@ func (s *Store) SetMemory(projectID int64, w MemoryWrite, allowLocked bool) (m M
 type setOpts struct{ allowLocked, createOnly, lock bool }
 
 func (s *Store) setMemory(projectID int64, w MemoryWrite, o setOpts) (m Memory, prev *Memory, changed bool, err error) {
-	allowLocked := o.allowLocked
-	if w.Key, err = NormalizeMemoryKey(w.Key); err != nil {
+	if err = checkMemoryWrite(&w); err != nil {
 		return
-	}
-	if err = checkMemoryText(&w); err != nil {
-		return
-	}
-	if w.TTLDays != nil && (*w.TTLDays < 0 || *w.TTLDays > MaxMemoryTTLDays) {
-		return m, nil, false, MemoryInputError{fmt.Sprintf("ttl: 0-%d days (0 = permanent)", MaxMemoryTTLDays)}
 	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return
 	}
 	defer tx.Rollback()
+	m, prev, changed, err = setMemoryTx(tx, projectID, w, o)
+	if err != nil {
+		return m, nil, false, err
+	}
+	return m, prev, changed, tx.Commit()
+}
+
+// checkMemoryWrite normalizes the key and the text and checks the TTL (MemoryInputError).
+func checkMemoryWrite(w *MemoryWrite) error {
+	var err error
+	if w.Key, err = NormalizeMemoryKey(w.Key); err != nil {
+		return err
+	}
+	if err = checkMemoryText(w); err != nil {
+		return err
+	}
+	if w.TTLDays != nil && (*w.TTLDays < 0 || *w.TTLDays > MaxMemoryTTLDays) {
+		return MemoryInputError{fmt.Sprintf("ttl: 0-%d days (0 = permanent)", MaxMemoryTTLDays)}
+	}
+	return nil
+}
+
+// setMemoryTx is setMemory inside the caller's transaction, for a write already checked by checkMemoryWrite.
+// The caller commits (an identical write changes nothing, or only renews the TTL).
+func setMemoryTx(tx *sql.Tx, projectID int64, w MemoryWrite, o setOpts) (m Memory, prev *Memory, changed bool, err error) {
+	allowLocked := o.allowLocked
 	old, gerr := getMemory(tx, `m.project_id = ? AND m.key = ?`, projectID, w.Key)
 	if gerr != nil && !errors.Is(gerr, ErrNotFound) {
 		return m, nil, false, gerr
@@ -233,9 +252,6 @@ func (s *Store) setMemory(projectID int64, w MemoryWrite, o setOpts) (m Memory, 
 				return
 			}
 			if old, err = getMemory(tx, `m.id = ?`, old.ID); err != nil {
-				return
-			}
-			if err = tx.Commit(); err != nil {
 				return
 			}
 		}
@@ -286,7 +302,7 @@ func (s *Store) setMemory(projectID int64, w MemoryWrite, o setOpts) (m Memory, 
 	if m, err = getMemory(tx, `m.id = ?`, id); err != nil {
 		return
 	}
-	return m, prev, true, tx.Commit()
+	return m, prev, true, nil
 }
 
 // CreateMemory is the user's "+ Add": ErrMemoryExists on an active key, revival on a deleted one.

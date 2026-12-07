@@ -125,27 +125,40 @@ func (s *Store) SaveStages(projectID int64, stages []Stage) ([]Stage, error) {
 				st.Position, st.Name, st.Kind, st.ID, projectID)); err != nil {
 				return nil, err
 			}
-		} else {
-			res, err := tx.Exec(`INSERT INTO stages (project_id, position, name, kind) VALUES (?, ?, ?, ?)`,
-				projectID, st.Position, st.Name, st.Kind)
-			if err != nil {
-				return nil, err
-			}
-			if st.ID, err = res.LastInsertId(); err != nil {
-				return nil, err
-			}
-		}
-		if _, err := tx.Exec(`DELETE FROM stage_agents WHERE stage_id = ?`, st.ID); err != nil {
+		} else if err := insertStage(tx, st); err != nil {
 			return nil, err
 		}
-		for _, aid := range st.AgentIDs {
-			if _, err := tx.Exec(`INSERT OR IGNORE INTO stage_agents (stage_id, agent_id) VALUES (?, ?)`, st.ID, aid); err != nil {
-				return nil, err
-			}
+		if err := setStageAgents(tx, st.ID, st.AgentIDs); err != nil {
+			return nil, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return s.ListStages(projectID)
+}
+
+// insertStage writes a new stage row (st.ProjectID, st.Position, st.Name, st.Kind) and sets st.ID.
+// The agents are written separately, with setStageAgents.
+func insertStage(tx *sql.Tx, st *Stage) error {
+	res, err := tx.Exec(`INSERT INTO stages (project_id, position, name, kind) VALUES (?, ?, ?, ?)`,
+		st.ProjectID, st.Position, st.Name, st.Kind)
+	if err != nil {
+		return err
+	}
+	st.ID, err = res.LastInsertId()
+	return err
+}
+
+// setStageAgents replaces the stage's agents with the given ones, in their order (duplicates ignored).
+func setStageAgents(tx *sql.Tx, stageID int64, agentIDs []int64) error {
+	if _, err := tx.Exec(`DELETE FROM stage_agents WHERE stage_id = ?`, stageID); err != nil {
+		return err
+	}
+	for _, aid := range agentIDs {
+		if _, err := tx.Exec(`INSERT OR IGNORE INTO stage_agents (stage_id, agent_id) VALUES (?, ?)`, stageID, aid); err != nil {
+			return err
+		}
+	}
+	return nil
 }

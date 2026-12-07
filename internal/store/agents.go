@@ -347,28 +347,46 @@ func (s *Store) AddAgents(projectID, folderID int64, team []NewMember, folderCon
 		folder = &folderID
 	}
 
+	agents, err := insertTeam(tx, projectID, team, func(NewMember) *int64 { return folder }, true)
+	if err != nil {
+		return nil, err
+	}
+	if folderContext != nil {
+		if _, err := tx.Exec(`UPDATE project_folders SET context = ? WHERE id = ?`, *folderContext, folderID); err != nil {
+			return nil, err
+		}
+	}
+	return agents, tx.Commit()
+}
+
+// insertTeam adds the members to the project inside the caller's transaction: first all the agents without links,
+// then the links, once the ids exist. Parent / Reviewer = index in team; with an invalid index and existing = true,
+// ParentID / ReviewerID may name an agent already in the project (checked: LinkError otherwise); with
+// existing = false they are ignored (a new project has no agents yet). folderOf gives each member's folder
+// (nil = the first). ErrConflict for a taken name, as insertAgent.
+func insertTeam(tx *sql.Tx, projectID int64, team []NewMember, folderOf func(NewMember) *int64, existing bool) ([]Agent, error) {
 	agents := make([]Agent, len(team))
 	for i, m := range team {
 		a := m.Agent
-		a.ID, a.ProjectID, a.ParentID, a.ReviewerID, a.Detached, a.FolderID = 0, projectID, nil, nil, false, folder
+		a.ID, a.ProjectID, a.ParentID, a.ReviewerID, a.Detached, a.FolderID = 0, projectID, nil, nil, false, folderOf(m)
 		if err := insertAgent(tx, &a); err != nil {
 			return nil, err
 		}
 		agents[i] = a
 	}
 	// link: index in the new team, otherwise the given existing agent (checked to be from the project)
-	link := func(i int, existing *int64) (*int64, error) {
+	link := func(i int, other *int64) (*int64, error) {
 		if i >= 0 && i < len(agents) {
 			id := agents[i].ID
 			return &id, nil
 		}
-		if existing == nil {
+		if !existing || other == nil {
 			return nil, nil
 		}
-		if !inProject(tx, *existing, projectID) {
+		if !inProject(tx, *other, projectID) {
 			return nil, LinkError("the chosen boss or reviewer is not in this project")
 		}
-		return existing, nil
+		return other, nil
 	}
 	for i, m := range team {
 		parent, err := link(m.Parent, m.ParentID)
@@ -385,10 +403,5 @@ func (s *Store) AddAgents(projectID, folderID int64, team []NewMember, folderCon
 			return nil, err
 		}
 	}
-	if folderContext != nil {
-		if _, err := tx.Exec(`UPDATE project_folders SET context = ? WHERE id = ?`, *folderContext, folderID); err != nil {
-			return nil, err
-		}
-	}
-	return agents, tx.Commit()
+	return agents, nil
 }
