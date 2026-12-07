@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { el, avatar, field, toast, kindOf, clock, topbar } from "./ui.js";
+import { el, avatar, field, toast, kindOf, clock, topbar, toneOf } from "./ui.js";
 import { projectCommands } from "./commands.js";
 import { libraryInstalls } from "./library-cards.js";
 import { ALL, savedCategory, saveCategory, loadCategories, categoryInput } from "./category.js";
@@ -16,7 +16,11 @@ export async function projectsView(root) {
   // favorites first; otherwise the server's order (by id)
   projects.sort((a, b) => Number(b.favorite) - Number(a.favorite));
   const peak = Math.max(1, ...projects.flatMap((p) => p.activity || [])); // the same scale on all rows
-  const rows = projects.map((p) => ({ p, tr: projectRow(p, peak, (c) => pickCategory(c)) }));
+  const onCategory = (c) => pickCategory(c);
+  // rows: one {p, node} per project in the current view (a table row, a card or a list row); filter() hides the nodes.
+  // none: the view's "No project matches." line. Both are replaced when the view is rebuilt.
+  let rows = [];
+  let none = null;
   // categories: only filters on top (the list stays a single one, without groups), when at least one project has a category.
   // "" = no category (the last filter); ALL = all
   const hasCats = projects.some((p) => p.category);
@@ -24,9 +28,28 @@ export async function projectsView(root) {
     .sort((a, b) => (a === "") - (b === "") || a.localeCompare(b, undefined, { sensitivity: "base" }));
   let current = savedCategory();
   if (current !== ALL && !cats.includes(current)) current = ALL;
-  const tbody = el("tbody", {}, rows.map((r) => r.tr));
-  const none = el("tr", { hidden: true }, el("td", { colspan: 8, class: "hint" }, "No project matches."));
-  tbody.append(none);
+  // view: the projects in the layout the theme asks for (<html data-projects>, see theme-logic.js ZONES.projects);
+  // an unknown or missing value is the table
+  function view() {
+    const kind = document.documentElement.dataset.projects;
+    if (kind === "cards" || kind === "list") {
+      const card = kind === "cards";
+      rows = projects.map((p) => ({ p, node: (card ? projectCard : projectListRow)(p, peak, onCategory) }));
+      none = el("div", { class: "hint proj-none", hidden: true }, "No project matches.");
+      return el("div", { class: card ? "proj-cards" : "proj-list" }, rows.map((r) => r.node), none);
+    }
+    rows = projects.map((p) => ({ p, node: projectRow(p, peak, onCategory) }));
+    const tbody = el("tbody", {}, rows.map((r) => r.node));
+    none = el("tr", { hidden: true }, el("td", { colspan: 8, class: "hint" }, "No project matches."));
+    tbody.append(none);
+    return el("table", { class: "ptable" },
+      el("thead", {}, el("tr", {},
+        el("th", { class: "p-star-col", "aria-label": "Favorite" }, "★"),
+        el("th", {}, "Name"), el("th", { class: "hide-xs" }, "Lead"), el("th", { class: "hide-sm" }, "Team"),
+        el("th", {}, "Progress"), el("th", { class: "hide-md", title: "Runs started per day, today last" }, "Activity · 7d"),
+        el("th", { class: "hide-md" }, "Links"), el("th", { class: "num hide-xs" }, "Total cost"))),
+      tbody);
+  }
   const chips = hasCats ? el("div", { class: "cat-filter", role: "group", "aria-label": "Categories" }) : null;
   function drawChips() {
     if (!chips) return;
@@ -49,12 +72,13 @@ export async function projectsView(root) {
     for (const r of rows) {
       const on = (current === ALL || (r.p.category || "") === current) && (!q || r.p.name.toLowerCase().includes(q) ||
         (r.p.goal || "").toLowerCase().includes(q) || (r.p.category || "").toLowerCase().includes(q));
-      r.tr.hidden = !on;
+      r.node.hidden = !on;
       if (on) shown++;
     }
-    none.hidden = shown > 0;
+    if (none) none.hidden = shown > 0;
   }
   drawChips();
+  let shownView = projects.length ? view() : null;
   root.append(
     topbar("projects",
       el("span", { class: "grow" }),
@@ -65,13 +89,7 @@ export async function projectsView(root) {
       setupBox,
       chips,
       projects.length
-        ? el("table", { class: "ptable" },
-          el("thead", {}, el("tr", {},
-            el("th", { class: "p-star-col", "aria-label": "Favorite" }, "\u2605"),
-            el("th", {}, "Name"), el("th", { class: "hide-xs" }, "Lead"), el("th", { class: "hide-sm" }, "Team"),
-            el("th", {}, "Progress"), el("th", { class: "hide-md", title: "Runs started per day, today last" }, "Activity \u00b7 7d"),
-            el("th", { class: "hide-md" }, "Links"), el("th", { class: "num hide-xs" }, "Total cost"))),
-          tbody)
+        ? shownView
         : el("div", { class: "empty-state" },
           el("h2", {}, "No projects yet"),
           el("p", {}, "Point HobStack at a folder and let the AI propose a team, or start with just a lead."),
@@ -80,6 +98,17 @@ export async function projectsView(root) {
             el("a", { class: "btn", href: "#/new" }, "Create project")))));
 
   filter(); // the saved filter and the search, after the rows are in the page
+
+  // the theme (or Settings > Appearance) can switch the layout while the page is open: rebuild the view in place;
+  // the search field and the category stay, filter() applies them to the new nodes
+  const looks = new MutationObserver(() => {
+    if (!shownView) return;
+    const next = view();
+    shownView.replaceWith(next);
+    shownView = next;
+    filter();
+  });
+  looks.observe(document.documentElement, { attributes: true, attributeFilter: ["data-projects"] });
 
   // the wizard analyses run on the server; while one is running, we check
   // the list every few seconds to see when it is ready
@@ -95,7 +124,7 @@ export async function projectsView(root) {
     try { draw(await api("/api/setup")); } catch (err) { toast(err.message); }
   }
   draw(setups);
-  return () => { closed = true; clearTimeout(timer); };
+  return () => { closed = true; clearTimeout(timer); looks.disconnect(); };
 }
 
 const SETUP_STATUS = {
@@ -146,20 +175,16 @@ export function needsCount(p) {
     + (p.fillIns || 0) + (p.libraryProposals || 0) + (p.mcpRequests || 0) + (p.accountError ? 1 : 0);
 }
 
-// projectRow: a row of the projects table; a click anywhere on the row opens the project.
-// peak: the highest daily activity in the table (the bars have the same scale on all rows;
-// square root, so a day with 250 runs does not make the days with 5 invisible).
-// projectRow: a row of the Projects table; onCategory(category) on click of the category label
-function projectRow(p, peak, onCategory) {
-  const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
-  const asks = needsCount(p);
-  const href = `#/p/${p.id}`;
-  const lead = p.team.find((m) => m.isRoot) || p.team[0];
-  const shown = p.team.slice(0, 3);
-  const state = p.status === "Paused" ? "paused" : p.status === "Running" ? "running" : "idle";
+// The pieces of a project shown on the Projects page, shared by the table row, the card and the list row.
+
+// stateOf: the class of the status word ("running" is teal)
+const stateOf = (p) => (p.status === "Paused" ? "paused" : p.status === "Running" ? "running" : "idle");
+
+// starButton: the favorite star; the change is shown at once and rolled back if the server refuses it
+function starButton(p) {
   const star = el("button", { type: "button", class: "p-star" });
   const paintStar = () => {
-    star.textContent = p.favorite ? "\u2605" : "\u2606";
+    star.textContent = p.favorite ? "★" : "☆";
     star.classList.toggle("on", !!p.favorite);
     star.setAttribute("aria-pressed", String(!!p.favorite));
     star.setAttribute("aria-label", p.favorite ? `Remove ${p.name} from favorites` : `Add ${p.name} to favorites`);
@@ -177,39 +202,137 @@ function projectRow(p, peak, onCategory) {
     }
   });
   paintStar();
+  return star;
+}
+
+// projectBadges: "N need you", "autonomous" and the Claude account, next to the name
+function projectBadges(p, asks) {
+  return [
+    asks ? el("span", { class: "badge-needs-you" }, `${asks} ${asks === 1 ? "needs" : "need"} you`) : null,
+    p.autonomy ? el("span", { class: "badge-auto", title: "Agents don't ask you questions" }, "autonomous") : null,
+    p.accountName ? el("span", { class: "badge-account", title: "Claude account used by this project" }, p.accountName) : null,
+  ];
+}
+
+// categoryLabel: the category as a button that filters the page by it (it never opens the project)
+function categoryLabel(p, onCategory) {
+  return p.category ? el("button", { type: "button", class: "badge-cat", title: `Show only ${p.category}`,
+    onclick: (e) => { e.stopPropagation(); onCategory(p.category); } }, p.category) : null;
+}
+
+// statusLine: "Running · the goal" on one line
+function statusLine(p) {
+  return el("span", { class: "p-sub", title: p.goal || "" },
+    el("span", { class: `p-state ${stateOf(p)}` }, p.status), p.goal ? " · " + p.goal : "");
+}
+
+// teamStack: the team's avatars, overlapping; over 4 the first 3 and "+N"
+function teamStack(p) {
+  const shown = p.team.slice(0, 3);
+  return p.team.length > 4
+    ? el("span", { class: "avatars" }, el("span", { class: "stack" }, shown.map((m) => avatar(m.name, kindOf(m), 28)),
+      el("span", { class: "avatar more", style: "--size:28px" }, `+${p.team.length - shown.length}`)))
+    : el("span", { class: "stack" }, p.team.map((m) => avatar(m.name, kindOf(m), 28)));
+}
+
+// leadOf: the root lead (talks to the user), else the first agent
+const leadOf = (p) => p.team.find((m) => m.isRoot) || p.team[0];
+
+// progressBar: done / total tasks as a bar and a count
+function progressBar(p) {
+  const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
+  return el("div", { class: "p-progress" },
+    el("div", { class: "bar" }, el("div", { class: "bar-fill", style: `width:${pct}%` })),
+    el("span", {}, p.total ? `${p.done}/${p.total}` : "—"));
+}
+
+// activityBars: the runs of the last 7 days, today last. peak: the highest day on the page, so all projects share the
+// scale (square root, so a day with 250 runs does not make the days with 5 invisible)
+function activityBars(p, peak) {
   const activity = p.activity || [];
+  return el("span", {
+    class: "p-activity", role: "img",
+    "aria-label": `Runs in the last 7 days: ${activity.reduce((a, b) => a + b, 0)}`,
+    title: activity.map((n, i) => `${dayLabel(6 - i)}: ${n} ${n === 1 ? "run" : "runs"}`).join("\n"),
+  }, activity.map((n) => el("span", { class: "p-day" + (n ? " on" : ""), style: n ? `height:${Math.max(4, Math.round(Math.sqrt(n / peak) * 28))}px` : null })));
+}
+
+// costBlock: the total cost and the tokens, or a dash before the first run
+function costBlock(p) {
+  return p.costUsd > 0 || p.tokens > 0
+    ? el("div", { class: "p-cost" }, el("strong", {}, money(p.costUsd)), p.tokens > 0 ? el("span", {}, `${compact(p.tokens)} tokens`) : null)
+    : el("span", { class: "hint" }, "—");
+}
+
+// projectInitial: the project's first letter in its color, the same as on the project tabs and the recent rail
+function projectInitial(p) {
+  const [bg, ink] = toneOf(p.name);
+  return el("span", { class: "proj-ini", style: `background:${bg};color:${ink}`, "aria-hidden": "true" },
+    (p.name || "?").trim().charAt(0).toUpperCase());
+}
+
+// openOnClick: a click anywhere that is not a link or a button opens the project
+const openOnClick = (href) => (e) => { if (!e.target.closest("a, button")) location.hash = href; };
+
+// projectRow: a row of the Projects table (data-projects="table"); onCategory(category) on click of the category label
+function projectRow(p, peak, onCategory) {
+  const asks = needsCount(p);
+  const href = `#/p/${p.id}`;
+  const lead = leadOf(p);
   return el("tr", {
     class: asks > 0 ? "needs-you-row" : null,
-    onclick: (e) => { if (!e.target.closest("a, button")) location.hash = href; },
+    onclick: openOnClick(href),
   },
-    el("td", { class: "p-star-col" }, star),
+    el("td", { class: "p-star-col" }, starButton(p)),
     el("td", {}, el("div", { class: "p-name" },
       el("div", { class: "p-title" },
-        el("a", { href }, p.name,
-          asks ? el("span", { class: "badge-needs-you" }, `${asks} ${asks === 1 ? "needs" : "need"} you`) : null,
-          p.autonomy ? el("span", { class: "badge-auto", title: "Agents don't ask you questions" }, "autonomous") : null,
-          p.accountName ? el("span", { class: "badge-account", title: "Claude account used by this project" }, p.accountName) : null),
-        p.category ? el("button", { type: "button", class: "badge-cat", title: `Show only ${p.category}`,
-          onclick: () => onCategory(p.category) }, p.category) : null),
-      el("span", { class: "p-sub", title: p.goal || "" },
-        el("span", { class: `p-state ${state}` }, p.status), p.goal ? " \u00b7 " + p.goal : ""))),
-    el("td", { class: "hide-xs" }, lead ? el("span", { class: "p-lead" }, avatar(lead.name, kindOf(lead), 30), lead.name) : el("span", { class: "hint" }, "\u2014")),
-    el("td", { class: "hide-sm" }, p.team.length > 4
-      ? el("span", { class: "avatars" }, el("span", { class: "stack" }, shown.map((m) => avatar(m.name, kindOf(m), 28)),
-        el("span", { class: "avatar more", style: "--size:28px" }, `+${p.team.length - shown.length}`)))
-      : el("span", { class: "stack" }, p.team.map((m) => avatar(m.name, kindOf(m), 28)))),
-    el("td", {}, el("div", { class: "p-progress" },
-      el("div", { class: "bar" }, el("div", { class: "bar-fill", style: `width:${pct}%` })),
-      el("span", {}, p.total ? `${p.done}/${p.total}` : "\u2014"))),
-    el("td", { class: "hide-md" }, el("span", {
-      class: "p-activity", role: "img",
-      "aria-label": `Runs in the last 7 days: ${activity.reduce((a, b) => a + b, 0)}`,
-      title: activity.map((n, i) => `${dayLabel(6 - i)}: ${n} ${n === 1 ? "run" : "runs"}`).join("\n"),
-    }, activity.map((n) => el("span", { class: "p-day" + (n ? " on" : ""), style: n ? `height:${Math.max(4, Math.round(Math.sqrt(n / peak) * 28))}px` : null })))),
-    el("td", { class: "hide-md" }, el("span", { class: "p-links" + (p.links ? " has" : ""), title: p.links ? `${p.links} linked ${p.links === 1 ? "project" : "projects"}` : "No linked projects" }, `\u2194 ${p.links || 0}`)),
-    el("td", { class: "num hide-xs" }, p.costUsd > 0 || p.tokens > 0
-      ? el("div", { class: "p-cost" }, el("strong", {}, money(p.costUsd)), p.tokens > 0 ? el("span", {}, `${compact(p.tokens)} tokens`) : null)
-      : el("span", { class: "hint" }, "\u2014")));
+        el("a", { href }, p.name, projectBadges(p, asks)),
+        categoryLabel(p, onCategory)),
+      statusLine(p))),
+    el("td", { class: "hide-xs" }, lead ? el("span", { class: "p-lead" }, avatar(lead.name, kindOf(lead), 30), lead.name) : el("span", { class: "hint" }, "—")),
+    el("td", { class: "hide-sm" }, teamStack(p)),
+    el("td", {}, progressBar(p)),
+    el("td", { class: "hide-md" }, activityBars(p, peak)),
+    el("td", { class: "hide-md" }, el("span", { class: "p-links" + (p.links ? " has" : ""), title: p.links ? `${p.links} linked ${p.links === 1 ? "project" : "projects"}` : "No linked projects" }, `↔ ${p.links || 0}`)),
+    el("td", { class: "num hide-xs" }, costBlock(p)));
+}
+
+// projectCard: a tile of the Projects grid (data-projects="cards")
+function projectCard(p, peak, onCategory) {
+  const asks = needsCount(p);
+  const href = `#/p/${p.id}`;
+  const lead = leadOf(p);
+  return el("article", { class: "card proj-card" + (asks > 0 ? " proj-needs" : ""), onclick: openOnClick(href) },
+    el("div", { class: "pc-top" },
+      projectInitial(p),
+      el("div", { class: "pc-head" },
+        el("a", { class: "pc-name", href }, p.name),
+        el("div", { class: "pc-badges" }, projectBadges(p, asks), categoryLabel(p, onCategory))),
+      starButton(p)),
+    statusLine(p),
+    el("div", { class: "pc-team" },
+      lead ? el("span", { class: "p-lead" }, avatar(lead.name, kindOf(lead), 26), lead.name) : el("span", { class: "hint" }, "No lead"),
+      p.team.length > 1 ? teamStack(p) : null),
+    progressBar(p),
+    el("div", { class: "pc-foot" }, activityBars(p, peak), costBlock(p)));
+}
+
+// projectListRow: one line of the Projects list (data-projects="list")
+function projectListRow(p, peak, onCategory) {
+  const asks = needsCount(p);
+  const href = `#/p/${p.id}`;
+  return el("div", { class: "proj-row" + (asks > 0 ? " proj-needs" : ""), onclick: openOnClick(href) },
+    starButton(p),
+    projectInitial(p),
+    el("div", { class: "pr-main" },
+      el("div", { class: "p-title" },
+        el("a", { class: "pr-name", href }, p.name),
+        projectBadges(p, asks),
+        categoryLabel(p, onCategory)),
+      statusLine(p)),
+    teamStack(p),
+    progressBar(p),
+    el("div", { class: "pr-cost" }, costBlock(p)));
 }
 
 // formTabs: the Instructions tabs. General / Team / Linked projects / Commands are panes inside the form (attached

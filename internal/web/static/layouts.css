@@ -213,6 +213,66 @@ html[data-card="large"][data-board="grid"] .col-cards { grid-template-columns: r
 /* the ⋯ button keeps its place on a list row */
 html[data-card][data-board="list"] .card-menu-btn { top: 50%; right: 8px; }
 
+/* ---------- projects: cards and list ----------
+   table is today's Projects table (app.css .ptable). cards: a grid of tiles (.proj-cards > .proj-card, also a .card);
+   list: one line per project (.proj-list > .proj-row). js/projects.js builds only the markup of the active variant, so
+   these rules are scoped by class and never touch the table. The pieces inside (.p-star, .p-sub, .p-progress,
+   .p-activity, .p-cost and the badges) are the table's, styled in app.css. */
+.proj-ini { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm);
+  font: 700 17px/1 var(--display); }
+.proj-none { padding: var(--sp-4) var(--sp-1); }
+
+.proj-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--sp-3); margin-top: var(--sp-1); }
+.proj-cards > .proj-none { grid-column: 1 / -1; }
+.proj-card { gap: var(--sp-3); padding: var(--sp-4) calc(var(--sp-4) + 2px) var(--sp-3); min-width: 0; cursor: pointer;
+  box-shadow: var(--shadow, none); transition: background-color .12s, border-color .12s, transform .12s; }
+.proj-card:hover { background-color: var(--card); border-color: var(--line-2); transform: translateY(-1px); }
+/* waits for the user: the amber edge of the table's needs-you row, as a border and a glow from the top */
+.proj-card.proj-needs { border-color: var(--amber-line); background-image: linear-gradient(180deg, var(--amber-bg), transparent 70px); }
+.proj-card.proj-needs:hover { border-color: var(--amber); }
+.pc-top { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.pc-head { flex: 1; min-width: 0; display: grid; align-content: start; gap: 6px; min-height: 46px; padding-top: 1px; } /* the same height with or without badges, so the lines under it align across a row */
+.pc-name { font: 650 17px/1.3 var(--display); color: var(--text); text-decoration: none;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-name:hover { text-decoration: underline; text-decoration-color: var(--dim); }
+.pc-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pc-badges:empty { display: none; }
+.pc-badges .badge-account { margin-left: 0; }
+.pc-top > .p-star { flex: none; margin: -6px -8px 0 0; }
+.proj-card .p-sub { max-width: none; }
+.pc-team { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; min-width: 0; }
+.pc-team .p-lead { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--soft); }
+.proj-card .p-progress { min-width: 0; }
+.pc-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: 42px;
+  margin-top: auto; padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+
+.proj-list { display: grid; gap: var(--sp-1); margin-top: var(--sp-1); }
+.proj-row { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2);
+  background: var(--col); border: var(--border-w) solid var(--line); border-radius: calc(var(--radius-sm) - 2px); cursor: pointer;
+  transition: background-color .12s, border-color .12s; }
+.proj-row:hover { background-color: var(--card); border-color: var(--line-2); }
+.proj-row.proj-needs { border-color: var(--amber-line); box-shadow: inset 3px 0 0 var(--amber); }
+.proj-row > .p-star { flex: none; }
+.proj-row > .proj-ini { width: 34px; height: 34px; font-size: 15px; }
+.pr-main { flex: 1 1 240px; min-width: 0; display: grid; gap: 2px; }
+.pr-name { font-size: 15.5px; font-weight: 650; color: var(--text); text-decoration: none; }
+.pr-name:hover { text-decoration: underline; text-decoration-color: var(--dim); }
+.pr-main .p-title { gap: 8px; }
+.pr-main .badge-account { margin-left: 0; }
+.proj-row .p-sub { max-width: none; }
+.proj-row > .stack, .proj-row > .avatars { flex: 0 0 112px; }
+.proj-row > .p-progress { flex: 0 0 200px; min-width: 0; }
+.proj-row > .p-progress span { min-width: 4ch; text-align: right; } /* the bars line up whatever the count */
+.pr-cost { flex: 0 0 110px; display: flex; justify-content: flex-end; }
+/* narrow windows: the name takes the first line, the team, progress and cost wrap under it */
+@media (max-width: 700px) {
+  .proj-row { flex-wrap: wrap; row-gap: var(--sp-2); }
+  .pr-main { flex-basis: calc(100% - 120px); }
+  .proj-row > .stack, .proj-row > .avatars { flex-basis: auto; margin-left: 42px; }
+  .proj-row > .p-progress { flex: 1 1 120px; }
+  .pr-cost { flex-basis: auto; }
+}
+
 /* ---------- density: compact and airy ----------
    The board, the cards, the chat, the Projects / Memory tables, the Settings rows and the modals space themselves with
    --sp-1..--sp-4 (app.css :root: 6 / 10 / 14 / 16 px). compact = x0.75, airy = x1.3. */

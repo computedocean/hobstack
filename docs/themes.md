@@ -54,7 +54,7 @@ Schema 2 (schema 1 files, from the first version, are read as schema 2 with only
   "author": "HobStack",
   "colorScheme": "dark",
   "vars": { "--bg": "#0e0b1f", "--amber": "#ff3ea5", "--display": "Orbitron", "--shadow": "deep" },
-  "layout": { "nav": "side", "board": "grid", "chat": "docked", "card": "large", "density": "normal" },
+  "layout": { "nav": "side", "board": "grid", "chat": "docked", "card": "large", "density": "normal", "projects": "cards" },
   "fx": ["glow", "stars"],
   "fonts": [{ "family": "Orbitron", "file": "orbitron.woff2", "weight": "400 900", "use": "display" }],
   "background": { "image": "bg.svg", "opacity": 0.25, "blur": 0, "fit": "cover" },
@@ -104,7 +104,7 @@ Schema 2 (schema 1 files, from the first version, are read as schema 2 with only
 ## Zones and variants
 
 The active variants are attributes on `<html>`, for example
-`<html data-theme="neon-night" data-nav="side" data-board="grid" data-chat="docked" data-card="large" data-density="normal" data-fx="glow stars">`.
+`<html data-theme="neon-night" data-nav="side" data-board="grid" data-chat="docked" data-card="large" data-density="normal" data-projects="cards" data-fx="glow stars">`.
 
 | Zone | Variants (first = default) | What changes |
 |---|---|---|
@@ -113,6 +113,7 @@ The active variants are attributes on `<html>`, for example
 | `chat` | `drawer` · `docked` · `floating` | `drawer`: over the board. `docked`: beside the board, which gets narrower. `floating`: a window in the bottom-right corner. |
 | `card` | `normal` · `compact` · `large` | The task cards' size; `compact` hides the second line. |
 | `density` | `normal` · `compact` · `airy` | The spacing of the board, chat, Projects / Memory tables, Settings rows and modals. |
+| `projects` | `table` · `cards` · `list` | The Projects page. `table`: the table with columns. `cards`: a grid of tiles (initial, name, status, team, progress, activity, cost). `list`: one compact line per project. |
 
 In a window narrower than 1100 px, `nav` goes back to `top` and `chat` to `drawer`; the other zones still apply.
 
@@ -147,7 +148,7 @@ So a theme can never load anything from the network. A few more things to know:
 
 What a theme may rely on; anything else in the markup or in HobStack's CSS may change in an update:
 
-- The `<html>` attributes `data-theme`, `data-nav`, `data-board`, `data-chat`, `data-card`, `data-density`, `data-fx`.
+- The `<html>` attributes `data-theme`, `data-nav`, `data-board`, `data-chat`, `data-card`, `data-density`, `data-projects`, `data-fx`.
 - The variables listed above.
 - These classes:
 
@@ -162,6 +163,8 @@ What a theme may rely on; anything else in the markup or in HobStack's CSS may c
 | `.modal` | A modal window (the task, the file view…). |
 | `.btn`, `.btn.primary` | Buttons and the main action. |
 | `.card` | A card on the list pages (projects, Library…). |
+| `.proj-cards`, `.proj-card` | The Projects grid (`projects` `cards`) and one project tile in it (also a `.card`). |
+| `.proj-list`, `.proj-row` | The Projects list (`projects` `list`) and one project line in it. |
 | `.page` | The content of a page that is not a project (Projects, Library, Settings…). |
 | `.chat`, `.msg` | A chat thread and one message in it. |
 
