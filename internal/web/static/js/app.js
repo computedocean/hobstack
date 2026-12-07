@@ -21,6 +21,7 @@ import { initUpdates } from "./update.js";
 import { initClaudeSetup, claudeChecked } from "./claude-setup.js";
 import { initViewing } from "./viewing.js";
 import { placeTip, maybeShowIntro } from "./onboarding.js";
+import { applyTheme } from "./theme.js";
 
 // The app used to be called foreman: the saved preferences ("foreman-drawer", "foreman-category"...) move once
 // to the new "hobstack-..." keys, so the panels' state and the filters are not lost.
@@ -179,6 +180,7 @@ function routeLoading(on) {
 
 window.addEventListener("hashchange", route);
 initViewing();
+applyTheme();
 
 // Cmd/Ctrl+K on any page: the shared search / ask field in the top bar (omnibox.js). On window, in capture, registered
 // before the modals: it works over the code explorer or the task modal too (the bar rises above them while focused).

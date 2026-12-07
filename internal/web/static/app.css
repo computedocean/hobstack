@@ -1845,6 +1845,7 @@ pre.upd-error, pre.upd-note { font: 12px/1.5 var(--mono); background: var(--deep
 .set-text strong { font-weight: 600; }
 .set-text .hint { overflow-wrap: anywhere; }
 .set-control { flex: none; display: flex; align-items: center; gap: 8px; }
+.set-inline { display: flex; align-items: center; gap: 8px; }
 .set-path { font: 12px var(--mono); color: var(--soft); }
 .set-switch { position: relative; display: inline-flex; cursor: pointer; }
 .set-switch .switch-input:disabled, .set-switch .switch-input:disabled + .switch-track { cursor: default; opacity: .5; }

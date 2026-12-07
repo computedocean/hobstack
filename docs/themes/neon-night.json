@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "name": "Neon night",
+  "colorScheme": "dark",
+  "vars": {
+    "--deep": "#0a0816",
+    "--bg": "#0e0b1f",
+    "--col": "#141030",
+    "--card": "#1c1740",
+    "--card-hi": "#261e55",
+    "--line": "#2a2357",
+    "--line-2": "#3d3380",
+    "--text": "#ece8ff",
+    "--soft": "#cbc3f2",
+    "--muted": "#9088c2",
+    "--dim": "#5f588f",
+    "--amber": "#ff3ea5",
+    "--amber-ink": "#1a0410",
+    "--amber-bg": "rgba(255, 62, 165, .14)",
+    "--amber-line": "rgba(255, 62, 165, .55)",
+    "--teal": "#2de2e6",
+    "--teal-bg": "rgba(45, 226, 230, .13)",
+    "--teal-line": "rgba(45, 226, 230, .5)",
+    "--red": "#ff5c7a",
+    "--red-bg": "rgba(255, 92, 122, .15)",
+    "--green": "#39f5a6",
+    "--blue": "#7aa2ff",
+    "--purple": "#b98cff",
+    "--me": "#2b2165",
+    "--them": "#1a1542",
+    "--radius": "14px"
+  }
+}
