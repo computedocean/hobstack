@@ -167,7 +167,8 @@ func (s *Server) packageBundle(ref wizard.PackageRef, p store.Project, prop wiza
 // newProjectPlan: what the planner needs for a package on a new project p: a copy of the manifest whose team is
 // the wizard's (agents), the empty target (only the global rules apply) and the choices. The team always comes
 // with a new project, as roots, and the names are edited in the proposal, so the choices cannot change that.
-// Shared by the wizard's preview and the create, so both plan the same way.
+// The brief is never filled from the package either: the proposal's goal and context already come from it, and a
+// field the user emptied in the wizard must stay empty. Shared by the wizard's preview and the create.
 func (s *Server) newProjectPlan(m *pkgs.Manifest, p store.Project, agents []wizard.ProposedAgent, choices *pkgs.Choices) (*pkgs.Manifest, pkgs.Target, pkgs.Choices, error) {
 	mc := *m // copy: only the team changes
 	mc.Team = &pkgs.TeamPart{Agents: agents}
@@ -180,7 +181,7 @@ func (s *Server) newProjectPlan(m *pkgs.Manifest, p store.Project, agents []wiza
 	if choices != nil {
 		c = *choices
 	}
-	c.Team, c.Under, c.Renames = true, nil, map[string]string{}
+	c.Team, c.Under, c.Renames, c.Brief = true, nil, map[string]string{}, false
 	return &mc, t, c, nil
 }
 

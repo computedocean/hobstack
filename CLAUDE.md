@@ -645,7 +645,8 @@ fetch.go (GitHub tarball through skillsrc's archive walk, or a local folder), ca
 <data>/packages/cache/, 50 kept), gallery.go (the index: config.GalleryURL, HOBSTACK_GALLERY_URL http/https, 10 min in memory, last good
 copy on disk), update.go (SyncUpdates hourly, once per 24 h per GitHub package; rate limit stops the loop), plan.go (Target / Choices ->
 Preview with flags and skips, Build -> store.PackageBundle applied in one transaction by ApplyBundle / CreateProjectWithBundle;
-command rules compared with the effective ones, looser or new allow rules unticked by default), share.go (Export of the picks, the
+a role maps to an existing agent (Roles), its bound package agent (0) or, with the team applied, any package agent by original
+name (RoleAgents, which wins; an unknown name = unmapped in Plan, an error in Build); command rules compared with the effective ones, looser or new allow rules unticked by default), share.go (Export of the picks, the
 home-path / token scan as warnings with field + line, Readme, WritePackage), publish.go (gh found in PATH / Homebrew, `gh repo create
 --public --source --push` + topic hobstack-package, later commit "v<version>" + push), indexbuild.go (the gallery builder). The gallery:
 cmd/hobstack-gallery (stdlib) searches topic:hobstack-package and writes index.json; scripts/gallery holds the Action (every 30 min, commits

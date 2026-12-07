@@ -113,20 +113,33 @@ export async function packageShareView(root, projectId) {
     group("Memory", "off by default, per key", memRows, "No memory entries."));
 
   // ----- roles: one per agent a picked stage / recurring task uses; the title is editable -----
+  // The table is rebuilt only when the set of role ids changes (a stage or an agent picked / left out). Otherwise the
+  // inputs stay as they are (every preview after a keystroke calls drawRoles: rebuilding would take the focus and the
+  // cursor away from the title being typed) and only the "Bound to" hints follow the preview.
   const rolesBox = el("div");
+  let roleKey = null;               // the role ids drawn now, joined
+  const roleHints = new Map();      // role id -> its hint element
+  const roleHint = (r) => r.agent ? `Bound to ${r.agent}, who is in the package` : "Its agent is not in the package";
   function drawRoles() {
     const roles = state.manifest?.roles || [];
+    const key = roles.map((r) => r.id).join("\n");
+    if (key === roleKey) {
+      for (const r of roles) { const h = roleHints.get(r.id); if (h) h.textContent = roleHint(r); }
+      return;
+    }
+    roleKey = key;
+    roleHints.clear();
     if (!roles.length) { rolesBox.replaceChildren(); return; }
     rolesBox.replaceChildren(el("section", { class: "section sh-section" },
       el("div", { class: "section-head" }, el("h2", {}, "Roles"),
         el("span", { class: "hint" }, "Whoever applies the package maps each role to one of their agents.")),
       el("table", { class: "pa-roles" }, el("tbody", {}, roles.map((r) => {
-        const title = el("input", { type: "text", value: r.title, maxlength: 40, "aria-label": `Title of the role ${r.id}`,
+        // a title typed for this id before keeps its text (r.title is the one the server used)
+        const title = el("input", { type: "text", value: picks.roleTitles?.[r.id] || r.title, maxlength: 40, "aria-label": `Title of the role ${r.id}`,
           oninput: () => { picks.roleTitles = { ...(picks.roleTitles || {}), [r.id]: title.value.trim() }; later(); } });
-        return el("tr", {},
-          el("td", {}, el("code", {}, r.id),
-            el("div", { class: "hint" }, r.agent ? `Bound to ${r.agent}, who is in the package` : "Its agent is not in the package")),
-          el("td", { class: "pa-role-pick" }, title));
+        const hint = el("div", { class: "hint" }, roleHint(r));
+        roleHints.set(r.id, hint);
+        return el("tr", {}, el("td", {}, el("code", {}, r.id), hint), el("td", { class: "pa-role-pick" }, title));
       })))));
   }
 

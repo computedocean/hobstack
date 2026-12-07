@@ -32,8 +32,11 @@ const (
 	maxRules         = 50
 	maxMemory        = 50
 	maxMatch         = 8
-	maxAgents        = 12
+	maxAgents        = MaxAgents
 )
+
+// MaxAgents: the most agents a package (and the wizard's team for one) can have, as the wizard's limit.
+const MaxAgents = 12
 
 // Manifest is the content of hobstack.json.
 type Manifest struct {

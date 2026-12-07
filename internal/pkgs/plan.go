@@ -35,11 +35,15 @@ type Target struct {
 }
 
 // Choices is what the user picked on the apply page.
+// RoleAgents: role -> the original name of a package agent that does the role's work, any agent of the team (not
+// only the bound one). It counts only when the team is applied, and an entry overrides Roles. A name that is not
+// in the team leaves the role unmapped in Plan and is an error in Build.
 type Choices struct {
 	Team          bool              `json:"team"`          // apply the package's team
 	Under         *int64            `json:"under"`         // existing agent the package's roots report to; nil = as roots
 	Renames       map[string]string `json:"renames"`       // package agent name -> final name (missing = the same name)
 	Roles         map[string]int64  `json:"roles"`         // role -> existing agent id; 0 = the package agent bound to it; -1 (or missing) = unmapped
+	RoleAgents    map[string]string `json:"roleAgents"`    // role -> package agent's original name (see above)
 	SkipStages    []int             `json:"skipStages"`    // indexes in workflow.stages
 	SkipRecurring []int             `json:"skipRecurring"` // indexes in workflow.recurring
 	SkipMemory    []string          `json:"skipMemory"`    // memory keys
@@ -160,10 +164,11 @@ func splitWords(s string) []string {
 // else unmapped; everything else on except the flagged rules; the brief only on a new project.
 func DefaultChoices(m *Manifest, t Target) Choices {
 	c := Choices{
-		Team:    m.Team != nil,
-		Renames: map[string]string{},
-		Roles:   map[string]int64{},
-		Brief:   t.NewProject,
+		Team:       m.Team != nil,
+		Renames:    map[string]string{},
+		Roles:      map[string]int64{},
+		RoleAgents: map[string]string{},
+		Brief:      t.NewProject,
 	}
 	if m.Team != nil {
 		taken := map[string]bool{}
@@ -243,6 +248,13 @@ func newPlanner(m *Manifest, t Target, c Choices) *planner {
 		}
 	}
 	for _, r := range m.Roles {
+		if name := strings.TrimSpace(c.RoleAgents[r.ID]); p.team && name != "" {
+			// a package agent picked for the role: by its original name (unknown = unmapped)
+			if i := p.packageAgent(name); i >= 0 {
+				p.roles[r.ID] = &roleTarget{ref: store.AgentRef{New: i}, name: p.finals[i]}
+			}
+			continue
+		}
 		id, ok := c.Roles[r.ID]
 		switch {
 		case !ok || id < 0:
@@ -260,6 +272,16 @@ func newPlanner(m *Manifest, t Target, c Choices) *planner {
 	}
 	p.plan()
 	return p
+}
+
+// packageAgent: the index of the package agent with this original name (any case), -1 = not in the team.
+func (p *planner) packageAgent(name string) int {
+	for i, a := range p.m.Team.Agents {
+		if strings.EqualFold(a.Name, name) {
+			return i
+		}
+	}
+	return -1
 }
 
 // agent finds an agent of the target by id; nil = not in the project.
@@ -600,6 +622,12 @@ func (p *planner) check() error {
 		return errors.New("the agent to add the team under is not in this project")
 	}
 	for _, r := range p.m.Roles {
+		if name := strings.TrimSpace(p.c.RoleAgents[r.ID]); p.team && name != "" {
+			if p.packageAgent(name) < 0 {
+				return fmt.Errorf("role %s: %q is not in the package's team", r.ID, name)
+			}
+			continue
+		}
 		if id := p.c.Roles[r.ID]; id > 0 && p.agent(id) == nil {
 			return fmt.Errorf("role %s: the chosen agent is not in this project", r.ID)
 		}

@@ -838,6 +838,10 @@ func (s *Server) previewPackage(w http.ResponseWriter, r *http.Request) {
 			fail(w, badRequest("a new project from a package needs its team"))
 			return
 		}
+		if len(in.Agents) > pkgs.MaxAgents {
+			fail(w, badRequest(fmt.Sprintf("at most %d agents", pkgs.MaxAgents)))
+			return
+		}
 		mc, t, c, err := s.newProjectPlan(m, store.Project{}, in.Agents, in.Choices)
 		if err != nil {
 			fail(w, err)

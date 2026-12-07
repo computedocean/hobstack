@@ -600,7 +600,8 @@ func TestPackagePreviewNewProject(t *testing.T) {
 		return a
 	}
 	a := preview(map[string]any{"newProject": true, "agents": sess.Proposal.Agents})
-	if !a.Choices.Team || !a.Choices.Brief || a.Choices.Roles["review"] != 0 || a.Choices.Under != nil {
+	// the brief is never added: the wizard's Goal / Shared context already hold it
+	if !a.Choices.Team || a.Choices.Brief || a.Choices.Roles["review"] != 0 || a.Choices.Under != nil {
 		t.Fatalf("default choices: %+v", a.Choices)
 	}
 	if len(a.Preview.Stages) != 1 || a.Preview.Stages[0].Skip != "" || len(a.Preview.Roles) != 1 || a.Preview.Roles[0].Bound != "Bob" {
@@ -618,8 +619,40 @@ func TestPackagePreviewNewProject(t *testing.T) {
 	if !a.Choices.Team || a.Choices.Under != nil || len(a.Preview.Agents) != 2 {
 		t.Fatalf("forced team: %+v %+v", a.Choices, a.Preview.Agents)
 	}
-	// a new project without its team is refused (the wizard always sends it)
+	// the role mapped to another agent of the wizard's team, by name
+	a = preview(map[string]any{"newProject": true, "agents": agents,
+		"choices": map[string]any{"roles": map[string]int64{"review": 0}, "roleAgents": map[string]string{"review": "Ana"}}})
+	if a.Preview.Stages[0].Skip != "" || a.Preview.Stages[0].Detail != "check · Ana" {
+		t.Fatalf("role on Ana: %+v", a.Preview.Stages)
+	}
+	// a new project without its team is refused (the wizard always sends it), and so is one over the limit
 	if code, raw := e.do(t, "POST", url, map[string]any{"newProject": true}); code != http.StatusBadRequest {
 		t.Fatalf("no agents: %d %s", code, raw)
+	}
+	many := make([]wizard.ProposedAgent, pkgs.MaxAgents+1)
+	for i := range many {
+		many[i] = wizard.ProposedAgent{Name: fmt.Sprintf("A%d", i)}
+	}
+	if code, raw := e.do(t, "POST", url, map[string]any{"newProject": true, "agents": many}); code != http.StatusBadRequest {
+		t.Fatalf("too many agents: %d %s", code, raw)
+	}
+}
+
+// create from a package without choices: an emptied goal is not filled again from the package's brief
+func TestSetupFromPackageKeepsEmptiedBrief(t *testing.T) {
+	e := withSetup(t)
+	dir := t.TempDir()
+	_, sess := startFromPackage(t, e, dir)
+	prop := *sess.Proposal
+	prop.Goal = ""
+	code, raw := e.do(t, "POST", "/api/projects/setup", map[string]any{"setupId": sess.ID, "workdir": dir, "proposal": prop})
+	var p store.Project
+	json.Unmarshal(raw, &p)
+	if code != http.StatusCreated {
+		t.Fatalf("create: %d %s", code, raw)
+	}
+	got, _ := e.st.GetProject(p.ID)
+	if got.Goal != "" || got.Context != "Every change is reviewed." {
+		t.Fatalf("brief: goal %q context %q", got.Goal, got.Context)
 	}
 }

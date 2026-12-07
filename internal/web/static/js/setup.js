@@ -38,6 +38,7 @@ export async function setupView(root, id, target = null, packageId = null) {
   let wfSeq = 0;       // the newest plan request (an older answer is dropped)
   let wfTimer = null;  // the plan asked again shortly after the team stops changing
   let wfBox = null;    // the section of the step 3 shown now
+  let wfErr = "";      // the last plan request failed: why (shown in the section)
   const cleanup = () => { closed = true; clearTimeout(wfTimer); closeStream(); dropChat(); };
 
   // the session is loaded before the header: from it we learn whether this is folder mode
@@ -479,14 +480,23 @@ export async function setupView(root, id, target = null, packageId = null) {
 
     async function create() {
       const proposal = collectProposal();
+      createErr.hidden = true;
+      if (packageId && pkg && !wf) {
+        // the workflow on screen is not planned yet (or its plan failed): creating now would guess the choices
+        createErr.textContent = "The package's workflow is not planned yet; check the Workflow section, then create.";
+        createErr.hidden = false;
+        return;
+      }
       createBtn.disabled = true;
       try {
         if (fm) { await createInFolder(proposal, fm); return; }
         const proj = await api("/api/projects/setup", { method: "POST", body: {
           setupId: session?.id, workdir: form.workdirs[0] || "", proposal, accountId: form.accountId || 0,
           category: category.input.value.trim(),
-          // package mode: the workflow the user kept (the server plans it again on this team)
-          ...(packageId && wf ? { choices: wf.choices } : {}),
+          // package mode: always choices (with them, a server that lost the session refuses instead of creating the
+          // project without the workflow); the workflow the user kept, planned again by the server on this team.
+          // Without a plan (the package was removed) the server answers with its error.
+          ...(packageId ? { choices: wf ? wf.choices : { brief: false } } : {}),
         } });
         location.hash = `#/p/${proj.id}/team`;
       } catch (err) {
@@ -549,10 +559,16 @@ export async function setupView(root, id, target = null, packageId = null) {
       const res = await api(`/api/packages/${packageId}/preview`, { method: "POST",
         body: { newProject: true, agents, choices: choices ? { ...choices, brief: false } : null } });
       if (my !== wfSeq || closed) return;
-      wf = { preview: res.preview, choices: { ...res.choices, brief: false } };
+      // a package agent picked for a role but renamed or unticked since: the role is unmapped (as the plan shows),
+      // so the name is dropped and Create does not send a name the team no longer has
+      const names = new Set(res.preview.agents.map((a) => a.name.toLowerCase()));
+      const roleAgents = Object.fromEntries(Object.entries(res.choices.roleAgents || {})
+        .filter(([, name]) => names.has(String(name).toLowerCase())));
+      wf = { preview: res.preview, choices: { ...res.choices, roleAgents, brief: false } };
+      wfErr = "";
     } catch (err) {
       if (my !== wfSeq || closed) return;
-      toast(err.message);
+      wfErr = err.message; // shown above the last plan, in the section
     }
     drawWorkflow();
   }
@@ -565,12 +581,15 @@ export async function setupView(root, id, target = null, packageId = null) {
         el("p", { class: "err" }, "This package was removed from Your packages, so its workflow cannot be added. Open it again from the Gallery.")));
       return;
     }
+    // a failed plan: the reason in the section (above the last plan, which stays on screen)
+    const failed = wfErr ? el("p", { class: "err" }, `The workflow could not be planned: ${wfErr}`) : null;
     if (note || !wf) {
       wfBox.replaceChildren(el("section", { class: "section" }, el("h2", {}, "Workflow"),
-        el("p", { class: "hint" }, note || "Planning the package's workflow…")));
+        failed || el("p", { class: "hint" }, note || "Planning the package's workflow…")));
       return;
     }
     renderPreview(wfBox, wf.preview, wf.choices, (next) => planWorkflow(next), { manifest: pkg.manifest, newProject: true });
+    if (failed) wfBox.prepend(failed);
   }
 
   // setFormBusy locks the main column while HobStack works (inert: no click,

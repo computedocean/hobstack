@@ -25,6 +25,7 @@ const lines = (text) => String(text || "").replace(/\s+$/, "").split("\n").lengt
 function clone(c) {
   return {
     team: !!c.team, under: c.under ?? null, renames: { ...(c.renames || {}) }, roles: { ...(c.roles || {}) },
+    roleAgents: { ...(c.roleAgents || {}) },
     skipStages: [...(c.skipStages || [])], skipRecurring: [...(c.skipRecurring || [])], skipMemory: [...(c.skipMemory || [])],
     acceptRules: [...(c.acceptRules || [])], skipRules: [...(c.skipRules || [])], brief: !!c.brief,
   };
@@ -131,34 +132,53 @@ export function renderPreview(container, preview, choices, onChange, opts = {}) 
       const n = [...pv.stages, ...pv.recurring].filter((it) => it.skip === reason).length;
       return n ? `Not mapped: ${plural(n, "item", "items")} below ${n === 1 ? "is" : "are"} skipped` : "";
     };
+    // the package's agents (pv.agents is filled only when the team is applied): any of them can take a role, by
+    // its original name (choices.roleAgents); the option shows the final name. Value "pkg:<original name>".
+    const pkgValue = (a) => "pkg:" + a.name;
+    const byName = (name) => (name ? pv.agents.find((a) => a.name.toLowerCase() === name.toLowerCase()) : null);
     const rows = pv.roles.map((r) => {
-      const value = c.roles?.[r.id] ?? -1;
-      const boundAgent = r.bound ? pv.agents.find((a) => a.name.toLowerCase() === r.bound.toLowerCase()) : null;
-      // on a new project the team is the wizard's: a bound agent renamed or left out there is not in it any more
-      const gone = opts.newProject && r.bound && !boundAgent;
-      const bound = gone ? "" : boundAgent?.finalName || r.bound || "";
+      const boundAgent = byName(r.bound);
+      // the select's value: a package agent picked for the role, else the bound one (roles 0), else an agent id
+      const picked = byName(c.roleAgents?.[r.id]);
+      const id = c.roles?.[r.id] ?? -1;
+      const value = c.roleAgents?.[r.id] ? (picked ? pkgValue(picked) : "-1")
+        : id === 0 ? (boundAgent ? pkgValue(boundAgent) : "-1") : String(id);
       const options = [el("option", { value: "-1" }, "Not mapped")];
-      if (bound) options.push(el("option", { value: "0" }, opts.newProject ? bound : `${bound} (new, from the package)`));
-      for (const a of agents) options.push(el("option", { value: String(a.id) }, a.name + (a.id === r.suggested ? " (suggested)" : "")));
-      const allowed = options.map((o) => o.value);
+      if (pv.agents.length) {
+        const team = pv.agents.map((a) => el("option", { value: pkgValue(a) },
+          a.finalName + (opts.newProject ? "" : " (new, from the package)")));
+        options.push(agents.length ? el("optgroup", { label: "From the package" }, team) : team);
+      }
+      if (agents.length) {
+        const own = agents.map((a) => el("option", { value: String(a.id) }, a.name + (a.id === r.suggested ? " (suggested)" : "")));
+        options.push(pv.agents.length ? el("optgroup", { label: "Your agents" }, own) : own);
+      }
       const sel = el("select", { "aria-label": `Agent for ${r.title || r.id}`, disabled: dis,
-        value: allowed.includes(String(value)) ? String(value) : "-1",
-        onchange: () => change((n) => { n.roles[r.id] = Number(sel.value); }) }, options);
+        onchange: () => change((n) => {
+          if (sel.value.startsWith("pkg:")) {
+            n.roles[r.id] = 0;
+            n.roleAgents[r.id] = sel.value.slice(4);
+          } else {
+            n.roles[r.id] = Number(sel.value);
+            delete n.roleAgents[r.id];
+          }
+        }) }, options);
+      // a value with no option (an agent gone) shows as Not mapped
+      sel.value = value;
+      if (sel.value !== value) sel.value = "-1";
       const note = unmappedUse(r.id);
+      // on a new project the team is the wizard's: the agent the package gives the role to may be renamed or left out
+      const gone = opts.newProject && r.bound && !boundAgent && sel.value === "-1";
       return el("tr", {},
         el("td", {}, el("strong", {}, r.title || r.id), " ", el("code", { class: "muted" }, r.id),
           r.description ? el("div", { class: "hint" }, r.description) : null),
         el("td", { class: "pa-role-pick" }, sel,
-          gone ? el("div", { class: "hint" }, `The package gives this role to ${r.bound}, who is no longer in the team. Name an agent ${r.bound} again to map it.`) : null,
-          // a new project has no agents of its own yet: a role the package gives to nobody can only be mapped later
-          opts.newProject && !r.bound ? el("div", { class: "hint" }, "The package leaves this role to your own agents. Once the project exists, use the package on it to map the role.") : null,
+          gone ? el("div", { class: "hint" }, `The package gives this role to ${r.bound}, who is no longer in the team. Pick another agent for it.`) : null,
           note ? el("div", { class: "pa-skip warn" }, note) : null));
     });
     return el("section", { class: "section pa-section" },
       el("div", { class: "section-head" }, el("h2", {}, "Roles"),
-        el("span", { class: "hint" }, opts.newProject
-          ? "The package's stages and recurring tasks go to the agent of the team that has their role."
-          : "The package's stages and recurring tasks go to the agent you pick for their role.")),
+        el("span", { class: "hint" }, "The package's stages and recurring tasks go to the agent you pick for their role.")),
       el("table", { class: "pa-roles" }, el("tbody", {}, rows)));
   }
 

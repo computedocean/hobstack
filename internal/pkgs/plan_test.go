@@ -251,6 +251,65 @@ func TestBuildSkipsUnmappedRole(t *testing.T) {
 	}
 }
 
+// TestRoleAgents: a role mapped to any agent of the package's team (by its original name): the unbound "qa" on
+// Bob, the bound "lead" moved to Bob too. The preview names the final (renamed) agent.
+func TestRoleAgents(t *testing.T) {
+	m, tg := planFixture(t)
+	c := DefaultChoices(m, tg)
+	c.Renames["Bob"] = "Bobby"
+	c.RoleAgents["qa"] = "bob" // any case
+	p := Plan(m, tg, c)
+	if p.Stages[1].Skip != "" || p.Recurring[1].Skip != "" || p.Recurring[1].Detail != "Daily at 10:00 · Bobby" {
+		t.Fatalf("qa on Bob: stages %+v recurring %+v", p.Stages, p.Recurring)
+	}
+	b, err := Build(m, tg, c, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var qa []store.AgentRef
+	for _, s := range b.Stages {
+		if s.Name == "QA" {
+			qa = s.Agents
+		}
+	}
+	if !slices.Equal(qa, []store.AgentRef{{New: 1}}) {
+		t.Fatalf("QA stage agents = %+v", qa)
+	}
+	for _, r := range b.Recurring {
+		if r.Task.Title == "QA sweep" && *r.Assignee != (store.AgentRef{New: 1}) {
+			t.Fatalf("QA sweep assignee = %+v", *r.Assignee)
+		}
+	}
+
+	// an entry overrides Roles (here the existing agent 10 for "lead")
+	c.Roles["lead"] = 10
+	c.RoleAgents["lead"] = "Bob"
+	b, err = Build(m, tg, c, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(b.Stages[0].Agents, []store.AgentRef{{New: 1}}) {
+		t.Fatalf("lead override: %+v", b.Stages[0].Agents)
+	}
+
+	// a name not in the team: unmapped in the preview, an error in Build
+	c.RoleAgents["qa"] = "Zed"
+	if p := Plan(m, tg, c); p.Stages[1].Skip != "role qa not mapped" {
+		t.Fatalf("unknown name: %+v", p.Stages[1])
+	}
+	if _, err := Build(m, tg, c, time.Now()); err == nil {
+		t.Fatal("an unknown package agent should be refused")
+	}
+
+	// without the team, RoleAgents does not count: Roles decides
+	c.Team = false
+	c.RoleAgents = map[string]string{"qa": "Bob"}
+	c.Roles["qa"] = 11
+	if p := Plan(m, tg, c); p.Stages[1].Skip != "" || p.Stages[1].Detail != "check · Quinn" {
+		t.Fatalf("no team: %+v", p.Stages[1])
+	}
+}
+
 func TestBuildRenames(t *testing.T) {
 	m, tg := planFixture(t)
 	c := DefaultChoices(m, tg)
