@@ -14,6 +14,7 @@ export const ZONES = {
   chat: ["drawer", "docked", "floating"],
   card: ["normal", "compact", "large"],
   density: ["normal", "compact", "airy"],
+  projects: ["table", "cards", "list"],
 };
 
 // EFFECTS: the decorative effects, in the order they are written in data-fx (themes.Effects in Go)
@@ -78,7 +79,7 @@ function themeVars(manifest) {
 }
 
 // mergeAppearance: active = the theme as GET /api/appearance returns it ({slug, manifest}) or null for Default;
-// overrides = the user's choices ({nav?, board?, chat?, card?, density?, fx?: {effect: on}}).
+// overrides = the user's choices ({nav?, board?, chat?, card?, density?, projects?, fx?: {effect: on}}).
 // An override wins over the theme; an unknown value counts as missing, so the zone falls back to the theme's
 // choice and then to the default. forceDefault (?theme=default) ignores both.
 // Returns {attrs: {"data-nav": ...}, vars: {"--bg": ...}, colorScheme: "dark" | "light" | "" (= app.css's)}.

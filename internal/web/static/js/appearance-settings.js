@@ -19,6 +19,7 @@ const ZONE_TEXT = {
     { drawer: "Drawer", docked: "Docked", floating: "Floating" }],
   card: ["Task cards", "How much a card on the board shows.", { normal: "Normal", compact: "Compact", large: "Large" }],
   density: ["Density", "The spacing of the board, chat, tables and these settings.", { normal: "Normal", compact: "Compact", airy: "Airy" }],
+  projects: ["Projects page", "How the list of projects is shown.", { table: "Table", cards: "Cards", list: "List" }],
 };
 
 const EFFECT_TEXT = {
@@ -73,6 +74,12 @@ const SCHEMATICS = {
     normal: () => frame(box(6, 6, 36, 4), box(6, 14, 36, 4), box(6, 22, 36, 4)),
     compact: () => frame(box(6, 4, 36, 3), box(6, 9.5, 36, 3), box(6, 15, 36, 3), box(6, 20.5, 36, 3), box(6, 26, 36, 3)),
     airy: () => frame(box(9, 7, 30, 5), box(9, 20, 30, 5)),
+  },
+  projects: {
+    table: () => frame(box(4, 4, 40, 3, 0.6), box(4, 10, 40, 2), box(4, 15, 40, 2), box(4, 20, 40, 2), box(4, 25, 40, 2),
+      box(20, 9, 1, 18, 0.5, 0), box(33, 9, 1, 18, 0.5, 0)),
+    cards: () => frame(box(4, 4, 12, 11), box(18, 4, 12, 11), box(32, 4, 12, 11), box(4, 17, 12, 11), box(18, 17, 12, 11), box(32, 17, 12, 11)),
+    list: () => frame(box(4, 4, 40, 5, 0.35, 2.5), box(4, 11, 40, 5, 0.35, 2.5), box(4, 18, 40, 5, 0.35, 2.5), box(4, 25, 40, 4, 0.35, 2)),
   },
 };
 

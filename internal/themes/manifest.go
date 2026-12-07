@@ -28,11 +28,12 @@ type Manifest struct {
 
 // Layout picks one variant per zone; empty = the app's default.
 type Layout struct {
-	Nav     string `json:"nav,omitempty"`
-	Board   string `json:"board,omitempty"`
-	Chat    string `json:"chat,omitempty"`
-	Card    string `json:"card,omitempty"`
-	Density string `json:"density,omitempty"`
+	Nav      string `json:"nav,omitempty"`
+	Board    string `json:"board,omitempty"`
+	Chat     string `json:"chat,omitempty"`
+	Card     string `json:"card,omitempty"`
+	Density  string `json:"density,omitempty"`
+	Projects string `json:"projects,omitempty"`
 }
 
 // Font is a font file shipped with the theme. Weight is "400" or a range "400 900".
@@ -53,11 +54,12 @@ type Background struct {
 
 // Zones lists the allowed variants of each layout zone.
 var Zones = map[string][]string{
-	"nav":     {"top", "side", "rail"},
-	"board":   {"columns", "list", "grid"},
-	"chat":    {"drawer", "docked", "floating"},
-	"card":    {"normal", "compact", "large"},
-	"density": {"normal", "compact", "airy"},
+	"nav":      {"top", "side", "rail"},
+	"board":    {"columns", "list", "grid"},
+	"chat":     {"drawer", "docked", "floating"},
+	"card":     {"normal", "compact", "large"},
+	"density":  {"normal", "compact", "airy"},
+	"projects": {"table", "cards", "list"},
 }
 
 // Effects lists the allowed fx names.
@@ -202,6 +204,7 @@ func Parse(raw []byte) (*Manifest, error) {
 		for zone, val := range map[string]string{
 			"nav": m.Layout.Nav, "board": m.Layout.Board, "chat": m.Layout.Chat,
 			"card": m.Layout.Card, "density": m.Layout.Density,
+			"projects": m.Layout.Projects,
 		} {
 			if val != "" && !contains(Zones[zone], val) {
 				return nil, bad("layout", "%s %q is not one of: %s.", zone, val, strings.Join(Zones[zone], ", "))

@@ -81,3 +81,9 @@ func TestFloatingPrefs(t *testing.T) {
 		t.Fatalf("after update: on=%v pos=%v", p.FloatingOn(), p.FloatPos)
 	}
 }
+
+func TestAppearanceProjectsIsNotEmpty(t *testing.T) {
+	if (Appearance{Projects: "cards"}).Empty() {
+		t.Fatal("a projects override is not empty")
+	}
+}

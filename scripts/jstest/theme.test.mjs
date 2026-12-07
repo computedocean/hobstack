@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ZONES, EFFECTS, mergeAppearance, fontFaceCSS, backgroundCSS, themeURL, forcedDefault, withoutThemeParam, THEME_VARS, themeSlug, themeJSONPath } from "../../internal/web/static/js/theme-logic.js";
 
 const DEFAULT_ATTRS = {
-  "data-nav": "top", "data-board": "columns", "data-chat": "drawer", "data-card": "normal", "data-density": "normal",
+  "data-nav": "top", "data-board": "columns", "data-chat": "drawer", "data-card": "normal", "data-density": "normal", "data-projects": "table",
   "data-fx": "", "data-theme": "default",
 };
 
@@ -21,7 +21,7 @@ const neon = {
 test("ZONES and EFFECTS match the Go lists, default first", () => {
   assert.deepEqual(ZONES, {
     nav: ["top", "side", "rail"], board: ["columns", "list", "grid"], chat: ["drawer", "docked", "floating"],
-    card: ["normal", "compact", "large"], density: ["normal", "compact", "airy"],
+    card: ["normal", "compact", "large"], density: ["normal", "compact", "airy"], projects: ["table", "cards", "list"],
   });
   assert.deepEqual(EFFECTS, ["glow", "stars", "petals", "scanlines", "grain"]);
 });
@@ -37,7 +37,7 @@ test("mergeAppearance: no theme, no overrides = today's look", () => {
 test("mergeAppearance: the theme's layout, vars and fx", () => {
   const m = mergeAppearance(neon, {}, false);
   assert.deepEqual(m.attrs, {
-    "data-nav": "side", "data-board": "grid", "data-chat": "docked", "data-card": "large", "data-density": "normal",
+    "data-nav": "side", "data-board": "grid", "data-chat": "docked", "data-card": "large", "data-density": "normal", "data-projects": "table",
     "data-fx": "glow stars", "data-theme": "neon-night",
   });
   assert.deepEqual(m.vars, { "--bg": "#0e0b1f", "--radius": "14px" });
@@ -191,4 +191,11 @@ test("themeJSONPath finds theme.json at the top or in the one folder", () => {
   assert.equal(themeJSONPath(["A/theme.json", "B/theme.json"]), "");
   assert.equal(themeJSONPath(["A/x/theme.json"]), "");
   assert.equal(themeJSONPath([]), "");
+});
+
+test("mergeAppearance: the projects zone follows the theme, an override wins", () => {
+  const t = { slug: "p", manifest: { layout: { projects: "cards" } } };
+  assert.equal(mergeAppearance(t, {}, false).attrs["data-projects"], "cards");
+  assert.equal(mergeAppearance(t, { projects: "list" }, false).attrs["data-projects"], "list");
+  assert.equal(mergeAppearance(t, { projects: "grid" }, false).attrs["data-projects"], "cards");
 });
