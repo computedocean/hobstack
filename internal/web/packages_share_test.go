@@ -116,6 +116,9 @@ func (f *fakeGH) rec(tool string, args []string) (string, error) {
 	if f.failOn != "" && strings.HasPrefix(c, f.failOn) {
 		return "gh said no", errors.New("exit status 1")
 	}
+	if c == "git log --format=%s" {
+		return "v1.0.0\n", nil // only commits a publish made
+	}
 	if c == "git remote get-url origin" && f.origin != "" {
 		return f.origin + "\n", nil
 	}

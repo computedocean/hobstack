@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"hobstack/internal/selfupdate"
@@ -81,6 +82,9 @@ func runCmd(ctx context.Context, dir, name string, args []string) (string, error
 	return buf.String(), err
 }
 
+// publishCommitRe is the subject of the commits a publish makes ("v" + the version).
+var publishCommitRe = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
+
 // PublishResult: the repo ("owner/name"), its URL and the output of all the commands.
 type PublishResult struct{ Repo, URL, Output string }
 
@@ -136,6 +140,18 @@ func Publish(ctx context.Context, gh GH, dir string, m *Manifest, last *store.Pu
 		if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
 			if err := step("git", "init", "-b", "main"); err != nil {
 				return res, err
+			}
+		} else {
+			// already a git repo: resume only when every commit is one a publish made ("v1.2.3"), so the
+			// history of an unrelated repo is never pushed to a public one. No commits yet = git log fails.
+			hist, err := gh.Git(ctx, dir, "log", "--format=%s")
+			log("git", []string{"log", "--format=%s"}, hist)
+			if err == nil {
+				for _, subject := range strings.Split(strings.TrimSpace(hist), "\n") {
+					if subject = strings.TrimSpace(subject); subject != "" && !publishCommitRe.MatchString(subject) {
+						return res, errors.New("This folder is a git repository with other history; pick an empty folder for the package")
+					}
+				}
 			}
 		}
 	}
