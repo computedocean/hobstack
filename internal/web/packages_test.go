@@ -479,4 +479,12 @@ func TestProjectPackagesChanges(t *testing.T) {
 		strings.Join(r.Changes.Removed, ",") != "Agent Bob" || strings.Join(r.Changes.Changed, ",") != "Stage Review" {
 		t.Fatalf("changes = %+v", r.Changes)
 	}
+	// the package removed from "Your packages": the project keeps its origin, no longer installed
+	if code, raw := e.do(t, "DELETE", "/api/packages/"+itoa(p.ID), nil); code != http.StatusNoContent {
+		t.Fatalf("remove: %d %s", code, raw)
+	}
+	code, raw := e.do(t, "GET", "/api/projects/"+itoa(proj.ID)+"/packages", nil)
+	if code != http.StatusOK || !strings.Contains(string(raw), `"installed":false`) || !strings.Contains(string(raw), `"name":"Review crew"`) {
+		t.Fatalf("after remove: %d %s", code, raw)
+	}
 }

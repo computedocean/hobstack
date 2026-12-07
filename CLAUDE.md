@@ -635,8 +635,35 @@ switch is not shown (floating_other.go).
 Done (Atlassian in Library): at startup web.SeedLibrary adds once per installation the published remote MCP item
 atlassian-mcp-server (https://mcp.atlassian.com/v2/mcp, auth oauth, no project install, not a default), unless an MCP item on
 the host mcp.atlassian.com already exists; the seeds table (migration 048) records it, so an item the user deletes is not added again.
+Done (community packages, spec in docs/superpowers/specs/2026-12-07-hobstack-community-packages-design.md): a package is a folder with
+hobstack.json (schema 1: name, semver version, minHobstack, roles, team.agents as the wizard's ProposedAgent without folder, workflow with
+brief / stages / recurring / commandRules / memory that refer to agents only through roles), README.md and a screenshot. Migration 049:
+packages (source github|local, repo, path, ref, version, manifest, latest / latest_version / checked_at; files in <data>/packages/<id>/),
+project_packages (one row per application, parts JSON with the role mapping), published_packages (to re-publish to the same repo).
+Package internal/pkgs (internal/setup never imports it): manifest.go (Parse / Validate, shared with the gallery builder), source.go +
+fetch.go (GitHub tarball through skillsrc's archive walk, or a local folder), cache.go (browsing cache by repo + path + commit,
+<data>/packages/cache/, 50 kept), gallery.go (the index: config.GalleryURL, HOBSTACK_GALLERY_URL http/https, 10 min in memory, last good
+copy on disk), update.go (SyncUpdates hourly, once per 24 h per GitHub package; rate limit stops the loop), plan.go (Target / Choices ->
+Preview with flags and skips, Build -> store.PackageBundle applied in one transaction by ApplyBundle / CreateProjectWithBundle;
+command rules compared with the effective ones, looser or new allow rules unticked by default), share.go (Export of the picks, the
+home-path / token scan as warnings with field + line, Readme, WritePackage), publish.go (gh found in PATH / Homebrew, `gh repo create
+--public --source --push` + topic hobstack-package, later commit "v<version>" + push), indexbuild.go (the gallery builder). The gallery:
+cmd/hobstack-gallery (stdlib) searches topic:hobstack-package and writes index.json; scripts/gallery holds the Action (every 30 min, commits
+only a changed index) and the README for setting up vladutt/hobstack-gallery. Routes: GET /api/gallery, /api/gallery/package[/screenshot]
+(browsing installs nothing), GET/POST /api/packages (Install from URL / Import from folder / a gallery card), GET/DELETE
+/api/packages/{id}[/screenshot], POST /api/packages/{id}/preview ({projectId} or the wizard's {newProject, agents}) and /apply (previewHash,
+409 with a fresh plan when the project changed), POST /api/projects/setup/from-package (a Ready wizard session, no analysis; create takes
+choices and the category again), GET /api/projects/{id}/packages (version, latestVersion, changes by section, installed), GET
+/api/projects/{id}/share and POST .../share/preview|save|publish (gh output on 422). UI: Gallery in the main nav (gallery.js,
+gallery-logic.js tested: search / filters / sort, nextVersion, warningLabel), the package page with Use on a new project
+(#/setup/package/<id>: setup.js step 1 = folders, account, category, then step 3 with the "From package <name>" banner and the workflow
+section drawn by package-apply.js renderPreview with newProject, planned again when the team is renamed / unticked; the brief stays in the
+proposal's fields) and Use on a project (#/p/<pid>/apply/<id>), the origin "From <package> v1.2" + "v1.3 available" with the changes in
+Instructions > General, and Share as template (#/p/<pid>/share, package-share.js: fields, picks, editable role titles, amber warnings,
+the highlighted hobstack.json and an editable README, Save to folder (~/HobStack/packages/<slug>/, revealed) and Publish to GitHub,
+disabled with the reason when gh is missing or logged out) from the Open menu and Instructions.
 Next (separate sub-projects, each with spec + plan):
-2. Library of agents reused between projects, team templates
+2. Library of agents reused between projects (team templates are done through community packages)
 3. Live approvals (--permission-prompt-tool), global "Live activity" feed
 4. Runs & logs, Settings
 After: service install, goreleaser, git worktrees.

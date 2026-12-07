@@ -321,6 +321,7 @@ export async function projectFormView(root, id, startTab) {
   const generalPane = el("div", { class: "form-pane two-col" },
     el("section", { class: "section" },
       el("h2", {}, "Brief"),
+      id && packageOrigin(id),
       field("Name", name),
       field("Category \u00b7 filters projects in the list", category.el),
       field("Goal \u00b7 what done looks like", goal),
@@ -363,6 +364,7 @@ export async function projectFormView(root, id, startTab) {
   root.append(
     topbar([["Projects", "#/"], ...(id ? [[p.name, `#/p/${id}`]] : []), [id ? "Instructions" : "New project", null]],
       el("span", { class: "grow" }),
+      id && el("a", { class: "btn ghost", href: `#/p/${id}/share`, title: "Share this project's team and workflow as a package" }, "Share as template"),
       id && el("button", { type: "button", class: "btn ghost danger", onclick: remove }, "Delete project"),
       el("a", { class: "btn ghost", href: id ? `#/p/${id}` : "#/" }, "Cancel"),
       el("button", { type: "submit", form: formId, class: "btn primary" }, id ? "Save" : "Create project")),
@@ -406,6 +408,36 @@ export async function projectFormView(root, id, startTab) {
       toast(err.message);
     }
   }
+}
+
+// packageOrigin: the community packages applied to the project (Instructions > General): "From <package> v1.2"
+// (a link to the package while it is installed, plain text after it was removed) and, when the update check
+// knows a newer version, "v1.3 available" with what changed by section. Filled once the list comes; nothing
+// is shown for a project made without a package. There is no update button in this version.
+function packageOrigin(projectId) {
+  const box = el("div", { class: "pkg-origin", hidden: true });
+  api(`/api/projects/${projectId}/packages`).then((list) => {
+    if (!list?.length) return;
+    box.replaceChildren(...list.map((p) => {
+      const label = `${p.name} v${p.version}`;
+      const update = p.latestVersion && p.latestVersion !== p.version;
+      const c = p.changes;
+      const changeRows = c ? [["Added", c.added], ["Changed", c.changed], ["Removed", c.removed]]
+        .filter(([, items]) => items?.length)
+        .map(([what, items]) => el("li", {}, el("span", { class: "pkg-origin-what" }, what), items.join(", "))) : [];
+      return el("div", { class: "pkg-origin-row" },
+        el("div", { class: "pkg-origin-head" },
+          el("span", { class: "wizard-pkg-tag" }, "Package"),
+          "From ", p.installed ? el("a", { href: `#/gallery/installed/${p.packageId}` }, label) : el("strong", {}, label),
+          p.appliedAt ? el("span", { class: "muted" }, ` · applied ${new Date(p.appliedAt).toLocaleDateString()}`) : null,
+          update ? el("span", { class: "pill pkg-update" }, `v${p.latestVersion} available`) : null),
+        update ? (changeRows.length
+          ? el("ul", { class: "pkg-origin-changes" }, changeRows)
+          : el("p", { class: "hint" }, c ? "Nothing changed in the team or the workflow." : "Open the package to see what changed.")) : null);
+    }));
+    box.hidden = false;
+  }).catch(() => { /* the origin is extra: the form works without it */ });
+  return box;
 }
 
 // notifySwitch: the project's system notifications; saved immediately (like the star), not with the form.

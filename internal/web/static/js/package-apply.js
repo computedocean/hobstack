@@ -40,7 +40,8 @@ function toggle(list, value, on) {
 // onChange(nextChoices); the caller posts them to /preview and calls renderPreview again with the answer.
 // opts.manifest: the package's manifest (schedules, the team's links); opts.agents: the project's live agents
 // (for "Add under" and the role selects); opts.newProject: the wizard's new project (no "Add under", roles map only
-// to the package's own agents or stay unmapped); opts.disabled: draw everything read-only (a request in flight).
+// to the package's own agents or stay unmapped; the team and the brief are edited in the wizard's own fields, so
+// their sections are left out); opts.disabled: draw everything read-only (a request in flight).
 export function renderPreview(container, preview, choices, onChange, opts = {}) {
   const m = opts.manifest || {};
   const agents = opts.newProject ? [] : (opts.agents || []);
@@ -50,7 +51,7 @@ export function renderPreview(container, preview, choices, onChange, opts = {}) 
   const change = (fn) => { const next = clone(c); fn(next); c = next; onChange(next); };
   const dis = !!opts.disabled;
 
-  const parts = [attention(pv), team(), roles(), workflow()].filter(Boolean);
+  const parts = [attention(pv), opts.newProject ? null : team(), roles(), workflow()].filter(Boolean);
   container.replaceChildren(...parts);
   container.classList.add("pa-preview");
 
@@ -58,11 +59,13 @@ export function renderPreview(container, preview, choices, onChange, opts = {}) 
   function attention(pv) {
     const risky = pv.agents.filter((a) => a.flaggedTools.length);
     const rules = pv.rules.filter((r) => r.flag);
-    const withText = pv.agents.filter((a) => (a.instructions || "").trim());
+    // the wizard shows each agent's instructions in its own form
+    const withText = opts.newProject ? [] : pv.agents.filter((a) => (a.instructions || "").trim());
     if (!risky.length && !rules.length && !withText.length) return null;
     const goTo = (id) => (e) => { e.preventDefault(); container.querySelector(`#${id}`)?.scrollIntoView({ block: "start", behavior: "smooth" }); };
-    return el("section", { class: "pa-attention", "aria-label": "Check before applying" },
-      el("h2", {}, el("span", { class: "dot-amber" }), "Check before applying"),
+    const head = opts.newProject ? "Check before creating" : "Check before applying";
+    return el("section", { class: "pa-attention", "aria-label": head },
+      el("h2", {}, el("span", { class: "dot-amber" }), head),
       el("ul", {},
         risky.length ? el("li", {}, el("strong", {}, plural(risky.length, "agent", "agents")), " can reach outside their folder: ",
           risky.map((a, i) => [i ? ", " : "", el("span", { class: "pa-name" }, a.finalName), ` (${a.flaggedTools.join(", ")})`])) : null,
@@ -130,9 +133,12 @@ export function renderPreview(container, preview, choices, onChange, opts = {}) 
     };
     const rows = pv.roles.map((r) => {
       const value = c.roles?.[r.id] ?? -1;
-      const bound = r.bound ? (pv.agents.find((a) => a.name.toLowerCase() === r.bound.toLowerCase())?.finalName || r.bound) : "";
+      const boundAgent = r.bound ? pv.agents.find((a) => a.name.toLowerCase() === r.bound.toLowerCase()) : null;
+      // on a new project the team is the wizard's: a bound agent renamed or left out there is not in it any more
+      const gone = opts.newProject && r.bound && !boundAgent;
+      const bound = gone ? "" : boundAgent?.finalName || r.bound || "";
       const options = [el("option", { value: "-1" }, "Not mapped")];
-      if (bound) options.push(el("option", { value: "0" }, `${bound} (new, from the package)`));
+      if (bound) options.push(el("option", { value: "0" }, opts.newProject ? bound : `${bound} (new, from the package)`));
       for (const a of agents) options.push(el("option", { value: String(a.id) }, a.name + (a.id === r.suggested ? " (suggested)" : "")));
       const allowed = options.map((o) => o.value);
       const sel = el("select", { "aria-label": `Agent for ${r.title || r.id}`, disabled: dis,
@@ -142,11 +148,17 @@ export function renderPreview(container, preview, choices, onChange, opts = {}) 
       return el("tr", {},
         el("td", {}, el("strong", {}, r.title || r.id), " ", el("code", { class: "muted" }, r.id),
           r.description ? el("div", { class: "hint" }, r.description) : null),
-        el("td", { class: "pa-role-pick" }, sel, note ? el("div", { class: "pa-skip warn" }, note) : null));
+        el("td", { class: "pa-role-pick" }, sel,
+          gone ? el("div", { class: "hint" }, `The package gives this role to ${r.bound}, who is no longer in the team. Name an agent ${r.bound} again to map it.`) : null,
+          // a new project has no agents of its own yet: a role the package gives to nobody can only be mapped later
+          opts.newProject && !r.bound ? el("div", { class: "hint" }, "The package leaves this role to your own agents. Once the project exists, use the package on it to map the role.") : null,
+          note ? el("div", { class: "pa-skip warn" }, note) : null));
     });
     return el("section", { class: "section pa-section" },
       el("div", { class: "section-head" }, el("h2", {}, "Roles"),
-        el("span", { class: "hint" }, "The package's stages and recurring tasks go to the agent you pick for their role.")),
+        el("span", { class: "hint" }, opts.newProject
+          ? "The package's stages and recurring tasks go to the agent of the team that has their role."
+          : "The package's stages and recurring tasks go to the agent you pick for their role.")),
       el("table", { class: "pa-roles" }, el("tbody", {}, rows)));
   }
 
@@ -199,7 +211,7 @@ export function renderPreview(container, preview, choices, onChange, opts = {}) 
       onToggle: (on) => change((n) => { n.skipMemory = toggle(n.skipMemory, it.label, !on); }),
       label: el("code", {}, it.label), detail: it.detail, skip: it.skip,
     })));
-    if (pv.brief) {
+    if (pv.brief && !opts.newProject) {
       group("Brief", "only fills empty fields", [item({
         checked: !pv.brief.skip, disabled: isFixedSkip(pv.brief.skip),
         onToggle: (on) => change((n) => { n.brief = on; }),

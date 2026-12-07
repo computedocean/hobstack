@@ -2,10 +2,13 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"hobstack/internal/mcp"
+	"hobstack/internal/pkgs"
 	"hobstack/internal/runner"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -574,5 +577,49 @@ func TestSetupFromPackageInvalidChoice(t *testing.T) {
 	}
 	if len(e.projects(t)) != before {
 		t.Fatal("nothing should have been created")
+	}
+}
+
+// the wizard's workflow section: the preview of a package for the new project, planned on the page's team
+func TestPackagePreviewNewProject(t *testing.T) {
+	e := withSetup(t)
+	pkg, sess := startFromPackage(t, e, t.TempDir())
+	type answer struct {
+		Preview pkgs.Preview
+		Choices pkgs.Choices
+	}
+	url := fmt.Sprintf("/api/packages/%d/preview", pkg.ID)
+	preview := func(body map[string]any) answer {
+		t.Helper()
+		code, raw := e.do(t, "POST", url, body)
+		if code != http.StatusOK {
+			t.Fatalf("preview: %d %s", code, raw)
+		}
+		var a answer
+		json.Unmarshal(raw, &a)
+		return a
+	}
+	a := preview(map[string]any{"newProject": true, "agents": sess.Proposal.Agents})
+	if !a.Choices.Team || !a.Choices.Brief || a.Choices.Roles["review"] != 0 || a.Choices.Under != nil {
+		t.Fatalf("default choices: %+v", a.Choices)
+	}
+	if len(a.Preview.Stages) != 1 || a.Preview.Stages[0].Skip != "" || len(a.Preview.Roles) != 1 || a.Preview.Roles[0].Bound != "Bob" {
+		t.Fatalf("preview: %+v", a.Preview)
+	}
+	// Bob renamed in the wizard: the role bound to him is unmapped and its stage skipped
+	agents := slices.Clone(sess.Proposal.Agents)
+	agents[1].Name = "Bobby"
+	a = preview(map[string]any{"newProject": true, "agents": agents,
+		"choices": map[string]any{"team": false, "under": 3, "roles": map[string]int64{"review": 0}}})
+	if len(a.Preview.Stages) != 1 || a.Preview.Stages[0].Skip != "role review not mapped" {
+		t.Fatalf("renamed: %+v", a.Preview.Stages)
+	}
+	// the team always comes with a new project, as roots, whatever the choices say
+	if !a.Choices.Team || a.Choices.Under != nil || len(a.Preview.Agents) != 2 {
+		t.Fatalf("forced team: %+v %+v", a.Choices, a.Preview.Agents)
+	}
+	// a new project without its team is refused (the wizard always sends it)
+	if code, raw := e.do(t, "POST", url, map[string]any{"newProject": true}); code != http.StatusBadRequest {
+		t.Fatalf("no agents: %d %s", code, raw)
 	}
 }

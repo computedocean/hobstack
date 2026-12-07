@@ -12,7 +12,7 @@ test("pageKey maps routes to tip keys", () => {
     "#/p/3/bogus": "tasks",
     "#/library/tools": "library", "#/library/skills": "library", "#/library/mcp": "library",
     "#/library/item/4": "library-item", "#/settings": "settings",
-    "#/gallery": "gallery", "#/gallery/": "gallery", "#/gallery/ana/team": null, "#/gallery/installed/3": null, "#/p/3/apply/4": null,
+    "#/gallery": "gallery", "#/gallery/": "gallery", "#/gallery/ana/team": null, "#/gallery/installed/3": null, "#/p/3/apply/4": null, "#/p/3/share": null,
     "#/library/mcp/add": null, "#/library/skill/add?project=1": null, "#/nowhere": null,
   };
   for (const [hash, key] of Object.entries(cases)) assert.equal(pageKey(hash), key, hash);

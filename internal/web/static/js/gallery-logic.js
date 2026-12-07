@@ -129,3 +129,39 @@ export function applySummary(pv) {
   if (pv.brief && !pv.brief.skip) parts.push("the brief");
   return listWords(parts);
 }
+
+// nextVersion: the version proposed for the next publish, the patch number of the last one raised
+// ("" -> "1.0.0", "1.2.0" -> "1.2.1"). A pre-release ("1.3.0-beta") gives its release ("1.3.0"); text that is not a
+// version starts again at "1.0.0".
+export function nextVersion(last) {
+  const m = String(last || "").trim().match(/^v?(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/);
+  if (!m) return "1.0.0";
+  if (m[4]) return `${Number(m[1])}.${Number(m[2])}.${Number(m[3])}`;
+  return `${Number(m[1])}.${Number(m[2])}.${Number(m[3]) + 1}`;
+}
+
+// the field names of a share warning, in words
+const FIELD_WORDS = { responsibilities: "responsibilities", background: "background", instructions: "instructions",
+  doneDef: "definition of done", goal: "goal", context: "shared context", description: "description", body: "text" };
+
+// warningLabel: where a Share warning points, in words, from its field (pkgs.Warning.Field, e.g.
+// "agents[0].instructions") and the previewed manifest: "Ana · instructions". Unknown fields stay as they are.
+export function warningLabel(field, manifest) {
+  const f = String(field || "");
+  const word = (w) => FIELD_WORDS[w] || w;
+  let m = f.match(/^agents\[(\d+)\]\.(\w+)$/);
+  if (m) {
+    const i = Number(m[1]);
+    return `${manifest?.team?.agents?.[i]?.name || `Agent ${i + 1}`} · ${word(m[2])}`;
+  }
+  if ((m = f.match(/^workflow\.brief\.(\w+)$/))) return `Brief · ${word(m[1])}`;
+  if ((m = f.match(/^workflow\.recurring\[(\d+)\]\.(\w+)$/))) {
+    const i = Number(m[1]);
+    return `Recurring task ${manifest?.workflow?.recurring?.[i]?.title || i + 1} · ${word(m[2])}`;
+  }
+  if ((m = f.match(/^workflow\.memory\[(\d+)\]\.(\w+)$/))) {
+    const i = Number(m[1]);
+    return `Memory ${manifest?.workflow?.memory?.[i]?.key || i + 1} · ${word(m[2])}`;
+  }
+  return f;
+}

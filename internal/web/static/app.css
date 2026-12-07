@@ -2424,6 +2424,65 @@ input.pa-rename { width: 200px; max-width: 100%; height: 32px; padding: 0 10px; 
   background: linear-gradient(to bottom, rgba(27, 31, 38, 0), var(--bg) 28%); }
 .pa-summary { color: var(--soft); font-size: 14px; }
 .pa-summary.ok { color: var(--teal); font-weight: 600; }
+
+/* the wizard from a package: the banner and the workflow beside the team */
+.wizard-pkg-banner { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; padding: 6px 12px;
+  border: 1px solid var(--amber-line); background: var(--amber-bg); border-radius: 9px; color: var(--soft); font-size: 14px; }
+.wizard-pkg-banner a { color: var(--amber); font-weight: 600; }
+.wizard-pkg-tag { font: 700 10.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--amber-ink);
+  background: var(--amber); border-radius: 5px; padding: 2px 6px; margin-right: 2px; }
+.wizard-workflow { display: grid; gap: 18px; min-width: 0; }
+.wizard-create-err { margin: 0; }
+
+/* Instructions > General: the packages the project comes from */
+.pkg-origin { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--deep); }
+.pkg-origin-row { display: grid; gap: 6px; }
+.pkg-origin-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--soft); font-size: 14px; }
+.pkg-origin-head a { color: var(--text); font-weight: 600; }
+.pkg-origin .pill.pkg-update { height: 22px; background: var(--amber-bg); color: var(--amber); margin-left: 4px; }
+.pkg-origin-changes { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; color: var(--soft); }
+.pkg-origin-what { color: var(--muted); font-weight: 600; margin-right: 6px; }
+.open-share { width: 100%; justify-content: flex-start; margin-bottom: 12px; }
+
+/* Share as template */
+.sh-page { max-width: 1320px; display: grid; gap: 18px; align-content: start; }
+.sh-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.sh-main, .sh-side { display: grid; gap: 18px; min-width: 0; }
+.sh-side { position: sticky; top: calc(var(--topbar-h) + 16px); max-height: calc(100vh - var(--topbar-h) - 32px); overflow-y: auto; }
+.sh-section h2, .sh-preview h2 { font-size: 16px; }
+.sh-pick { align-items: flex-start; padding: 6px 10px; border-radius: 8px; }
+.sh-pick:hover { background: rgba(255, 255, 255, .025); }
+.sh-pick input { margin-top: 2px; }
+.sh-pick-main { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+code.sh-pick-label { font-family: var(--mono); font-size: 13px; }
+.sh-empty { margin: 0 0 0 10px; }
+.sh-rules { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.sh-rule { display: inline-flex; align-items: center; gap: 6px; }
+.sh-rule code { font-family: var(--mono); font-size: 12.5px; }
+.sh-rule .pill { height: 20px; padding: 0 7px; font-size: 11px; }
+.sh-warnings p { margin: 0; }
+.sh-warnings code { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.sh-preview .section-head { gap: 6px; }
+.sh-json { max-height: 520px; overflow: auto; padding: 12px 14px; }
+.sh-readme-pane { display: grid; gap: 8px; }
+.sh-readme-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+textarea.sh-readme { font: 12.5px/1.55 var(--mono); min-height: 360px; }
+.sh-actions .actions { margin: 0; }
+.sh-gh { margin: 0; }
+.sh-gh code { font-family: var(--mono); font-size: 12.5px; }
+.sh-gh-err { color: var(--red); }
+.sh-result:empty { display: none; }
+.sh-result { display: grid; gap: 8px; }
+.sh-result p { margin: 0; }
+.sh-ok { color: var(--teal); }
+.sh-ok a { color: var(--teal); font-weight: 600; }
+.sh-output summary { cursor: pointer; color: var(--soft); font-size: 13px; }
+.sh-output pre, .sh-output-fail { max-height: 260px; overflow: auto; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sh-readme-pane[hidden], .sh-json[hidden], .sh-page .btn[hidden], .sh-page .err[hidden], .pkg-origin[hidden], .wizard-create-err[hidden] { display: none; }
+@media (max-width: 1100px) {
+  .sh-cols { grid-template-columns: minmax(0, 1fr); }
+  .sh-side { position: static; max-height: none; overflow: visible; }
+}
 @media (max-width: 760px) {
   .pa-under { grid-template-columns: minmax(0, 1fr); }
   .pa-role-pick { width: 50%; }

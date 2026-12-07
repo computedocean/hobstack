@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"hobstack/internal/pkgs"
+	wizard "hobstack/internal/setup" // alias: in the web package, "setup" is a test helper
 	"hobstack/internal/skillsrc"
 	"hobstack/internal/store"
 )
@@ -815,10 +816,14 @@ func previewHash(pv pkgs.Preview) string {
 }
 
 // previewPackage: POST {projectId, choices?} -> {preview, choices, previewHash}; no choices = the defaults.
+// The wizard's new project sends {newProject: true, agents, choices?} instead: no project yet, and the team is the
+// wizard's proposal (a renamed agent unmaps the role bound to it, as the create will).
 func (s *Server) previewPackage(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		ProjectID int64         `json:"projectId"`
-		Choices   *pkgs.Choices `json:"choices"`
+		ProjectID  int64                  `json:"projectId"`
+		Choices    *pkgs.Choices          `json:"choices"`
+		NewProject bool                   `json:"newProject"`
+		Agents     []wizard.ProposedAgent `json:"agents"`
 	}
 	if err := decode(r, &in); err != nil {
 		fail(w, err)
@@ -826,6 +831,20 @@ func (s *Server) previewPackage(w http.ResponseWriter, r *http.Request) {
 	}
 	_, m, ok := s.loadPackage(w, r)
 	if !ok {
+		return
+	}
+	if in.NewProject {
+		if len(in.Agents) == 0 {
+			fail(w, badRequest("a new project from a package needs its team"))
+			return
+		}
+		mc, t, c, err := s.newProjectPlan(m, store.Project{}, in.Agents, in.Choices)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		pv := pkgs.Plan(mc, t, c)
+		writeJSON(w, http.StatusOK, map[string]any{"preview": pv, "choices": c, "previewHash": previewHash(pv)})
 		return
 	}
 	t, err := s.packageTarget(in.ProjectID)
@@ -952,6 +971,7 @@ type projectPackageView struct {
 	AppliedAt     time.Time        `json:"appliedAt"`
 	LatestVersion string           `json:"latestVersion"`
 	Changes       *manifestChanges `json:"changes"`
+	Installed     bool             `json:"installed"` // false: removed from "Your packages" (the origin stays, without a link)
 }
 
 func (s *Server) listProjectPackages(w http.ResponseWriter, r *http.Request) {
@@ -982,6 +1002,7 @@ func (s *Server) listProjectPackages(w http.ResponseWriter, r *http.Request) {
 	for _, pp := range applied {
 		v := projectPackageView{Name: pp.Name, Version: pp.Version, PackageID: pp.PackageID, AppliedAt: pp.AppliedAt}
 		if p, ok := byID[pp.PackageID]; ok {
+			v.Installed = true
 			v.LatestVersion = p.LatestVersion
 			if p.LatestVersion != "" && p.LatestVersion != pp.Version {
 				v.Changes = s.packageChanges(p, list)

@@ -1,7 +1,7 @@
 // Tests for the pure logic of the Gallery (gallery-logic.js). Run: node --test scripts/jstest/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterPackages, sortPackages, describeSchedule, packageKey, galleryEntries, applySummary } from "../../internal/web/static/js/gallery-logic.js";
+import { filterPackages, sortPackages, describeSchedule, packageKey, galleryEntries, applySummary, nextVersion, warningLabel } from "../../internal/web/static/js/gallery-logic.js";
 
 const entries = [
   { repo: "ana/laravel-team", path: "", name: "Laravel API team", description: "A lead and two devs", author: "ana",
@@ -152,4 +152,32 @@ test("applySummary counts what applying adds", () => {
   assert.equal(applySummary(preview), "2 agents, 1 stage, 2 recurring tasks, 1 command rule and the brief");
   assert.equal(applySummary({ agents: [], stages: [], recurring: [], rules: [], memory: [{ skip: "" }], brief: null }), "1 memory entry");
   assert.equal(applySummary({ agents: [], stages: [], recurring: [], rules: [], memory: [], brief: { skip: "not selected" } }), "");
+});
+
+test("nextVersion raises the patch number of the last version", () => {
+  assert.equal(nextVersion(""), "1.0.0");
+  assert.equal(nextVersion(null), "1.0.0");
+  assert.equal(nextVersion("1.2.0"), "1.2.1");
+  assert.equal(nextVersion("0.9.9"), "0.9.10");
+  assert.equal(nextVersion(" 2.0.4 "), "2.0.5");
+  assert.equal(nextVersion("v1.2.3"), "1.2.4");
+  // a pre-release or build part is dropped: the next release of 1.3.0-beta is 1.3.0
+  assert.equal(nextVersion("1.3.0-beta.1"), "1.3.0");
+  // not a version: start again at 1.0.0
+  assert.equal(nextVersion("latest"), "1.0.0");
+});
+
+test("warningLabel names the field a share warning points at", () => {
+  const m = {
+    team: { agents: [{ name: "Ana" }, { name: "Bob" }] },
+    workflow: { recurring: [{ title: "Weekly audit" }], memory: [{ key: "conventions.api" }] },
+  };
+  assert.equal(warningLabel("agents[1].instructions", m), "Bob · instructions");
+  assert.equal(warningLabel("agents[0].doneDef", m), "Ana · definition of done");
+  assert.equal(warningLabel("workflow.brief.context", m), "Brief · shared context");
+  assert.equal(warningLabel("workflow.recurring[0].description", m), "Recurring task Weekly audit · description");
+  assert.equal(warningLabel("workflow.memory[0].body", m), "Memory conventions.api · text");
+  // an index the manifest does not have, or an unknown field: the raw field
+  assert.equal(warningLabel("agents[5].background", m), "Agent 6 · background");
+  assert.equal(warningLabel("something.else", null), "something.else");
 });

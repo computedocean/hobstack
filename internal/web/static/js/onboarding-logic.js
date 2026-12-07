@@ -20,7 +20,7 @@ export function pageKey(hash) {
   const parts = (p[1] || "").split("/").filter(Boolean);
   if (parts[0] === "edit") return "project-edit";
   if (parts[0] === "agents" && parts[1] === "new") return "new-agent";
-  if (parts[0] === "apply") return null; // applying a package: no tip
+  if (parts[0] === "apply" || parts[0] === "share") return null; // applying or sharing a package: no tip
   const section = LEGACY[parts[0]] || parts[0];
   return SECTIONS.includes(section) ? section : "tasks";
 }

@@ -27,8 +27,11 @@ export function hobstackChat({ session, appName, folderMode, collect, onChanged,
   let live = null;       // the live box "<Name> is working..."
   let destroyed = false;
 
-  const intro = "I proposed this team. Tell me what to change: add or remove agents, rename them, rewrite instructions or context." +
-    (folderMode ? " I only add new agents here; your existing team stays as it is." : "");
+  // a session from a package has no analysis yet: the first message reads the folders and adapts the package's team
+  const intro = session?.package
+    ? "This team comes from the package. Ask me to adapt it to your code: I read the folders first, then change the team. The workflow below is yours to edit."
+    : "I proposed this team. Tell me what to change: add or remove agents, rename them, rewrite instructions or context." +
+      (folderMode ? " I only add new agents here; your existing team stays as it is." : "");
   const thread = el("div", { class: "fc-thread" });
   const input = el("textarea", { rows: 2, maxlength: 4000, placeholder: `Ask ${name} for a change...` });
   const sendBtn = el("button", { type: "submit", class: "btn primary" }, "Send");

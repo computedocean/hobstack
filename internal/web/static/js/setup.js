@@ -3,6 +3,7 @@ import { el, field, toast, TOOLS, topbar } from "./ui.js";
 import { liveRenderer } from "./live.js";
 import { hobstackChat } from "./hobstack-chat.js";
 import { loadCategories, categoryInput } from "./category.js";
+import { renderPreview } from "./package-apply.js";
 
 // The "New project with AI" wizard: 1) folder + description, 2) live analysis,
 // 3) the editable proposal, then "Create project".
@@ -12,7 +13,12 @@ import { loadCategories, categoryInput } from "./category.js";
 // Folder mode: target = { projectId, folderId } (route #/setup/folder/<p>/<f>,
 // or a session that has projectId). The AI reads a folder of an
 // existing project and proposes new agents; the existing team does not change.
-export async function setupView(root, id, target = null) {
+//
+// Package mode: packageId (route #/setup/package/<id>, or a session that has a package). A new project from a
+// community package: step 1 has the folders, the account and the category, then Next makes a session that is
+// already Ready with the package's team (no analysis) and goes to step 3, which adds the package's workflow
+// (the preview renderer of the apply page; the server plans it on the team edited here).
+export async function setupView(root, id, target = null, packageId = null) {
   const info = await api("/api/info");
   let accounts = [];
   try { accounts = await api("/api/accounts"); } catch { /* Default only */ }
@@ -27,14 +33,33 @@ export async function setupView(root, id, target = null) {
   let reviewMain = null;     // main column of step 3 (locked while HobStack works)
   let reviewFm = null;       // the folder section (folder mode) of the form shown
   let formBusy = false;
-  const cleanup = () => { closed = true; closeStream(); dropChat(); };
+  // package mode: the workflow section's state, kept across rebuilds of step 3
+  let wf = null;       // {preview, choices}: the server's last plan
+  let wfSeq = 0;       // the newest plan request (an older answer is dropped)
+  let wfTimer = null;  // the plan asked again shortly after the team stops changing
+  let wfBox = null;    // the section of the step 3 shown now
+  const cleanup = () => { closed = true; clearTimeout(wfTimer); closeStream(); dropChat(); };
 
   // the session is loaded before the header: from it we learn whether this is folder mode
   let loadErr = null;
   if (id) {
     try { session = await api(`/api/setup/${id}`); } catch (err) { loadErr = err; }
     if (session?.projectId) target = { projectId: session.projectId, folderId: session.folderId };
+    if (session?.package) packageId = session.package.id;
   }
+
+  // package mode: the package (its manifest draws the workflow section). A session whose package was removed
+  // still opens: its workflow section says so, and Create answers with the server's error.
+  let pkg = null, pkgErr = null;
+  if (packageId) {
+    try { pkg = await api(`/api/packages/${packageId}`); } catch (err) { pkgErr = err; }
+    if (!pkg && !session) {
+      toast(pkgErr.message);
+      location.hash = "#/gallery";
+      return cleanup;
+    }
+  }
+  const pkgName = session?.package?.name || pkg?.manifest?.name || "";
 
   // folder mode: the project (for the existing team) and the analyzed folder
   let project = null, folder = null;
@@ -49,7 +74,9 @@ export async function setupView(root, id, target = null) {
   }
 
   const body = el("div", { class: "wizard" });
-  const title = target ? `Set up agents for ${folder.name}` : "New project with AI";
+  const title = target ? `Set up agents for ${folder.name}` : packageId ? "New project from a package" : "New project with AI";
+  // the package's page, for the banner: an installed package (gone when it was removed)
+  const pkgLink = pkg ? `#/gallery/installed/${packageId}` : null;
   root.append(
     topbar([["Projects", "#/"], ...(target ? [[project.name, `#/p/${project.id}`]] : []), [title, null]]),
     el("div", { class: "page" },
@@ -58,7 +85,13 @@ export async function setupView(root, id, target = null) {
           el("h1", {}, title),
           el("p", { class: "muted" }, target
             ? "An AI reads this folder and proposes agents for it. Your existing team is not changed."
-            : "Pick a folder (or describe the project); an AI reads it and proposes the project and the team. You decide what to keep."))),
+            : packageId
+              ? "The team and the workflow come from the package; nothing is analyzed. Pick the folders, then check what to keep."
+              : "Pick a folder (or describe the project); an AI reads it and proposes the project and the team. You decide what to keep."),
+          packageId ? el("p", { class: "wizard-pkg-banner" },
+            el("span", { class: "wizard-pkg-tag" }, "Package"), "From package ",
+            pkgLink ? el("a", { href: pkgLink }, pkgName) : el("strong", {}, pkgName),
+            pkg?.manifest?.version ? el("span", { class: "muted" }, ` v${pkg.manifest.version}`) : null) : null)),
       body));
 
   // modelSelect: the recommended models for the analysis
@@ -95,25 +128,31 @@ export async function setupView(root, id, target = null) {
     const account = accounts.length ? el("select", { value: String(form.accountId) },
       el("option", { value: "0" }, "Default · the logged-in CLI"),
       accounts.map((a) => el("option", { value: String(a.id) }, a.name))) : null;
-    const go = el("button", { type: "submit", class: "btn primary" }, "Analyze");
+    // package mode: no analysis, so no description and no model; the category is chosen here (and kept at step 3)
+    const category = packageId ? categoryInput(form.category, categories, (v) => { form.category = v; }) : null;
+    const go = el("button", { type: "submit", class: "btn primary" }, packageId ? "Next" : "Analyze");
     body.replaceChildren(el("form", { class: "section wizard-step", onsubmit: start },
-      el("h2", {}, "1. What to analyze"),
+      el("h2", {}, packageId ? "1. Where the project lives" : "1. What to analyze"),
       el("div", { class: "field" },
         el("span", { class: "label" }, "Project folders"),
         folderBox,
         el("div", { class: "actions" }, el("button", { type: "button", class: "btn small", onclick: () => addFolder() }, "+ Add folder")),
-        el("span", { class: "hint" }, "The folders are not modified: the AI only reads. Several folders = one project with several parts (e.g. client + landing page). Empty = new project; the folder is created at the end.")),
-      field("What do you want to do?", description),
-      field("Model for the analysis", model, "Sonnet is a good balance; Haiku is faster."),
-      account && field("Claude account", account, "The analysis and the new project's agents run on this account."),
+        el("span", { class: "hint" }, packageId
+          ? "The folders the agents work in. Several folders = one project with several parts (e.g. client + landing page). Empty = a new folder, created at the end."
+          : "The folders are not modified: the AI only reads. Several folders = one project with several parts (e.g. client + landing page). Empty = new project; the folder is created at the end.")),
+      packageId ? null : field("What do you want to do?", description),
+      packageId ? null : field("Model for the analysis", model, "Sonnet is a good balance; Haiku is faster."),
+      account && field("Claude account", account, packageId ? "The new project's agents run on this account." : "The analysis and the new project's agents run on this account."),
+      category && field("Category · groups projects in the list", category.el),
       el("div", { class: "actions" }, go)));
 
     async function start(e) {
       e.preventDefault();
       Object.assign(form, { workdirs: inputs.map((i) => i.value.trim()).filter(Boolean), description: description.value.trim(), model: model.value, accountId: Number(account?.value || 0) });
+      if (category) form.category = category.input.value.trim();
       go.disabled = true;
       try {
-        await begin();
+        await (packageId ? beginFromPackage() : begin());
       } catch (err) {
         toast(err.message);
         go.disabled = false;
@@ -149,8 +188,22 @@ export async function setupView(root, id, target = null) {
   // back: back to step 1; the session stays in Projects until you hide it
   function back() {
     dropChat();
-    history.replaceState(null, "", target ? `#/setup/folder/${target.projectId}/${target.folderId}` : "#/setup");
+    history.replaceState(null, "", target ? `#/setup/folder/${target.projectId}/${target.folderId}`
+      : packageId ? `#/setup/package/${packageId}` : "#/setup");
     stepChoose();
+  }
+
+  // beginFromPackage: a session from the package, already Ready (no analysis), then step 3 directly.
+  // The server only checks the category; the page keeps it and sends it again on Create.
+  async function beginFromPackage() {
+    dropChat();
+    const res = await api("/api/projects/setup/from-package", { method: "POST", body: {
+      packageId, workdirs: form.workdirs, accountId: form.accountId || 0, category: form.category || "",
+    } });
+    session = res.session;
+    wf = null; // a new team: the workflow is planned again
+    history.replaceState(null, "", `#/setup/${session.id}`);
+    stepReview(session.proposal);
   }
 
   // begin starts a new analysis with the form data. The address becomes
@@ -299,6 +352,8 @@ export async function setupView(root, id, target = null) {
         r.reviewer.value = r.effReviewer;
       }
       drawTree(included);
+      // package mode: a renamed or unticked agent can unmap a role, so the workflow is planned again
+      if (packageId) teamChanged();
     }
     function drawTree(included) {
       const lines = ["You"];
@@ -343,6 +398,8 @@ export async function setupView(root, id, target = null) {
       });
       r.role.addEventListener("input", () => drawTree(rows.filter((x) => x.include.checked)));
       r.folder?.addEventListener("change", () => drawTree(rows.filter((x) => x.include.checked)));
+      // the workflow's "Check before creating" lists the agents with shell / packages / web
+      if (packageId) for (const t of r.tools) t.box.addEventListener("change", teamChanged);
     }
     // a folder's name changes: the labels in the agents' selects follow it
     folders.forEach((f, i) => f.name.addEventListener("input", () => {
@@ -351,6 +408,10 @@ export async function setupView(root, id, target = null) {
     }));
 
     const createBtn = el("button", { type: "button", class: "btn primary", onclick: create }, target ? "Add agents" : "Create project");
+    // the server's answer when Create fails (e.g. the package session is gone after a restart), kept in sight
+    const createErr = el("p", { class: "err wizard-create-err", hidden: true });
+    // package mode: the package's workflow, drawn by drawWorkflow (its sections sit beside the Team section)
+    wfBox = packageId ? el("div", { class: "wizard-workflow" }) : null;
     const folderEls = folders.map((f) => el("div", { class: "folder-row" },
       el("div", { class: "row" }, field("Name", f.name), el("div", { class: "field" }, el("span", { class: "label" }, "Path"), el("code", {}, f.path || "new folder"))),
       field("Context for this folder", f.context)));
@@ -367,6 +428,8 @@ export async function setupView(root, id, target = null) {
       el("section", { class: "section" },
         el("div", { class: "section-head" }, el("h2", {}, "Team"), el("span", { class: "hint" }, "Uncheck what you do not want; you can also adjust the links on the canvas after creation.")),
         tree, rows.map((r) => r.el)),
+      wfBox,
+      createErr,
       el("div", { class: "actions wizard-actions" },
         el("button", { type: "button", class: "btn", onclick: back }, "Back"),
         el("span", { class: "grow" }), createBtn));
@@ -384,6 +447,7 @@ export async function setupView(root, id, target = null) {
         collect: () => collectCurrent(), onChanged: rebuild, onBusy: setFormBusy });
     }
     side.append(chat.el);
+    if (packageId) drawWorkflow(); // the last plan at once; sync() above already asked for a fresh one
 
     // the folder's effective name, as in the backend: the written name, otherwise the last
     // path segment, otherwise "Main". The same name works for the folder and the agents.
@@ -421,10 +485,14 @@ export async function setupView(root, id, target = null) {
         const proj = await api("/api/projects/setup", { method: "POST", body: {
           setupId: session?.id, workdir: form.workdirs[0] || "", proposal, accountId: form.accountId || 0,
           category: category.input.value.trim(),
+          // package mode: the workflow the user kept (the server plans it again on this team)
+          ...(packageId && wf ? { choices: wf.choices } : {}),
         } });
         location.hash = `#/p/${proj.id}/team`;
       } catch (err) {
         toast(err.message);
+        createErr.textContent = err.message;
+        createErr.hidden = false;
         createBtn.disabled = false;
       }
     }
@@ -458,6 +526,51 @@ export async function setupView(root, id, target = null) {
         row),
     ];
     return { sections, ctxArea, updateCtx, row };
+  }
+
+  // ---------- package mode: the workflow section of step 3 ----------
+
+  // teamChanged: the team was edited (rename, untick, tools); plan the workflow again once the edits settle
+  function teamChanged() {
+    clearTimeout(wfTimer);
+    wfTimer = setTimeout(() => planWorkflow(), 250);
+  }
+
+  // planWorkflow asks the server for the package's plan on the team on screen, with the given choices (the
+  // ones of the last plan when omitted). The brief is never added here: the proposal's Goal and Shared context
+  // already hold the package's brief, and an emptied field must stay empty.
+  async function planWorkflow(choices = wf?.choices) {
+    if (!pkg || !collectCurrent || closed) return;
+    const agents = collectCurrent().agents;
+    const my = ++wfSeq;
+    if (!agents.length) { wf = null; drawWorkflow("Tick at least one agent to see the package's workflow."); return; }
+    if (wf && choices) wf = { ...wf, choices }; // the boxes keep what was just ticked while the server plans
+    try {
+      const res = await api(`/api/packages/${packageId}/preview`, { method: "POST",
+        body: { newProject: true, agents, choices: choices ? { ...choices, brief: false } : null } });
+      if (my !== wfSeq || closed) return;
+      wf = { preview: res.preview, choices: { ...res.choices, brief: false } };
+    } catch (err) {
+      if (my !== wfSeq || closed) return;
+      toast(err.message);
+    }
+    drawWorkflow();
+  }
+
+  // drawWorkflow draws the last plan into the step 3's section (note: a message instead of the plan)
+  function drawWorkflow(note) {
+    if (!wfBox) return;
+    if (!pkg) {
+      wfBox.replaceChildren(el("section", { class: "section" }, el("h2", {}, "Workflow"),
+        el("p", { class: "err" }, "This package was removed from Your packages, so its workflow cannot be added. Open it again from the Gallery.")));
+      return;
+    }
+    if (note || !wf) {
+      wfBox.replaceChildren(el("section", { class: "section" }, el("h2", {}, "Workflow"),
+        el("p", { class: "hint" }, note || "Planning the package's workflow…")));
+      return;
+    }
+    renderPreview(wfBox, wf.preview, wf.choices, (next) => planWorkflow(next), { manifest: pkg.manifest, newProject: true });
   }
 
   // setFormBusy locks the main column while HobStack works (inert: no click,

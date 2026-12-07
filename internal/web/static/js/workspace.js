@@ -131,6 +131,9 @@ export async function workspaceView(root, projectId, route) {
       el("button", { type: "button", class: "btn small open-code", title: `Code explorer (${shortcutLabel})`,
         onclick: () => { openMenu.open = false; toggleExplorer(); } },
         "Code explorer", el("kbd", {}, shortcutLabel)),
+      // the team and the workflow as a community package (#/p/<pid>/share)
+      el("a", { class: "btn small open-share", href: `#/p/${projectId}/share`, title: "Share this project's team and workflow as a package",
+        onclick: () => { openMenu.open = false; } }, "Share as template"),
       openBar));
   const closeMenus = (e) => { if (!openMenu.contains(e.target)) openMenu.open = false; };
   document.addEventListener("pointerdown", closeMenus);

@@ -147,19 +147,11 @@ func (s *Server) packageBundle(ref wizard.PackageRef, p store.Project, prop wiza
 	if err != nil {
 		return store.PackageBundle{}, badRequest(err.Error())
 	}
-	mc := *m // copy: only the team changes
-	mc.Team = &pkgs.TeamPart{Agents: prop.Agents}
-	t := pkgs.Target{Project: p, NewProject: true, MemoryKeys: map[string]bool{}}
-	if t.GlobalRules, err = s.st.CommandRules(0); err != nil {
+	mc, t, c, err := s.newProjectPlan(m, p, prop.Agents, choices)
+	if err != nil {
 		return store.PackageBundle{}, err
 	}
-	c := pkgs.DefaultChoices(&mc, t)
-	if choices != nil {
-		c = *choices
-	}
-	// the team always comes with a new project, as roots; the names are edited in the proposal
-	c.Team, c.Under, c.Renames = true, nil, nil
-	b, err := pkgs.Build(&mc, t, c, time.Now())
+	b, err := pkgs.Build(mc, t, c, time.Now())
 	if err != nil {
 		return b, badRequest(err.Error())
 	}
@@ -170,6 +162,26 @@ func (s *Server) packageBundle(ref wizard.PackageRef, p store.Project, prop wiza
 		b.Agents[i].Folder = members[i].Folder
 	}
 	return b, nil
+}
+
+// newProjectPlan: what the planner needs for a package on a new project p: a copy of the manifest whose team is
+// the wizard's (agents), the empty target (only the global rules apply) and the choices. The team always comes
+// with a new project, as roots, and the names are edited in the proposal, so the choices cannot change that.
+// Shared by the wizard's preview and the create, so both plan the same way.
+func (s *Server) newProjectPlan(m *pkgs.Manifest, p store.Project, agents []wizard.ProposedAgent, choices *pkgs.Choices) (*pkgs.Manifest, pkgs.Target, pkgs.Choices, error) {
+	mc := *m // copy: only the team changes
+	mc.Team = &pkgs.TeamPart{Agents: agents}
+	t := pkgs.Target{Project: p, NewProject: true, MemoryKeys: map[string]bool{}}
+	var err error
+	if t.GlobalRules, err = s.st.CommandRules(0); err != nil {
+		return nil, t, pkgs.Choices{}, err
+	}
+	c := pkgs.DefaultChoices(&mc, t)
+	if choices != nil {
+		c = *choices
+	}
+	c.Team, c.Under, c.Renames = true, nil, map[string]string{}
+	return &mc, t, c, nil
 }
 
 func (s *Server) getSetup(w http.ResponseWriter, r *http.Request) {

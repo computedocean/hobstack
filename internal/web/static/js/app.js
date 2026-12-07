@@ -11,6 +11,7 @@ import { mcpAddView } from "./mcp-add.js";
 import { skillAddView } from "./skill-add.js";
 import { galleryView, galleryPackageView, installedPackageView } from "./gallery.js";
 import { packageApplyView } from "./package-apply.js";
+import { packageShareView } from "./package-share.js";
 import { touchRecent } from "./project-switcher.js";
 import { focusOmnibox } from "./omnibox.js";
 import { updateRail } from "./recent-rail.js";
@@ -56,7 +57,7 @@ if (window.hobstackApp) {
 // Routes in the hash: #/, #/new, #/setup, #/setup/<id>, #/setup/folder/<project>/<folder>, #/p/3/edit and the project page with tabs:
 // #/p/3/tasks, #/p/3/team, #/p/3/team/7, #/p/3/files, #/library/tools|skills|mcp, #/library/mcp/add[?project=<id>],
 // #/library/skill/add[?project=<id>[&q=<search>]], #/library/item/<id>, #/gallery, #/gallery/<owner>/<repo>[/<folder>],
-// #/gallery/installed/<id>, #/p/3/apply/<packageId>.
+// #/gallery/installed/<id>, #/p/3/apply/<packageId>, #/setup/package/<packageId>, #/p/3/share.
 // Each view receives the element it draws into and may return a
 // cleanup function (closes streams, stops timers) or an object
 // { cleanup, update }. When the new route has the same key (same project),
@@ -67,6 +68,7 @@ function safeDecode(s) { try { return decodeURIComponent(s); } catch { return s;
 const routes = [
   { pattern: /^#\/?$/, view: (root) => projectsView(root) },
   { pattern: /^#\/setup\/folder\/(\d+)\/(\d+)$/, view: (root, m) => setupView(root, null, { projectId: Number(m[1]), folderId: Number(m[2]) }) },
+  { pattern: /^#\/setup\/package\/(\d+)$/, view: (root, m) => setupView(root, null, null, Number(m[1])) },
   { pattern: /^#\/setup(?:\/([0-9a-f]+))?$/, view: (root, m) => setupView(root, m[1] || null) },
   { pattern: /^#\/library\/mcp\/add(?:\?project=(\d+))?$/, view: (root, m) => mcpAddView(root, m[1] ? Number(m[1]) : null) },
   { pattern: /^#\/library\/skill\/add(?:\?project=(\d+)(?:&q=([^&]*))?)?$/, view: (root, m) => skillAddView(root, m[1] ? Number(m[1]) : null, m[2] ? safeDecode(m[2]) : "") },
@@ -81,6 +83,7 @@ const routes = [
   { pattern: /^#\/new$/, view: (root) => newProjectView(root) },
   { pattern: /^#\/p\/(\d+)\/edit(?:\?tab=(\w+))?$/, view: (root, m) => projectFormView(root, Number(m[1]), m[2]) },
   { pattern: /^#\/p\/(\d+)\/apply\/(\d+)$/, view: (root, m) => packageApplyView(root, Number(m[1]), Number(m[2])) },
+  { pattern: /^#\/p\/(\d+)\/share$/, view: (root, m) => packageShareView(root, Number(m[1])) },
   { pattern: /^#\/p\/(\d+)\/agents\/new(?:\?parent=(\d+))?$/, view: (root, m) => newAgentView(root, Number(m[1]), m[2] ? Number(m[2]) : null) },
   {
     pattern: /^#\/p\/(\d+)(\/.*)?$/,
@@ -206,6 +209,7 @@ function sectionOf(hash) {
   if (/^\/edit/.test(m[1] || "")) return "Edit";
   if (/^\/agents\/new/.test(m[1] || "")) return "New agent";
   if (/^\/apply\//.test(m[1] || "")) return "Use a package";
+  if (/^\/share$/.test(m[1] || "")) return "Share as template";
   const tab = parseWorkspaceRoute(m[1]).tab;
   return tab.charAt(0).toUpperCase() + tab.slice(1);
 }
