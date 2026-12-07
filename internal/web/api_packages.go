@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1000,8 +1001,12 @@ func applyConflict(w http.ResponseWriter, m *pkgs.Manifest, t pkgs.Target, c pkg
 	writeJSON(w, http.StatusConflict, map[string]any{"error": msg, "preview": pv, "choices": c, "previewHash": previewHash(pv)})
 }
 
-// staleChoices: the choices name an agent (under, a role) that is not a live agent of the project.
+// staleChoices: the choices name an agent (under, a role) that is not a live agent of the project, or a
+// folder that is not one of its folders.
 func staleChoices(c pkgs.Choices, t pkgs.Target) bool {
+	if c.Folder != 0 && !slices.ContainsFunc(t.Project.Folders, func(f store.Folder) bool { return f.ID == c.Folder }) {
+		return true
+	}
 	live := map[int64]bool{}
 	for _, a := range t.Agents {
 		live[a.ID] = true

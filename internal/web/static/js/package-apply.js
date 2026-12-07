@@ -28,6 +28,7 @@ function clone(c) {
     roleAgents: { ...(c.roleAgents || {}) },
     skipStages: [...(c.skipStages || [])], skipRecurring: [...(c.skipRecurring || [])], skipMemory: [...(c.skipMemory || [])],
     acceptRules: [...(c.acceptRules || [])], skipRules: [...(c.skipRules || [])], brief: !!c.brief,
+    folder: c.folder || 0,
   };
 }
 
@@ -40,7 +41,8 @@ function toggle(list, value, on) {
 // renderPreview draws a package's Preview into container (replacing what is there). Every edit calls
 // onChange(nextChoices); the caller posts them to /preview and calls renderPreview again with the answer.
 // opts.manifest: the package's manifest (schedules, the team's links); opts.agents: the project's live agents
-// (for "Add under" and the role selects); opts.newProject: the wizard's new project (no "Add under", roles map only
+// (for "Add under" and the role selects); opts.folders: the project's folders (a "Folder" select when there are
+// several; 0 = the first folder); opts.newProject: the wizard's new project (no "Add under", roles map only
 // to the package's own agents or stay unmapped; the team and the brief are edited in the wizard's own fields, so
 // their sections are left out); opts.disabled: draw everything read-only (a request in flight).
 export function renderPreview(container, preview, choices, onChange, opts = {}) {
@@ -92,12 +94,23 @@ export function renderPreview(container, preview, choices, onChange, opts = {}) 
       under = el("label", { class: "pa-under" }, el("span", { class: "label" }, "Add under"), sel,
         el("span", { class: "hint" }, "The package's top agents report to this agent."));
     }
+    let folder = null;
+    const folders = opts.folders || [];
+    if (!opts.newProject && c.team && folders.length > 1) {
+      // the first folder is 0 in the choices (the default); the others go by id
+      const sel = el("select", { "aria-label": "Folder", disabled: dis,
+        onchange: () => change((n) => { n.folder = sel.value === String(folders[0].id) ? 0 : Number(sel.value); }) },
+      folders.map((f) => el("option", { value: String(f.id) }, f.name ? `${f.name} — ${f.path}` : f.path)));
+      sel.value = String(c.folder || folders[0].id);
+      folder = el("label", { class: "pa-under" }, el("span", { class: "label" }, "Folder"), sel,
+        el("span", { class: "hint" }, "The new agents work and write in this folder."));
+    }
     const rows = pv.agents.map((a) => agentRow(a));
     return el("section", { class: "section pa-section", id: "pa-team" },
       el("div", { class: "section-head" },
         el("label", { class: "check" }, on, el("h2", {}, `Team · ${plural(m.team.agents.length, "agent", "agents")}`)),
         el("span", { class: "hint" }, c.team ? "New agents; a name already taken gets a number." : "The team is not added.")),
-      under,
+      under, folder,
       rows.length ? el("div", { class: "pa-agents" }, rows) : null);
   }
 
@@ -275,7 +288,7 @@ export async function packageApplyView(root, projectId, packageId) {
 
   function draw() {
     renderPreview(previewBox, state.preview, state.choices, onChange,
-      { manifest: m, agents: liveAgents(), disabled: done || applying });
+      { manifest: m, agents: liveAgents(), folders: project.folders || [], disabled: done || applying });
     const s = applySummary(state.preview);
     summary.textContent = done ? "Applied." : s ? `Adds ${s}.` : "Nothing selected to add.";
     updateApply();

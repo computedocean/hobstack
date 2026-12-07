@@ -429,6 +429,50 @@ func TestPackageApply(t *testing.T) {
 	}
 }
 
+// On a project with two folders, the team goes into the folder the user picked; an unknown folder is a 409.
+func TestPackageApplyFolder(t *testing.T) {
+	e := setup(t)
+	e.withPackages(t)
+	p := e.installPkg(t)
+	proj, _, _ := twoFolders(t, e)
+	web := proj.Folders[1]
+
+	c := e.previewPkg(t, p.ID, proj.ID, nil).Choices
+	c.Folder = 99999
+	code, raw := e.do(t, "POST", "/api/packages/"+itoa(p.ID)+"/preview", map[string]any{"projectId": proj.ID, "choices": c})
+	var bad previewOut
+	json.Unmarshal(raw, &bad)
+	code, raw = e.do(t, "POST", "/api/packages/"+itoa(p.ID)+"/apply",
+		map[string]any{"projectId": proj.ID, "choices": c, "previewHash": bad.PreviewHash})
+	var conflict previewOut
+	json.Unmarshal(raw, &conflict)
+	if code != http.StatusConflict || conflict.Choices.Folder != 0 {
+		t.Fatalf("unknown folder: %d %s", code, raw)
+	}
+
+	c.Folder = web.ID
+	out := e.previewPkg(t, p.ID, proj.ID, &c)
+	if out.Preview.Folder != "web" {
+		t.Fatalf("preview folder = %q", out.Preview.Folder)
+	}
+	code, raw = e.do(t, "POST", "/api/packages/"+itoa(p.ID)+"/apply",
+		map[string]any{"projectId": proj.ID, "choices": out.Choices, "previewHash": out.PreviewHash})
+	if code != http.StatusCreated {
+		t.Fatalf("apply: %d %s", code, raw)
+	}
+	var res struct{ Agents []store.Agent }
+	json.Unmarshal(raw, &res)
+	if len(res.Agents) != 2 {
+		t.Fatalf("agents = %+v", res.Agents)
+	}
+	for _, a := range res.Agents {
+		got, _ := e.st.GetAgent(a.ID)
+		if got.FolderID == nil || *got.FolderID != web.ID {
+			t.Fatalf("%s folder_id = %v, want %d", got.Name, got.FolderID, web.ID)
+		}
+	}
+}
+
 // TestApplyStaleChoicesConflict: the "under" agent is deleted between the preview and the apply. The apply
 // re-plans, answers 409 with a fresh preview and default choices, and writes nothing.
 func TestApplyStaleChoicesConflict(t *testing.T) {

@@ -50,6 +50,7 @@ type Choices struct {
 	AcceptRules   []string          `json:"acceptRules"`   // flagged prefixes the user ticked
 	SkipRules     []string          `json:"skipRules"`     // unflagged prefixes the user unticked
 	Brief         bool              `json:"brief"`         // fill the empty brief fields
+	Folder        int64             `json:"folder"`        // the project folder (id) the team works in; 0 = the first folder
 }
 
 // Preview is what applying would change.
@@ -61,6 +62,7 @@ type Preview struct {
 	Memory    []PreviewItem  `json:"memory"`
 	Rules     []PreviewRule  `json:"rules"`
 	Brief     *PreviewItem   `json:"brief"`
+	Folder    string         `json:"folder"` // the folder the team goes into (its name; "" = no team or no folders)
 	Flags     int            `json:"flags"` // agents with flagged tools + flagged rules; not the agents' instructions (the UI counts those)
 }
 
@@ -233,6 +235,7 @@ type planner struct {
 	team    bool                   // the package's team is applied
 	finals  []string               // final names of the package agents (when team)
 	roles   map[string]*roleTarget // missing = unmapped
+	folder  int                    // the index of the chosen folder in t.Project.Folders; -1 = not a folder of the project
 	preview Preview
 }
 
@@ -270,8 +273,17 @@ func newPlanner(m *Manifest, t Target, c Choices) *planner {
 			}
 		}
 	}
+	p.folder = folderIndex(t.Project.Folders, c.Folder)
 	p.plan()
 	return p
+}
+
+// folderIndex: the index of the folder with this id (0 = the first folder), -1 when it is not in folders.
+func folderIndex(folders []store.Folder, id int64) int {
+	if id == 0 {
+		return 0
+	}
+	return slices.IndexFunc(folders, func(f store.Folder) bool { return f.ID == id })
 }
 
 // packageAgent: the index of the package agent with this original name (any case), -1 = not in the team.
@@ -323,6 +335,13 @@ func (p *planner) plan() {
 				pv.Flags++
 			}
 			pv.Agents = append(pv.Agents, pa)
+		}
+		if p.folder >= 0 && p.folder < len(t.Project.Folders) {
+			f := t.Project.Folders[p.folder]
+			pv.Folder = f.Name
+			if pv.Folder == "" {
+				pv.Folder = f.Path
+			}
 		}
 	}
 
@@ -516,10 +535,10 @@ func Build(m *Manifest, t Target, c Choices, now time.Time) (store.PackageBundle
 
 	if p.team {
 		prop := setup.Proposal{Agents: m.Team.Agents}
-		b.Agents = prop.Members() // links by index; Folder 0 (packages carry no folders)
+		b.Agents = prop.Members() // links by index; packages carry no folders: all go into the chosen one
 		for i := range b.Agents {
 			b.Agents[i].Agent.Name = p.finals[i]
-			b.Agents[i].Folder = 0
+			b.Agents[i].Folder = p.folder // check: a folder of the project
 			if b.Agents[i].Parent == -1 && c.Under != nil {
 				id := *c.Under
 				b.Agents[i].ParentID = &id
@@ -618,6 +637,9 @@ func Build(m *Manifest, t Target, c Choices, now time.Time) (store.PackageBundle
 
 // check rejects the choices that point outside the project or give clashing names.
 func (p *planner) check() error {
+	if p.team && p.folder < 0 {
+		return errors.New("the chosen folder is not in this project")
+	}
 	if p.team && p.c.Under != nil && p.agent(*p.c.Under) == nil {
 		return errors.New("the agent to add the team under is not in this project")
 	}

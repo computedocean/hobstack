@@ -156,7 +156,7 @@ func (s *Server) packageBundle(ref wizard.PackageRef, p store.Project, prop wiza
 		return b, badRequest(err.Error())
 	}
 	b.Record.PackageID = pkg.ID
-	// Build puts every agent in the first folder (packages carry none); keep the folders chosen in the proposal
+	// Build puts every agent in one folder (packages carry none); keep the folders chosen in the proposal
 	members := prop.Members()
 	for i := range b.Agents {
 		b.Agents[i].Folder = members[i].Folder
@@ -181,7 +181,8 @@ func (s *Server) newProjectPlan(m *pkgs.Manifest, p store.Project, agents []wiza
 	if choices != nil {
 		c = *choices
 	}
-	c.Team, c.Under, c.Renames, c.Brief = true, nil, map[string]string{}, false
+	// the folders come from the proposal (per agent), not from Choices.Folder
+	c.Team, c.Under, c.Renames, c.Brief, c.Folder = true, nil, map[string]string{}, false, 0
 	return &mc, t, c, nil
 }
 

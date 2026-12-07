@@ -383,6 +383,47 @@ func TestBuildNextRunAt(t *testing.T) {
 	}
 }
 
+// The team goes into the chosen folder: its id becomes the index in the project's folders; the preview names it.
+func TestBuildFolder(t *testing.T) {
+	m, tg := planFixture(t)
+	tg.Project.Folders = []store.Folder{{ID: 5, Name: "api", Path: "/w/api"}, {ID: 7, Name: "web", Path: "/w/web"}}
+	c := DefaultChoices(m, tg)
+	if c.Folder != 0 || Plan(m, tg, c).Folder != "api" {
+		t.Fatalf("default: folder %d, preview %q", c.Folder, Plan(m, tg, c).Folder)
+	}
+	first, _ := json.Marshal(Plan(m, tg, c))
+	c.Folder = 7
+	pv := Plan(m, tg, c)
+	if pv.Folder != "web" {
+		t.Fatalf("preview folder = %q", pv.Folder)
+	}
+	if again, _ := json.Marshal(pv); string(again) == string(first) {
+		t.Fatal("the folder does not change the preview (its hash)")
+	}
+	b, err := Build(m, tg, c, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range b.Agents {
+		if a.Folder != 1 {
+			t.Fatalf("agent %s folder index = %d, want 1", a.Agent.Name, a.Folder)
+		}
+	}
+	c.Folder = 5 // the first folder by id: index 0
+	if b, err = Build(m, tg, c, time.Now()); err != nil || b.Agents[0].Folder != 0 {
+		t.Fatalf("first folder: %v %+v", err, b.Agents)
+	}
+	c.Folder = 99
+	if _, err := Build(m, tg, c, time.Now()); err == nil {
+		t.Fatal("an unknown folder must be an error")
+	}
+	// without the team no folder is shown
+	c.Folder, c.Team = 7, false
+	if pv := Plan(m, tg, c); pv.Folder != "" {
+		t.Fatalf("no team: preview folder %q", pv.Folder)
+	}
+}
+
 func TestPlanDeterministic(t *testing.T) {
 	m, tg := planFixture(t)
 	c := DefaultChoices(m, tg)
