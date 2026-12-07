@@ -22,3 +22,96 @@
   background: var(--deep); border: 1px solid var(--amber-line); box-shadow: 0 12px 34px rgba(0, 0, 0, .45);
   font-size: 13.5px; color: var(--soft); white-space: nowrap; max-width: calc(100vw - 32px); }
 .theme-default-bar strong { color: var(--text); font-weight: 650; }
+
+/* ---------- nav: side and rail ----------
+   The top bar's first row (ui.js barRow1: logo, project tabs, +, the team, the update badge) leaves the bar and becomes a
+   fixed column on the left: 232 px with the project names (side) or 64 px with initials only (rail). The second row stays
+   as the top bar, right of the column (.view is padded by --nav-w). Under 1100 px both render exactly like top. */
+@media (min-width: 1101px) {
+  html[data-nav="side"], html[data-nav="rail"] { --topbar-h: 61px; } /* row 2 (60) + the border */
+  html[data-nav="side"] { --nav-w: 232px; }
+  html[data-nav="rail"] { --nav-w: 64px; }
+
+  /* the column: a grid so the logo and + share the first row (side) and the team sits at the bottom */
+  html[data-nav="side"] .tb-row1, html[data-nav="rail"] .tb-row1 {
+    position: fixed; left: 0; top: 0; bottom: 0; width: var(--nav-w); height: auto; z-index: 1;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 61px minmax(0, 1fr) auto auto;
+    align-items: center; gap: 0; padding: 0 12px 14px; background: var(--deep); border-right: 1px solid var(--line); }
+  /* the line under the logo continues the top bar's bottom border */
+  html[data-nav="side"] .tb-row1::before, html[data-nav="rail"] .tb-row1::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 60px; height: 1px; background: var(--line); }
+  html[data-nav="side"] .tb-row1 > .grow, html[data-nav="rail"] .tb-row1 > .grow { display: none; }
+  html[data-nav="side"] .tb-row1 > .logo { grid-area: 1 / 1; margin-left: 6px; }
+  html[data-nav="side"] .tb-plus, html[data-nav="rail"] .tb-plus { align-self: center; margin: 0; }
+  html[data-nav="side"] .tb-plus { grid-area: 1 / 2; }
+
+  /* the project tabs: a vertical list that scrolls on its own; the active tab is marked on the column's edge */
+  html[data-nav="side"] .ptabs, html[data-nav="rail"] .ptabs {
+    grid-column: 1 / -1; grid-row: 2; align-self: stretch; flex-direction: column; gap: 3px;
+    margin: 0 -12px; padding: 14px 12px; overflow-x: hidden; overflow-y: auto; }
+  html[data-nav="side"] .ptabs::before { content: "Projects"; padding: 0 10px 6px; color: var(--dim);
+    font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+  html[data-nav="side"] .ptab, html[data-nav="rail"] .ptab {
+    max-width: none; height: 36px; border: 1px solid transparent; border-radius: 9px; }
+  html[data-nav="side"] .ptab { padding: 0 4px 0 8px; gap: 10px; }
+  html[data-nav="side"] .ptab-name { flex: 1; }
+  html[data-nav="side"] .ptab.active, html[data-nav="rail"] .ptab.active { background: var(--bg); border-color: var(--line); }
+  html[data-nav="side"] .ptab.active::after, html[data-nav="rail"] .ptab.active::after {
+    left: -13px; right: auto; top: 8px; bottom: 8px; width: 3px; height: auto; border-radius: 0 3px 3px 0; background: var(--amber); }
+
+  /* the team at the bottom: the root lead's chip on its own line, the avatars under it, then Start / Stop */
+  html[data-nav="side"] .tb-row1 > .tb-team, html[data-nav="rail"] .tb-row1 > .tb-team {
+    grid-column: 1 / -1; grid-row: 3; flex-direction: column; align-items: stretch; gap: 12px;
+    margin: 0 -12px; padding: 14px 12px 0; border-top: 1px solid var(--line); }
+  html[data-nav="side"] .tb-row1 .board-team, html[data-nav="rail"] .tb-row1 .board-team { padding-left: 0; }
+  html[data-nav="side"] .tb-row1 .board-team { flex-wrap: wrap; row-gap: 10px; }
+  html[data-nav="side"] .tb-row1 .team-root { flex: 1 0 100%; }
+  html[data-nav="side"] .tb-row1 .team-chat { margin-left: auto; }
+  /* there is room: the avatars side by side, not overlapping */
+  html[data-nav="side"] .tb-row1 .board-team > * + * { margin-left: 6px; }
+  html[data-nav="side"] .tb-row1 .board-team > .team-root + * { margin-left: 0; }
+  html[data-nav="side"] .team-actions, html[data-nav="rail"] .team-actions { display: flex; }
+  html[data-nav="side"] .team-actions .btn { flex: 1; height: 34px; }
+  /* the "+N" list opens to the right of the column, upwards */
+  html[data-nav="side"] .tb-row1 .team-more .menu-panel, html[data-nav="rail"] .tb-row1 .team-more .menu-panel {
+    top: auto; bottom: 0; right: auto; left: calc(100% + 12px); }
+
+  html[data-nav="side"] .tb-row1 > .upd-badge, html[data-nav="rail"] .tb-row1 > .upd-badge { grid-column: 1 / -1; grid-row: 4; margin-top: 12px; }
+
+  /* rail: one column, initials only (the name is the tab's tooltip), the team as stacked avatars */
+  html[data-nav="rail"] .tb-row1 { grid-template-columns: minmax(0, 1fr); grid-template-rows: 61px auto minmax(0, 1fr) auto auto; justify-items: center; }
+  html[data-nav="rail"] .tb-row1 > .logo { grid-row: 1; }
+  html[data-nav="rail"] .tb-plus { grid-row: 2; margin-top: 12px; width: 40px; height: 34px; }
+  html[data-nav="rail"] .ptabs { grid-row: 3; justify-self: stretch; align-items: center; padding-top: 10px; }
+  html[data-nav="rail"] .ptab { width: 40px; height: 40px; flex: none; padding: 0; gap: 0; justify-content: center; }
+  html[data-nav="rail"] .ptab-name, html[data-nav="rail"] .ptab-x { display: none; }
+  html[data-nav="rail"] .ptab-ini { width: 26px; height: 26px; border-radius: 8px; font-size: 13px; }
+  html[data-nav="rail"] .ptab .dot.working { position: absolute; right: 3px; bottom: 3px; box-shadow: 0 0 0 2px var(--deep); }
+  html[data-nav="rail"] .ptab-needs { position: absolute; top: -3px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px;
+    font-size: 10px; line-height: 16px; box-shadow: 0 0 0 2px var(--deep); }
+  html[data-nav="rail"] .tb-row1 > .tb-team { grid-row: 4; justify-self: stretch; align-items: center; }
+  html[data-nav="rail"] .tb-row1 .board-team { flex-direction: column; }
+  html[data-nav="rail"] .tb-row1 .board-team > * + * { margin-left: 0; margin-top: -4px; }
+  html[data-nav="rail"] .tb-row1 .team-more .menu-panel { left: calc(100% + 22px); }
+  html[data-nav="rail"] .tb-row1 .board-team > .team-root + * { margin-left: 0; margin-top: 8px; }
+  /* the root lead: its avatar in a ring with the team's state (amber paused, teal working) */
+  html[data-nav="rail"] .tb-row1 .team-root { height: auto; padding: 3px; gap: 0; }
+  html[data-nav="rail"] .tb-row1 .team-root .team-state, html[data-nav="rail"] .tb-row1 .team-root .team-chat { display: none; }
+  html[data-nav="rail"] .tb-row1 .team-root.s-paused { border-color: var(--amber-line); }
+  html[data-nav="rail"] .tb-row1 .team-root.s-working { border-color: var(--teal-line); }
+  /* Start / Stop team as icons: a triangle and a square (the label stays for screen readers, the title for the mouse) */
+  html[data-nav="rail"] .team-actions .btn { width: 40px; height: 34px; padding: 0; font-size: 0; gap: 0; }
+  html[data-nav="rail"] .team-actions .team-start { color: var(--teal); }
+  html[data-nav="rail"] .team-actions .team-start::before { content: ""; margin-left: 3px;
+    border-left: 11px solid currentColor; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+  html[data-nav="rail"] .team-actions .team-stop { color: var(--muted); }
+  html[data-nav="rail"] .team-actions .team-stop:hover { color: var(--text); }
+  html[data-nav="rail"] .team-actions .team-stop::before { content: ""; width: 11px; height: 11px; border-radius: 2px; background: currentColor; }
+  html[data-nav="rail"] .tb-row1 > .upd-badge { grid-row: 5; width: 48px; height: auto; padding: 5px 4px; border-radius: 9px;
+    white-space: normal; text-align: center; font-size: 10.5px; line-height: 1.25; }
+
+  /* the recent projects bar repeats the tabs: hidden, and the pages get their own padding back */
+  html[data-nav="side"] .recent-rail, html[data-nav="rail"] .recent-rail { display: none; }
+  html[data-nav="side"] body.has-rail .page, html[data-nav="rail"] body.has-rail .page { padding-left: 32px; }
+  html[data-nav="side"] body.has-rail .ws-main, html[data-nav="rail"] body.has-rail .ws-main { padding-left: 24px; }
+}

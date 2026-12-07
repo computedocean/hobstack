@@ -775,10 +775,11 @@ export async function workspaceView(root, projectId, route) {
     if (folders.some((f) => String(f.id) === keep)) openFolder.value = keep;
     openFolder.hidden = folders.length < 2;
     openFolderLabel.hidden = openFolder.hidden;
+    // team-start / team-stop: hooks for the rail navigation (layouts.css), which draws them as icons
     teamActions.replaceChildren(p.paused
-      ? el("button", { type: "button", class: "btn", title: "The team is paused: agents answer your messages but don't pick up tasks until you start it.",
+      ? el("button", { type: "button", class: "btn team-start", title: "The team is paused: agents answer your messages but don't pick up tasks until you start it.",
         onclick: () => projectAction("resume") }, "Start team")
-      : el("button", { type: "button", class: "btn", onclick: () => projectAction("stop") }, "Stop team"));
+      : el("button", { type: "button", class: "btn team-stop", title: "Stop team", onclick: () => projectAction("stop") }, "Stop team"));
     renderTeamFaces(p.agents);
     if (!header.firstChild) {
       header.append(projectTopbar({
