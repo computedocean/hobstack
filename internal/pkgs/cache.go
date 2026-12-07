@@ -94,6 +94,22 @@ func (c *Cache) Get(ctx context.Context, src Source, commit string) (*Fetched, s
 	return f, final, nil
 }
 
+// Lookup returns a package version only if it is already in the cache (nothing is downloaded);
+// a miss or a broken copy is an error.
+func (c *Cache) Lookup(src Source, commit string) (*Fetched, string, error) {
+	if !commitRe.MatchString(commit) {
+		return nil, "", fmt.Errorf("invalid commit %q", commit)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	dir := c.pathFor(src, commit)
+	f, err := loadCached(dir, commit)
+	if err != nil {
+		return nil, "", err
+	}
+	return f, dir, nil
+}
+
 // loadCached reads a cached package folder back.
 func loadCached(dir, commit string) (*Fetched, error) {
 	root, err := os.OpenRoot(dir)

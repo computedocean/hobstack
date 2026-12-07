@@ -1,0 +1,833 @@
+package web
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"hobstack/internal/pkgs"
+	"hobstack/internal/skillsrc"
+	"hobstack/internal/store"
+)
+
+// Community packages: the gallery (browsing reads through the cache, nothing is installed), installing a
+// package (a packages row + its files in <data>/packages/<id>/), the preview of applying it to a project
+// and the apply itself.
+
+// SetPackages enables the gallery and the packages; dataDir is the app's data folder (~/.hobstack).
+func (s *Server) SetPackages(dataDir string, f *pkgs.Fetcher) {
+	s.pkgDir = filepath.Join(dataDir, "packages")
+	s.fetcher = f
+	s.gallery = pkgs.NewGallery(dataDir)
+	s.pkgCache = &pkgs.Cache{Dir: filepath.Join(s.pkgDir, "cache"), Fetcher: f}
+}
+
+// the files a package folder may hold (as pkgs writes them)
+var packageFiles = []string{"hobstack.json", "README.md", "screenshot.png", "screenshot.jpg", "screenshot.webp"}
+
+// commitRe: a commit from the query string becomes part of a cache path (pkgs.Cache checks it too).
+var pkgCommitRe = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
+
+// packagesReady answers 503 when SetPackages was not called (some tests).
+func (s *Server) packagesReady(w http.ResponseWriter) bool {
+	if s.fetcher == nil {
+		writeErr(w, http.StatusServiceUnavailable, "packages are not available")
+		return false
+	}
+	return true
+}
+
+// packageErr translates the errors of fetching a package: GitHub's as for skills, an invalid hobstack.json
+// and the other fetch errors (no hobstack.json, a link in the folder) as 422 with the message.
+func packageErr(w http.ResponseWriter, err error) {
+	var me pkgs.ManifestError
+	var br badRequest
+	switch {
+	case errors.As(err, &br):
+		writeErr(w, http.StatusBadRequest, br.Error())
+	case errors.As(err, &me):
+		writeErr(w, http.StatusUnprocessableEntity, me.Error())
+	case errors.Is(err, skillsrc.ErrRateLimited), errors.Is(err, skillsrc.ErrNotFound),
+		errors.Is(err, skillsrc.ErrUnavailable), errors.Is(err, skillsrc.ErrTooLarge),
+		errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		remoteErr(w, err, "")
+	default:
+		writeErr(w, http.StatusUnprocessableEntity, err.Error())
+	}
+}
+
+// --- the gallery ---
+
+// installedView is a package in the gallery's "Your packages".
+type installedView struct {
+	ID      int64  `json:"id"`
+	Repo    string `json:"repo"`
+	Path    string `json:"path"`
+	Version string `json:"version"`
+	Uses    int    `json:"uses"`
+}
+
+func (s *Server) getGallery(w http.ResponseWriter, r *http.Request) {
+	if !s.packagesReady(w) {
+		return
+	}
+	idx, status, err := s.gallery.Index(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	list, err := s.st.ListPackages()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	installed := []installedView{}
+	for _, p := range list {
+		uses, err := s.st.PackageUses(p.ID)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		installed = append(installed, installedView{ID: p.ID, Repo: p.Repo, Path: p.Path, Version: p.Version, Uses: uses})
+	}
+	if idx.Packages == nil {
+		idx.Packages = []pkgs.IndexEntry{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"index": idx, "status": status, "installed": installed})
+}
+
+// sourceQuery reads ?repo=&path=&commit= (commit "" = the latest commit of the package's folder).
+func (s *Server) sourceQuery(r *http.Request) (pkgs.Source, string, error) {
+	q := r.URL.Query()
+	src := pkgs.Source{Repo: q.Get("repo"), Path: strings.Trim(q.Get("path"), "/")}
+	if !skillsrc.ValidRepo(src.Repo) || !skillsrc.ValidRepoPath(src.Path) {
+		return src, "", badRequest("invalid repository or folder")
+	}
+	commit := q.Get("commit")
+	if commit == "" {
+		latest, err := s.fetcher.Latest(r.Context(), src)
+		return src, latest, err
+	}
+	if !pkgCommitRe.MatchString(commit) {
+		return src, "", badRequest("invalid commit")
+	}
+	return src, commit, nil
+}
+
+// getGalleryPackage reads a package from GitHub into the browsing cache (nothing is installed).
+func (s *Server) getGalleryPackage(w http.ResponseWriter, r *http.Request) {
+	if !s.packagesReady(w) {
+		return
+	}
+	src, commit, err := s.sourceQuery(r)
+	if err != nil {
+		packageErr(w, err)
+		return
+	}
+	f, _, err := s.pkgCache.Get(r.Context(), src, commit)
+	if err != nil {
+		packageErr(w, err)
+		return
+	}
+	installed, err := s.installedVersion("github", src, f.Manifest.Version)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	shot := ""
+	if f.Screenshot != "" {
+		shot = "/api/gallery/package/screenshot?" + url.Values{"repo": {src.Repo}, "path": {src.Path}, "commit": {commit}}.Encode()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"manifest":      f.Manifest,
+		"readme":        string(f.Readme),
+		"screenshotUrl": shot,
+		"kinds":         f.Manifest.Kinds(),
+		"source":        map[string]string{"repo": src.Repo, "path": src.Path, "commit": commit},
+		"installedId":   installed,
+	})
+}
+
+func (s *Server) galleryScreenshot(w http.ResponseWriter, r *http.Request) {
+	if !s.packagesReady(w) {
+		return
+	}
+	src, commit, err := s.sourceQuery(r)
+	if err != nil {
+		packageErr(w, err)
+		return
+	}
+	f, dir, err := s.pkgCache.Get(r.Context(), src, commit)
+	if err != nil {
+		packageErr(w, err)
+		return
+	}
+	serveScreenshot(w, dir, f.Screenshot)
+}
+
+// serveScreenshot sends the package's screenshot as an image, sandboxed (it is content from a stranger).
+func serveScreenshot(w http.ResponseWriter, dir, name string) {
+	types := map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}
+	ctype := types[path.Ext(name)]
+	if name == "" || ctype == "" {
+		writeErr(w, http.StatusNotFound, "the package has no screenshot")
+		return
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "the package has no screenshot")
+		return
+	}
+	defer root.Close()
+	data, err := root.ReadFile(name)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "the package has no screenshot")
+		return
+	}
+	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("Content-Security-Policy", "sandbox")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Write(data)
+}
+
+// installedVersion: the id of the installed package with this source and version, 0 = none.
+func (s *Server) installedVersion(source string, src pkgs.Source, version string) (int64, error) {
+	list, err := s.st.ListPackages()
+	if err != nil {
+		return 0, err
+	}
+	for _, p := range list {
+		if p.Source == source && p.Repo == src.Repo && p.Path == src.Path && p.Version == version {
+			return p.ID, nil
+		}
+	}
+	return 0, nil
+}
+
+// --- installed packages ---
+
+// packageView is an installed package with the number of projects it was applied to.
+type packageView struct {
+	store.Package
+	Uses int `json:"uses"`
+}
+
+func (s *Server) viewPackage(p store.Package) (packageView, error) {
+	uses, err := s.st.PackageUses(p.ID)
+	return packageView{Package: p, Uses: uses}, err
+}
+
+// installPackage: POST {url} (a GitHub link or owner/repo[/folder]), {folder} (an absolute local path) or
+// {repo, path, commit} (a gallery card). 201 with the new package, 200 when that version is already installed.
+func (s *Server) installPackage(w http.ResponseWriter, r *http.Request) {
+	if !s.packagesReady(w) {
+		return
+	}
+	var in struct {
+		URL    string `json:"url"`
+		Folder string `json:"folder"`
+		Repo   string `json:"repo"`
+		Path   string `json:"path"`
+		Commit string `json:"commit"`
+	}
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	var row store.Package
+	var fill func(dir string) (*pkgs.Fetched, error)
+	switch {
+	case strings.TrimSpace(in.URL) != "" || in.Repo != "":
+		src, commit, err := s.githubSource(r.Context(), in.URL, in.Repo, in.Path, in.Commit)
+		if err != nil {
+			packageErr(w, err)
+			return
+		}
+		row = store.Package{Source: "github", Repo: src.Repo, Path: src.Path, Ref: commit}
+		fill = func(dir string) (*pkgs.Fetched, error) {
+			f, cached, err := s.pkgCache.Get(r.Context(), src, commit)
+			if err != nil {
+				return nil, err
+			}
+			return f, copyPackageFiles(cached, dir)
+		}
+	case in.Folder != "":
+		if !filepath.IsAbs(in.Folder) {
+			fail(w, badRequest("the folder must be an absolute path"))
+			return
+		}
+		row = store.Package{Source: "local", Path: filepath.Clean(in.Folder)}
+		fill = func(dir string) (*pkgs.Fetched, error) { return pkgs.ReadFolder(row.Path, dir) }
+	default:
+		fail(w, badRequest("give a GitHub link, a folder or a repository"))
+		return
+	}
+	p, created, err := s.addPackage(row, fill)
+	if err != nil {
+		packageErr(w, err)
+		return
+	}
+	view, err := s.viewPackage(p)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, map[string]any{"package": view})
+}
+
+// githubSource: the source and commit from a link, or from repo / path / commit ("" = the latest commit).
+func (s *Server) githubSource(ctx context.Context, link, repo, dir, commit string) (pkgs.Source, string, error) {
+	var src pkgs.Source
+	if strings.TrimSpace(link) != "" {
+		var err error
+		if src, err = pkgs.ParseSource(link); err != nil {
+			return src, "", badRequest(err.Error())
+		}
+		commit = ""
+	} else {
+		src = pkgs.Source{Repo: repo, Path: strings.Trim(dir, "/")}
+		if !skillsrc.ValidRepo(src.Repo) || !skillsrc.ValidRepoPath(src.Path) {
+			return src, "", badRequest("invalid repository or folder")
+		}
+	}
+	if commit == "" {
+		latest, err := s.fetcher.Latest(ctx, src)
+		return src, latest, err
+	}
+	if !pkgCommitRe.MatchString(commit) {
+		return src, "", badRequest("invalid commit")
+	}
+	return src, commit, nil
+}
+
+// addPackage writes the package files into a fresh staging folder (fill), then saves the row and moves the
+// folder to <data>/packages/<id>. An already installed version keeps its row and files (created = false).
+// On any error nothing stays behind.
+func (s *Server) addPackage(p store.Package, fill func(dir string) (*pkgs.Fetched, error)) (store.Package, bool, error) {
+	if err := os.MkdirAll(s.pkgDir, 0o755); err != nil {
+		return p, false, err
+	}
+	root, err := os.OpenRoot(s.pkgDir)
+	if err != nil {
+		return p, false, err
+	}
+	defer root.Close()
+	var rnd [6]byte
+	rand.Read(rnd[:])
+	staging := ".staging-" + hex.EncodeToString(rnd[:])
+	defer root.RemoveAll(staging) // a no-op after the rename
+
+	f, err := fill(filepath.Join(s.pkgDir, staging))
+	if err != nil {
+		return p, false, err
+	}
+	raw, err := root.ReadFile(path.Join(staging, "hobstack.json"))
+	if err != nil {
+		return p, false, err
+	}
+	m := f.Manifest
+	p.Version, p.Name, p.Description, p.Author, p.Manifest = m.Version, m.Name, m.Description, m.Author, raw
+	if p.Source == "local" {
+		sum := sha256.Sum256(raw)
+		p.Ref = hex.EncodeToString(sum[:])
+	}
+
+	id, err := s.installedVersion(p.Source, pkgs.Source{Repo: p.Repo, Path: p.Path}, p.Version)
+	if err != nil {
+		return p, false, err
+	}
+	if id != 0 {
+		old, err := s.st.GetPackage(id)
+		return old, false, err
+	}
+	if err := s.st.AddPackage(&p); err != nil {
+		return p, false, err
+	}
+	if p.FetchedAt == nil { // AddPackage found the row (installed meanwhile): keep it and its files
+		old, err := s.st.GetPackage(p.ID)
+		return old, false, err
+	}
+	name := strconv.FormatInt(p.ID, 10)
+	if err := root.Rename(staging, name); err != nil {
+		s.st.DeletePackage(p.ID)
+		return p, false, err
+	}
+	p.Dir = filepath.ToSlash(filepath.Join("packages", name)) // relative to the data folder
+	if err := s.st.SetPackageDir(p.ID, p.Dir); err != nil {
+		return p, false, err
+	}
+	return p, true, nil
+}
+
+// copyPackageFiles copies the package files from one folder into another (both through a root).
+func copyPackageFiles(from, to string) error {
+	src, err := os.OpenRoot(from)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	if err := os.MkdirAll(to, 0o755); err != nil {
+		return err
+	}
+	dst, err := os.OpenRoot(to)
+	if err != nil {
+		return err
+	}
+	defer dst.Close()
+	for _, name := range packageFiles {
+		info, err := src.Lstat(name)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s is not a regular file", name)
+		}
+		data, err := src.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		if err := dst.WriteFile(name, data, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Server) listPackages(w http.ResponseWriter, r *http.Request) {
+	list, err := s.st.ListPackages()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	out := []packageView{}
+	for _, p := range list {
+		v, err := s.viewPackage(p)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out = append(out, v)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// getPackage: the package with its parsed manifest and README (the same shape as a gallery package).
+func (s *Server) getPackage(w http.ResponseWriter, r *http.Request) {
+	p, m, ok := s.loadPackage(w, r)
+	if !ok {
+		return
+	}
+	view, err := s.viewPackage(p)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	readme, shot := "", ""
+	if root, err := os.OpenRoot(s.packageDir(p.ID)); err == nil {
+		if data, err := root.ReadFile("README.md"); err == nil {
+			readme = string(data)
+		}
+		if screenshotIn(root) != "" {
+			shot = "/api/packages/" + strconv.FormatInt(p.ID, 10) + "/screenshot"
+		}
+		root.Close()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"package": view, "manifest": m, "readme": readme,
+		"screenshotUrl": shot, "kinds": m.Kinds()})
+}
+
+func (s *Server) packageScreenshot(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	dir := s.packageDir(id)
+	name := ""
+	if root, err := os.OpenRoot(dir); err == nil {
+		name = screenshotIn(root)
+		root.Close()
+	}
+	serveScreenshot(w, dir, name)
+}
+
+// screenshotIn: the name of the screenshot in a package folder, "" = none.
+func screenshotIn(root *os.Root) string {
+	for _, name := range packageFiles[2:] {
+		if _, err := root.Lstat(name); err == nil {
+			return name
+		}
+	}
+	return ""
+}
+
+// packageDir: where an installed package's files are.
+func (s *Server) packageDir(id int64) string {
+	return filepath.Join(s.pkgDir, strconv.FormatInt(id, 10))
+}
+
+// deletePackage removes the row and its files; the projects keep what was applied.
+func (s *Server) deletePackage(w http.ResponseWriter, r *http.Request) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if err := s.st.DeletePackage(id); err != nil {
+		fail(w, err)
+		return
+	}
+	if s.pkgDir != "" {
+		if root, err := os.OpenRoot(s.pkgDir); err == nil {
+			root.RemoveAll(strconv.FormatInt(id, 10))
+			root.Close()
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// loadPackage reads the package of the path and parses its manifest (an answer is written on failure).
+func (s *Server) loadPackage(w http.ResponseWriter, r *http.Request) (store.Package, *pkgs.Manifest, bool) {
+	id, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return store.Package{}, nil, false
+	}
+	p, err := s.st.GetPackage(id)
+	if err != nil {
+		fail(w, err)
+		return p, nil, false
+	}
+	m, err := pkgs.Parse(p.Manifest)
+	if err != nil {
+		packageErr(w, err)
+		return p, nil, false
+	}
+	return p, m, true
+}
+
+// --- preview and apply ---
+
+// packageTarget reads the project as the planner needs it (only live agents).
+func (s *Server) packageTarget(pid int64) (pkgs.Target, error) {
+	var t pkgs.Target
+	var err error
+	if t.Project, err = s.st.GetProject(pid); err != nil {
+		return t, err
+	}
+	if t.Agents, err = s.st.ListAgents(pid); err != nil {
+		return t, err
+	}
+	if t.Stages, err = s.st.ListStages(pid); err != nil {
+		return t, err
+	}
+	if t.ProjectRules, err = s.st.CommandRules(pid); err != nil {
+		return t, err
+	}
+	if t.GlobalRules, err = s.st.CommandRules(0); err != nil {
+		return t, err
+	}
+	mem, err := s.st.ListMemory(pid, false)
+	if err != nil {
+		return t, err
+	}
+	t.MemoryKeys = map[string]bool{}
+	for _, e := range mem {
+		t.MemoryKeys[e.Key] = true
+	}
+	return t, nil
+}
+
+// previewHash: the sha256 of the preview's JSON; the apply compares it with a fresh plan.
+func previewHash(pv pkgs.Preview) string {
+	data, _ := json.Marshal(pv) // a Preview has only plain fields: it always encodes
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// previewPackage: POST {projectId, choices?} -> {preview, choices, previewHash}; no choices = the defaults.
+func (s *Server) previewPackage(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ProjectID int64         `json:"projectId"`
+		Choices   *pkgs.Choices `json:"choices"`
+	}
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	_, m, ok := s.loadPackage(w, r)
+	if !ok {
+		return
+	}
+	t, err := s.packageTarget(in.ProjectID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	c := pkgs.DefaultChoices(m, t)
+	if in.Choices != nil {
+		c = *in.Choices
+	}
+	pv := pkgs.Plan(m, t, c)
+	writeJSON(w, http.StatusOK, map[string]any{"preview": pv, "choices": c, "previewHash": previewHash(pv)})
+}
+
+// applyPackage: POST {projectId, choices, previewHash} -> 201 {agents}. The project is read again and planned
+// with the posted choices; when the plan differs from the preview the user saw, or the choices no longer fit
+// the project (an agent deleted, a name taken), the answer is 409 {error, preview, choices, previewHash} with a
+// fresh plan, and nothing is written.
+func (s *Server) applyPackage(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ProjectID   int64        `json:"projectId"`
+		Choices     pkgs.Choices `json:"choices"`
+		PreviewHash string       `json:"previewHash"`
+	}
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	p, m, ok := s.loadPackage(w, r)
+	if !ok {
+		return
+	}
+	t, err := s.packageTarget(in.ProjectID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if previewHash(pkgs.Plan(m, t, in.Choices)) != in.PreviewHash {
+		applyConflict(w, m, t, in.Choices, "The project changed since the preview. Check the new preview and apply again.")
+		return
+	}
+	b, err := pkgs.Build(m, t, in.Choices, time.Now())
+	if err != nil {
+		applyConflict(w, m, t, in.Choices, err.Error())
+		return
+	}
+	b.Record.PackageID = p.ID
+	agents, err := s.st.ApplyBundle(t.Project.ID, b)
+	var bce store.BundleConflictError
+	var le store.LinkError
+	if errors.As(err, &bce) || errors.As(err, &le) {
+		// the project changed between the plan and the transaction: plan again on what is there now
+		if fresh, terr := s.packageTarget(in.ProjectID); terr == nil {
+			t = fresh
+		}
+		applyConflict(w, m, t, in.Choices, err.Error())
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+
+	pid := t.Project.ID
+	if len(agents) > 0 {
+		s.hub.Publish(pid, "agent", map[string]int64{"id": agents[0].ID})
+	}
+	if len(b.Stages) > 0 {
+		s.hub.Publish(pid, "stages", map[string]int64{"id": pid})
+	}
+	if len(b.Memory) > 0 {
+		s.hub.Publish(pid, "memory", map[string]int64{"id": 0})
+	}
+	s.hub.Publish(pid, "project", map[string]int64{"id": pid})
+	s.team.Kick(pid)
+	writeJSON(w, http.StatusCreated, map[string]any{"agents": agents})
+}
+
+// applyConflict answers 409 with a fresh plan. Choices that point at agents no longer in the project are
+// replaced by the defaults (the preview would not show the gone agent, e.g. the "add under" one).
+func applyConflict(w http.ResponseWriter, m *pkgs.Manifest, t pkgs.Target, c pkgs.Choices, msg string) {
+	if staleChoices(c, t) {
+		c = pkgs.DefaultChoices(m, t)
+	}
+	pv := pkgs.Plan(m, t, c)
+	writeJSON(w, http.StatusConflict, map[string]any{"error": msg, "preview": pv, "choices": c, "previewHash": previewHash(pv)})
+}
+
+// staleChoices: the choices name an agent (under, a role) that is not a live agent of the project.
+func staleChoices(c pkgs.Choices, t pkgs.Target) bool {
+	live := map[int64]bool{}
+	for _, a := range t.Agents {
+		live[a.ID] = true
+	}
+	if c.Under != nil && !live[*c.Under] {
+		return true
+	}
+	for _, id := range c.Roles {
+		if id > 0 && !live[id] {
+			return true
+		}
+	}
+	return false
+}
+
+// --- the packages applied to a project ---
+
+// manifestChanges: what changed between two versions of a package, by section ("Agent Bob", "Stage Review").
+type manifestChanges struct {
+	Added   []string `json:"added"`
+	Removed []string `json:"removed"`
+	Changed []string `json:"changed"`
+}
+
+// projectPackageView is a package applied to a project; Changes is nil when the latest manifest is not on disk.
+type projectPackageView struct {
+	Name          string           `json:"name"`
+	Version       string           `json:"version"`
+	PackageID     int64            `json:"packageId"`
+	AppliedAt     time.Time        `json:"appliedAt"`
+	LatestVersion string           `json:"latestVersion"`
+	Changes       *manifestChanges `json:"changes"`
+}
+
+func (s *Server) listProjectPackages(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if _, err := s.st.GetProject(pid); err != nil {
+		fail(w, err)
+		return
+	}
+	applied, err := s.st.ProjectPackages(pid)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	list, err := s.st.ListPackages()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	byID := map[int64]store.Package{}
+	for _, p := range list {
+		byID[p.ID] = p
+	}
+	out := []projectPackageView{}
+	for _, pp := range applied {
+		v := projectPackageView{Name: pp.Name, Version: pp.Version, PackageID: pp.PackageID, AppliedAt: pp.AppliedAt}
+		if p, ok := byID[pp.PackageID]; ok {
+			v.LatestVersion = p.LatestVersion
+			if p.LatestVersion != "" && p.LatestVersion != pp.Version {
+				v.Changes = s.packageChanges(p, list)
+			}
+		}
+		out = append(out, v)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// packageChanges compares the applied manifest with the latest one, when the latest is on disk: another
+// installed row with that version, or the browsing cache at the latest commit. nil = not known.
+func (s *Server) packageChanges(p store.Package, list []store.Package) *manifestChanges {
+	old, err := pkgs.Parse(p.Manifest)
+	if err != nil {
+		return nil
+	}
+	var latest *pkgs.Manifest
+	for _, o := range list {
+		if o.Source == p.Source && o.Repo == p.Repo && o.Path == p.Path && o.Version == p.LatestVersion {
+			if m, err := pkgs.Parse(o.Manifest); err == nil {
+				latest = m
+			}
+		}
+	}
+	if latest == nil && p.Source == "github" && p.Latest != "" && s.pkgCache != nil {
+		if f, _, err := s.pkgCache.Lookup(pkgs.Source{Repo: p.Repo, Path: p.Path}, p.Latest); err == nil {
+			latest = f.Manifest
+		}
+	}
+	if latest == nil {
+		return nil
+	}
+	return diffManifests(old, latest)
+}
+
+// manifestItem is one comparable part of a manifest: a label and its JSON.
+type manifestItem struct {
+	label string
+	value string
+}
+
+// manifestItems lists the sections compared for "update available": agents, stages, recurring tasks,
+// command rules, memory keys and the brief.
+func manifestItems(m *pkgs.Manifest) []manifestItem {
+	var out []manifestItem
+	add := func(label string, v any) {
+		data, _ := json.Marshal(v)
+		out = append(out, manifestItem{label, string(data)})
+	}
+	if m.Team != nil {
+		for _, a := range m.Team.Agents {
+			add("Agent "+a.Name, a)
+		}
+	}
+	if w := m.Workflow; w != nil {
+		for _, st := range w.Stages {
+			add("Stage "+st.Name, st)
+		}
+		for _, r := range w.Recurring {
+			add("Recurring task "+r.Title, r)
+		}
+		for _, r := range w.CommandRules {
+			add("Command rule "+r.Prefix, r)
+		}
+		for _, e := range w.Memory {
+			add("Memory "+e.Key, e)
+		}
+		if w.Brief != nil {
+			add("Brief", w.Brief)
+		}
+	}
+	return out
+}
+
+// diffManifests: the items added, removed and changed from old to new (labels compared without case).
+func diffManifests(old, new *pkgs.Manifest) *manifestChanges {
+	out := &manifestChanges{Added: []string{}, Removed: []string{}, Changed: []string{}}
+	before := map[string]string{}
+	for _, it := range manifestItems(old) {
+		before[strings.ToLower(it.label)] = it.value
+	}
+	after := map[string]bool{}
+	for _, it := range manifestItems(new) {
+		key := strings.ToLower(it.label)
+		after[key] = true
+		prev, had := before[key]
+		switch {
+		case !had:
+			out.Added = append(out.Added, it.label)
+		case prev != it.value:
+			out.Changed = append(out.Changed, it.label)
+		}
+	}
+	for _, it := range manifestItems(old) {
+		if !after[strings.ToLower(it.label)] {
+			out.Removed = append(out.Removed, it.label)
+		}
+	}
+	return out
+}

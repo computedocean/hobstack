@@ -126,6 +126,12 @@ func (s *Store) DeletePackage(id int64) error {
 	return mustAffect(s.db.Exec(`DELETE FROM packages WHERE id = ?`, id))
 }
 
+// SetPackageDir saves where the package's files are (relative to the data folder); the folder is named
+// after the id, so it is known only after AddPackage.
+func (s *Store) SetPackageDir(id int64, dir string) error {
+	return mustAffect(s.db.Exec(`UPDATE packages SET dir = ? WHERE id = ?`, dir, id))
+}
+
 // SetPackageLatest saves the result of an update check: the latest commit and version seen at the source.
 func (s *Store) SetPackageLatest(id int64, commit, version string, at time.Time) error {
 	return mustAffect(s.db.Exec(`UPDATE packages SET latest = ?, latest_version = ?, checked_at = ? WHERE id = ?`,

@@ -351,8 +351,11 @@ func start(args []string) error {
 	}
 	// the daily check of the Library skill sources (at startup and every hour)
 	go syncSkillSources(ctx, st, skillsrc.NewRemote(), home)
-	// the same for the community packages (a newer version at the source)
-	go pkgs.SyncUpdates(ctx, st, &pkgs.Fetcher{Remote: skillsrc.NewRemote()})
+	// the community packages: the gallery, install, apply (files in <data>/packages), and the check for a
+	// newer version at the source
+	pkgFetcher := &pkgs.Fetcher{Remote: skillsrc.NewRemote()}
+	webSrv.SetPackages(paths.Root, pkgFetcher)
+	go pkgs.SyncUpdates(ctx, st, pkgFetcher)
 	// the "Open" buttons: Finder, editor, browser (the editors are detected now)
 	webSrv.SetOpener(opener.New())
 
