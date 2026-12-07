@@ -43,11 +43,14 @@ func CheckCSS(css []byte, has func(path string) bool) error {
 	if i := strings.IndexByte(text, '\\'); i >= 0 {
 		return &CSSError{Line: lineAt(text, i), Msg: "backslashes are not allowed"}
 	}
-	clean, err := stripComments(text)
-	if err != nil {
+	// Comments are NOT stripped: an unquoted url( token has no comments in
+	// CSS, so stripping could hide code from us that the browser sees. The
+	// whole raw text is scanned (a url( inside a comment is refused too).
+	if err := checkComments(text); err != nil {
 		return err
 	}
-	low := strings.ToLower(clean)
+	clean := text
+	low := asciiLower(clean)
 	for _, ok := range behaviorOK {
 		// Same length, so offsets (and line numbers) stay valid.
 		low = strings.ReplaceAll(low, ok, strings.Repeat("_", len(ok)))
@@ -72,6 +75,13 @@ func CheckCSS(css []byte, has func(path string) bool) error {
 			if !ok {
 				return &CSSError{Line: line, Msg: fn + " is not closed"}
 			}
+			// A value taken from elsewhere could be a URL we never saw.
+			la := asciiLower(args)
+			for _, dyn := range []string{"var(", "attr(", "env("} {
+				if strings.Contains(la, dyn) {
+					return &CSSError{Line: line, Msg: dyn + " is not allowed inside " + fn}
+				}
+			}
 			// Nested functions are checked on their own turn of the loop.
 			var targets []string
 			if fn == "url(" {
@@ -93,17 +103,25 @@ func CheckCSS(css []byte, has func(path string) bool) error {
 }
 
 // badTarget returns why a path cannot be loaded, "" when it is a theme file.
+// Only plain relative paths pass: letters, digits and . _ - /, no empty,
+// "." or ".." segment (so no "//", no leading "/", no %2e tricks).
 func badTarget(p string, has func(string) bool) string {
-	switch {
-	case p == "":
+	if p == "" {
 		return "empty file reference"
-	case strings.ContainsAny(p, ":?#()"):
-		return fmt.Sprintf("%q: only plain relative paths are allowed", p)
-	case strings.HasPrefix(p, "/"):
-		return fmt.Sprintf("%q: absolute paths are not allowed", p)
-	case strings.Contains(p, ".."):
-		return fmt.Sprintf("%q: \"..\" is not allowed", p)
-	case !has(p):
+	}
+	for _, c := range []byte(p) {
+		ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
+			c == '.' || c == '_' || c == '-' || c == '/'
+		if !ok {
+			return fmt.Sprintf("%q: only plain relative paths are allowed", p)
+		}
+	}
+	for _, seg := range strings.Split(p, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return fmt.Sprintf("%q: only plain relative paths are allowed", p)
+		}
+	}
+	if !has(p) {
 		return fmt.Sprintf("%q is not a file of the theme", p)
 	}
 	return ""
@@ -163,32 +181,32 @@ func quotedStrings(s string) []string {
 	return out
 }
 
-// stripComments blanks out /* */ comments but keeps newlines, so line numbers
-// stay right. Strings are skipped: a "/*" inside one is not a comment, and
-// treating it as one would hide real code from the scan.
-func stripComments(s string) (string, error) {
+// checkComments refuses a "/*" that is never closed.
+func checkComments(s string) error {
+	for i := 0; ; {
+		j := strings.Index(s[i:], "/*")
+		if j < 0 {
+			return nil
+		}
+		j += i
+		end := strings.Index(s[j+2:], "*/")
+		if end < 0 {
+			return &CSSError{Line: lineAt(s, j), Msg: "unterminated comment"}
+		}
+		i = j + 2 + end + 2
+	}
+}
+
+// asciiLower lowercases A-Z only. strings.ToLower can change the byte length
+// of non-ASCII text, which would break the offsets used for line numbers.
+func asciiLower(s string) string {
 	b := []byte(s)
-	for i := 0; i < len(b); i++ {
-		switch {
-		case b[i] == '"' || b[i] == '\'':
-			q := b[i]
-			for i++; i < len(b) && b[i] != q && b[i] != '\n'; i++ {
-			}
-		case b[i] == '/' && i+1 < len(b) && b[i+1] == '*':
-			end := strings.Index(s[i+2:], "*/")
-			if end < 0 {
-				return "", &CSSError{Line: lineAt(s, i), Msg: "unterminated comment"}
-			}
-			stop := i + 2 + end + 2
-			for j := i; j < stop; j++ {
-				if b[j] != '\n' {
-					b[j] = ' '
-				}
-			}
-			i = stop - 1
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 32
 		}
 	}
-	return string(b), nil
+	return string(b)
 }
 
 // lineAt is the 1-based line of byte offset i.
