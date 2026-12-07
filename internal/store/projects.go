@@ -241,6 +241,12 @@ func (s *Store) DeleteProject(id int64) error {
 	if _, err := tx.Exec(`DELETE FROM mcp_oauth WHERE scope = ? AND scope_id = ?`, ScopeProject, id); err != nil {
 		return err
 	}
+	// the packages applied to / published from the project (no FK either)
+	for _, table := range []string{"project_packages", "published_packages"} {
+		if _, err := tx.Exec(`DELETE FROM `+table+` WHERE project_id = ?`, id); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
 
