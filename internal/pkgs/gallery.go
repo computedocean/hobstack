@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -86,13 +87,13 @@ func (g *Gallery) Index(ctx context.Context) (Index, GalleryStatus, error) {
 	defer g.mu.Unlock()
 	now := g.Now()
 	if g.fresh && now.Sub(g.at) < galleryTTL {
-		return g.idx, GalleryStatus{FetchedAt: g.at}, nil
+		return g.copyIdx(), GalleryStatus{FetchedAt: g.at}, nil
 	}
 	idx, err := g.fetch(ctx)
 	if err == nil {
 		g.idx, g.at, g.fresh = idx, now, true
 		g.save(idx)
-		return idx, GalleryStatus{FetchedAt: now}, nil
+		return g.copyIdx(), GalleryStatus{FetchedAt: now}, nil
 	}
 	if ctx.Err() != nil {
 		return Index{}, GalleryStatus{}, ctx.Err()
@@ -100,13 +101,20 @@ func (g *Gallery) Index(ctx context.Context) (Index, GalleryStatus, error) {
 	// the network failed: the last good copy
 	if !g.at.IsZero() {
 		g.fresh = false
-		return g.idx, GalleryStatus{FetchedAt: g.at, Offline: true, Error: err.Error()}, nil
+		return g.copyIdx(), GalleryStatus{FetchedAt: g.at, Offline: true, Error: err.Error()}, nil
 	}
 	if disk, at, derr := g.load(); derr == nil {
 		g.idx, g.at, g.fresh = disk, at, false
-		return disk, GalleryStatus{FetchedAt: at, Offline: true, Error: err.Error()}, nil
+		return g.copyIdx(), GalleryStatus{FetchedAt: at, Offline: true, Error: err.Error()}, nil
 	}
 	return Index{}, GalleryStatus{}, err
+}
+
+// copyIdx returns the index with its own Packages slice, so callers may sort or filter it.
+func (g *Gallery) copyIdx() Index {
+	idx := g.idx
+	idx.Packages = slices.Clone(idx.Packages)
+	return idx
 }
 
 func (g *Gallery) fetch(ctx context.Context) (Index, error) {

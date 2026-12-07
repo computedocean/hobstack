@@ -6,11 +6,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -23,7 +26,12 @@ type Cache struct {
 	Dir     string // <data>/packages/cache
 	Fetcher *Fetcher
 	Now     func() time.Time // for tests; nil = time.Now
+
+	mu sync.Mutex // one Get at a time: the miss path (remove, fetch, rename) and prune must not interleave
 }
+
+// commitRe: the commit comes from the untrusted gallery index and becomes part of a path.
+var commitRe = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
 
 func (c *Cache) now() time.Time {
 	if c.Now != nil {
@@ -42,6 +50,11 @@ func (c *Cache) pathFor(src Source, commit string) string {
 // otherwise the files are fetched into a fresh temporary folder and renamed into place (never into a
 // folder that already has files). Afterwards the cache is pruned to the 50 most recently used.
 func (c *Cache) Get(ctx context.Context, src Source, commit string) (*Fetched, string, error) {
+	if !commitRe.MatchString(commit) {
+		return nil, "", fmt.Errorf("invalid commit %q", commit)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if err := os.MkdirAll(c.Dir, 0o755); err != nil {
 		return nil, "", err
 	}
@@ -69,6 +82,10 @@ func (c *Cache) Get(ctx context.Context, src Source, commit string) (*Fetched, s
 		return nil, "", err
 	}
 	if err := root.Rename(tmp, name); err != nil {
+		// another process may have put the same package there: use it if it is good
+		if f, lerr := loadCached(final, commit); lerr == nil {
+			return f, final, nil
+		}
 		return nil, "", err
 	}
 	t := c.now()

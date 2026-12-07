@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -127,6 +128,53 @@ func TestCachePrunesToFifty(t *testing.T) {
 	got, _, err := c.Get(context.Background(), src, "abc0050")
 	if err != nil || got.Manifest.Name != "Mini" || got.Commit != "abc0050" {
 		t.Fatalf("hit: %v %+v", err, got)
+	}
+}
+
+func TestCacheConcurrentGetSameKey(t *testing.T) {
+	f, manifests, _ := commitServer(t, "1.0.0")
+	c := &Cache{Dir: filepath.Join(t.TempDir(), "cache"), Fetcher: f}
+	src := Source{Repo: "o/r"}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			got, dir, err := c.Get(context.Background(), src, "abc1234")
+			if err != nil || got.Manifest.Name != "Mini" {
+				t.Errorf("get: %v", err)
+				return
+			}
+			if _, err := os.Stat(filepath.Join(dir, "hobstack.json")); err != nil {
+				t.Errorf("returned dir is gone: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	if n := manifests.Load(); n != 1 {
+		t.Errorf("manifest served %d times, want 1", n)
+	}
+}
+
+func TestCacheRejectsBadCommit(t *testing.T) {
+	f, _, _ := commitServer(t, "1.0.0")
+	c := &Cache{Dir: filepath.Join(t.TempDir(), "cache"), Fetcher: f}
+	for _, bad := range []string{"x/../../y", "../abc1234", "abc", "zzzzzzz", "", strings.Repeat("a", 41)} {
+		if _, _, err := c.Get(context.Background(), Source{Repo: "o/r"}, bad); err == nil {
+			t.Errorf("commit %q should be refused", bad)
+		}
+	}
+}
+
+func TestGalleryIndexReturnsCopy(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(galleryJSON)) }))
+	defer srv.Close()
+	g := &Gallery{URL: srv.URL, HTTP: srv.Client(), Now: time.Now}
+	a, _, _ := g.Index(context.Background())
+	a.Packages[0].Name = "changed"
+	b, _, _ := g.Index(context.Background())
+	if b.Packages[0].Name != "Good" {
+		t.Error("callers share the slice")
 	}
 }
 
