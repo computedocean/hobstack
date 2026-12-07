@@ -221,9 +221,10 @@ html[data-density="airy"] { --sp-1: 7.8px; --sp-2: 13px; --sp-3: 18.2px; --sp-4:
 
 /* ---------- effects: data-fx="glow stars petals scanlines grain" ----------
    Every rule is gated by html[data-fx~="<name>"], so with no effect the app is drawn exactly as app.css does.
-   The layers are fixed, never take a click (pointer-events: none) and stay under the modals (30), the card menu (35)
-   and the toast. A theme's background image uses html::before, so the layers here use body::before / body::after
-   (stars, petals) and html::after (scanlines, grain). Everything is slow and faint on purpose; no JS, no images. */
+   The layers are fixed and never take a click (pointer-events: none). Stars and petals sit behind the content
+   (z-index -1, over the page background and a theme's html::before image, which comes first in the tree); scanlines and
+   grain sit over the page (z-index 28: over the top bar and its menus, under the modals (30), the card menu (35) and the toast).
+   A theme's background image uses html::before, so the layers use body::before / body::after (stars, petals) and html::after. Everything is slow and faint on purpose; no JS, no images. */
 
 /* glow: a soft halo in --glow (the theme's accent; amber without one) */
 html[data-fx~="glow"] .btn.primary { box-shadow: 0 0 12px var(--glow, var(--amber)); }
@@ -236,7 +237,7 @@ html[data-fx~="glow"] .tb-row1 .team-face.working::after { box-shadow: 0 0 0 2px
 
 /* stars: small dots in tiles of 360 px, drifting down by exactly one tile (a seamless loop) in 2 minutes */
 html[data-fx~="stars"] body::before {
-  content: ""; position: fixed; left: 0; right: 0; top: -360px; bottom: 0; z-index: 0; pointer-events: none; opacity: .55;
+  content: ""; position: fixed; left: 0; right: 0; top: -360px; bottom: 0; z-index: -1; pointer-events: none; opacity: .55;
   background-image:
     radial-gradient(1.2px 1.2px at 40px 60px, #fff 98%, transparent), radial-gradient(1px 1px at 150px 230px, #fff 98%, transparent),
     radial-gradient(1.5px 1.5px at 280px 120px, #fff 98%, transparent), radial-gradient(1px 1px at 90px 310px, #fff 98%, transparent),
@@ -244,16 +245,22 @@ html[data-fx~="stars"] body::before {
   background-size: 360px 360px; animation: fx-stars 120s linear infinite; }
 @keyframes fx-stars { to { transform: translateY(360px); } }
 
-/* petals: a few CSS-drawn petals (ellipses) in 420 x 300 tiles, falling one tile in 22 s and swaying a little */
+/* petals: soft pink petals of different sizes in two layers of one pseudo-element (tiles of 600 x 420 and 480 x 340),
+   falling at different speeds (one tile and two tiles in 40 s, so both loop seamlessly), tilted a little and swaying.
+   Behind the content (z-index -1): cards and columns cover them, they show in the gaps. */
 html[data-fx~="petals"] body::after {
-  content: ""; position: fixed; left: -30px; right: -30px; top: -300px; bottom: 0; z-index: 0; pointer-events: none; opacity: .32;
+  content: ""; position: fixed; left: -15vw; right: -15vw; top: -15vh; bottom: -15vh; z-index: -1; pointer-events: none; opacity: .45;
+  transform: rotate(-9deg);
   background-image:
-    radial-gradient(ellipse 5px 8px at 60px 40px, #f6b8cc 70%, transparent), radial-gradient(ellipse 4px 7px at 210px 150px, #f9cddb 70%, transparent),
-    radial-gradient(ellipse 5px 8px at 340px 70px, #f3a6bf 70%, transparent), radial-gradient(ellipse 4px 6px at 130px 250px, #f9cddb 70%, transparent),
-    radial-gradient(ellipse 5px 7px at 380px 230px, #f6b8cc 70%, transparent);
-  background-size: 420px 300px; animation: fx-petals 22s linear infinite, fx-sway 7s ease-in-out infinite alternate; }
-@keyframes fx-petals { to { transform: translateY(300px); } }
-@keyframes fx-sway { from { margin-left: -12px; } to { margin-left: 12px; } }
+    radial-gradient(ellipse 7px 11px at 80px 60px, #f7bfd1 60%, transparent), radial-gradient(ellipse 11px 6px at 260px 190px, #f3a6bf 60%, transparent),
+    radial-gradient(ellipse 5px 8px at 430px 90px, #fad2de 60%, transparent), radial-gradient(ellipse 9px 6px at 150px 330px, #f7bfd1 60%, transparent),
+    radial-gradient(ellipse 6px 10px at 520px 300px, #f3a6bf 60%, transparent), radial-gradient(ellipse 4px 6px at 340px 380px, #fad2de 60%, transparent),
+    radial-gradient(ellipse 5px 8px at 60px 120px, #fad2de 60%, transparent), radial-gradient(ellipse 8px 5px at 300px 40px, #f7bfd1 60%, transparent),
+    radial-gradient(ellipse 4px 7px at 200px 250px, #f3a6bf 60%, transparent), radial-gradient(ellipse 6px 9px at 400px 160px, #fad2de 60%, transparent);
+  background-size: 600px 420px, 600px 420px, 600px 420px, 600px 420px, 600px 420px, 600px 420px, 480px 340px, 480px 340px, 480px 340px, 480px 340px;
+  animation: fx-petals 40s linear infinite, fx-sway 8s ease-in-out infinite alternate; }
+@keyframes fx-petals { to { background-position: 0 420px, 0 420px, 0 420px, 0 420px, 0 420px, 0 420px, 0 680px, 0 680px, 0 680px, 0 680px; } }
+@keyframes fx-sway { from { margin-left: -14px; } to { margin-left: 14px; } }
 
 /* scanlines and grain share html::after (over the page, under the modals); both on = two backgrounds */
 html[data-fx~="scanlines"]::after, html[data-fx~="grain"]::after {
