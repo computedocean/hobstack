@@ -122,6 +122,15 @@ func TestLastPublished(t *testing.T) {
 	if err != nil || got == nil || got.Version != "1.1.0" || got.Repo != "me/a" {
 		t.Fatalf("latest: %+v %v", got, err)
 	}
+
+	other := Project{Name: "Q", Workdir: t.TempDir()}
+	s.CreateProject(&other)
+	s.RecordPublished(PublishedPackage{ProjectID: other.ID, Repo: "me/b", Path: "/x/b", Version: "1.0.0"})
+	mine, _ := s.PublishedByOthers(other.ID)
+	theirs, err := s.PublishedByOthers(proj.ID)
+	if len(mine) != 2 || mine[0].Repo != "me/a" || err != nil || len(theirs) != 1 || theirs[0].Path != "/x/b" {
+		t.Fatalf("PublishedByOthers: %+v / %+v %v", mine, theirs, err)
+	}
 }
 
 func TestDeleteProjectRemovesPackageRows(t *testing.T) {

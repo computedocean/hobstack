@@ -105,6 +105,7 @@ func TestShareUnknownHomeLoggedOnce(t *testing.T) {
 type fakeGH struct {
 	login  string
 	failOn string
+	origin string // "git remote get-url origin" answers this when set
 	calls  []string
 }
 
@@ -114,6 +115,9 @@ func (f *fakeGH) rec(tool string, args []string) (string, error) {
 	f.calls = append(f.calls, c)
 	if f.failOn != "" && strings.HasPrefix(c, f.failOn) {
 		return "gh said no", errors.New("exit status 1")
+	}
+	if c == "git remote get-url origin" && f.origin != "" {
+		return f.origin + "\n", nil
 	}
 	if c == "git status --porcelain" {
 		return "?? hobstack.json\n", nil // always something to commit
@@ -169,5 +173,134 @@ func TestSharePublish(t *testing.T) {
 	last, _ := e.st.LastPublished(p.ID)
 	if last == nil || last.Repo != out.Repo || last.Version != d.Picks.Version {
 		t.Fatalf("record: %+v", last)
+	}
+}
+
+// sharePicks reads the default picks of a project's share draft.
+func sharePicks(t *testing.T, e *env, pid int64) pkgs.SharePicks {
+	t.Helper()
+	_, raw := e.do(t, "GET", "/api/projects/"+itoa(pid)+"/share", nil)
+	var d shareOut
+	json.Unmarshal(raw, &d)
+	return d.Picks
+}
+
+// A first publish never reuses another project's folder or repo, nor a folder connected to another repo; the
+// default folder of a second project with the same package name gets the project id.
+func TestSharePublishOtherProjects(t *testing.T) {
+	e := setup(t)
+	home := t.TempDir()
+	e.srv.home = func() (string, error) { return home, nil }
+	gh := &fakeGH{login: "yzy"}
+	e.srv.newGH = func() pkgs.GH { return gh }
+	a := e.createProject(t, t.TempDir())
+	b := e.createProject(t, t.TempDir())
+	picksA := sharePicks(t, e, a.ID)
+	if code, raw := e.do(t, "POST", "/api/projects/"+itoa(a.ID)+"/share/publish", map[string]any{"picks": picksA}); code != http.StatusOK {
+		t.Fatalf("publish A: %d %s", code, raw)
+	}
+	dirA := filepath.Join(home, "HobStack", "packages", pkgs.Slug(picksA.Name))
+	baseB := "/api/projects/" + itoa(b.ID) + "/share"
+
+	// B with the same package name: its default folder is not A's, and the repo would be A's -> 409
+	picksB := sharePicks(t, e, b.ID)
+	picksB.Name = picksA.Name
+	code, raw := e.do(t, "POST", baseB+"/save", map[string]any{"picks": picksB})
+	var sv shareOut
+	json.Unmarshal(raw, &sv)
+	if code != http.StatusOK || sv.Dir != dirA+"-"+itoa(b.ID) {
+		t.Fatalf("save B: %d %s", code, raw)
+	}
+	code, raw = e.do(t, "POST", baseB+"/publish", map[string]any{"picks": picksB})
+	if code != http.StatusConflict || !strings.Contains(string(raw), "Another project already published") {
+		t.Fatalf("same repo: %d %s", code, raw)
+	}
+
+	// B with another name but A's folder -> 409, and A's files stay as they were
+	before, _ := os.ReadFile(filepath.Join(dirA, "hobstack.json"))
+	picksB.Name = "Other crew"
+	code, raw = e.do(t, "POST", baseB+"/publish", map[string]any{"picks": picksB, "dir": dirA})
+	if code != http.StatusConflict || !strings.Contains(string(raw), "Another project already published") {
+		t.Fatalf("same folder: %d %s", code, raw)
+	}
+	if after, _ := os.ReadFile(filepath.Join(dirA, "hobstack.json")); string(after) != string(before) {
+		t.Fatal("A's package was overwritten")
+	}
+
+	// a folder that is a git repo connected to another repo -> 409; connected to the repo this publish makes -> ok
+	dirB := filepath.Join(t.TempDir(), "other")
+	os.MkdirAll(filepath.Join(dirB, ".git"), 0o755)
+	gh.origin = "git@github.com:someone/else.git"
+	code, raw = e.do(t, "POST", baseB+"/publish", map[string]any{"picks": picksB, "dir": dirB})
+	if code != http.StatusConflict || !strings.Contains(string(raw), "someone/else") {
+		t.Fatalf("other origin: %d %s", code, raw)
+	}
+	if _, err := os.Stat(filepath.Join(dirB, "hobstack.json")); err == nil {
+		t.Fatal("written before the refusal")
+	}
+	gh.origin = "https://github.com/yzy/other-crew.git"
+	if code, raw = e.do(t, "POST", baseB+"/publish", map[string]any{"picks": picksB, "dir": dirB}); code != http.StatusOK {
+		t.Fatalf("own origin: %d %s", code, raw)
+	}
+	if last, _ := e.st.LastPublished(b.ID); last == nil || last.Repo != "yzy/other-crew" || last.Path != dirB {
+		t.Fatalf("record B: %+v", last)
+	}
+}
+
+// A re-publish checks the version before writing, and stops with a clear error when the folder of the last
+// publish is no longer a git repo.
+func TestShareRepublishChecks(t *testing.T) {
+	e := setup(t)
+	home := t.TempDir()
+	e.srv.home = func() (string, error) { return home, nil }
+	gh := &fakeGH{login: "yzy"}
+	e.srv.newGH = func() pkgs.GH { return gh }
+	p := e.createProject(t, t.TempDir())
+	base := "/api/projects/" + itoa(p.ID) + "/share"
+	picks := sharePicks(t, e, p.ID)
+	if code, raw := e.do(t, "POST", base+"/publish", map[string]any{"picks": picks, "readme": "# v1"}); code != http.StatusOK {
+		t.Fatalf("publish: %d %s", code, raw)
+	}
+	last, _ := e.st.LastPublished(p.ID)
+	os.MkdirAll(filepath.Join(last.Path, ".git"), 0o755) // the fake gh does not make one
+
+	// the same version: refused, and nothing written
+	code, raw := e.do(t, "POST", base+"/publish", map[string]any{"picks": picks, "readme": "# v2"})
+	if code != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "version must be higher") {
+		t.Fatalf("same version: %d %s", code, raw)
+	}
+	if b, _ := os.ReadFile(filepath.Join(last.Path, "README.md")); string(b) != "# v1" {
+		t.Fatalf("README changed on a refused publish: %q", b)
+	}
+
+	// the folder lost its .git: a clear 409
+	os.RemoveAll(filepath.Join(last.Path, ".git"))
+	picks.Version = "1.1.0"
+	code, raw = e.do(t, "POST", base+"/publish", map[string]any{"picks": picks})
+	if code != http.StatusConflict || !strings.Contains(string(raw), "The folder of the last publish is gone") {
+		t.Fatalf("no .git: %d %s", code, raw)
+	}
+	os.MkdirAll(filepath.Join(last.Path, ".git"), 0o755)
+	if code, raw = e.do(t, "POST", base+"/publish", map[string]any{"picks": picks}); code != http.StatusOK {
+		t.Fatalf("republish: %d %s", code, raw)
+	}
+}
+
+// A README over 256 KB is refused by save and publish.
+func TestShareLargeReadme(t *testing.T) {
+	e := setup(t)
+	home := t.TempDir()
+	e.srv.home = func() (string, error) { return home, nil }
+	e.srv.newGH = func() pkgs.GH { return &fakeGH{login: "yzy"} }
+	p := e.createProject(t, t.TempDir())
+	base := "/api/projects/" + itoa(p.ID) + "/share"
+	body := map[string]any{"picks": sharePicks(t, e, p.ID), "readme": strings.Repeat("x", pkgs.MaxReadmeBytes+1)}
+	for _, route := range []string{"/save", "/publish"} {
+		if code, raw := e.do(t, "POST", base+route, body); code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", route, code, raw)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home, "HobStack")); err == nil {
+		t.Fatal("written")
 	}
 }

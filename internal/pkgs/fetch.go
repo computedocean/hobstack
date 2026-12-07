@@ -13,10 +13,10 @@ import (
 
 // File names a package may carry, and their size caps.
 const (
-	manifestFile  = "hobstack.json"
-	readmeFile    = "README.md"
+	manifestFile   = "hobstack.json"
+	readmeFile     = "README.md"
 	MaxReadmeBytes = 256 << 10 // a larger README is left out when fetching, and refused when sharing
-	maxShotSize   = 2 << 20
+	maxShotSize    = 2 << 20
 )
 
 // screenshotFiles are the accepted screenshot names, in order of preference.

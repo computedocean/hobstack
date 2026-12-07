@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"hobstack/internal/pkgs"
+	"hobstack/internal/selfupdate"
 	wizard "hobstack/internal/setup" // alias: in the web package, "setup" is a test helper
 	"hobstack/internal/skillsrc"
 	"hobstack/internal/store"
@@ -536,48 +537,89 @@ func (s *Server) previewShare(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// writeShare exports the picks and writes hobstack.json + README.md (the user's edited README) to the
-// folder (default ~/HobStack/packages/<slug>/, or defDir when given). It answers the error itself.
-func (s *Server) writeShare(w http.ResponseWriter, pid int64, in sharePicksIn, defDir string) (*pkgs.Manifest, string, bool) {
+// shareDraft is what a save or a publish writes: the exported manifest, the folder and the README.
+type shareDraft struct {
+	m      *pkgs.Manifest
+	dir    string
+	readme string
+}
+
+// prepareShare exports the picks and picks the folder (default ~/HobStack/packages/<slug>/, see
+// defaultShareDir) and the README (the user's edited one, else the generated one). Nothing is written yet.
+// It answers the error itself.
+func (s *Server) prepareShare(w http.ResponseWriter, pid int64, in sharePicksIn) (shareDraft, bool) {
+	var d shareDraft
 	src, err := s.shareSource(pid)
 	if err != nil {
 		fail(w, err)
-		return nil, "", false
+		return d, false
 	}
-	m, _, err := pkgs.Export(src, in.Picks)
-	if err != nil {
+	if d.m, _, err = pkgs.Export(src, in.Picks); err != nil {
 		packageErr(w, err)
-		return nil, "", false
+		return d, false
 	}
-	dir := strings.TrimSpace(in.Dir)
-	if dir == "" {
-		dir = defDir
-	}
-	if dir == "" {
-		home, err := s.home()
-		if err != nil {
+	d.dir = strings.TrimSpace(in.Dir)
+	if d.dir == "" {
+		if d.dir, err = s.defaultShareDir(pid, d.m); err != nil {
 			fail(w, err)
-			return nil, "", false
+			return d, false
 		}
-		slug := pkgs.Slug(m.Name)
-		if slug == "" {
-			slug = "package"
-		}
-		dir = filepath.Join(home, "HobStack", "packages", slug)
-	} else if !filepath.IsAbs(dir) {
+	} else if !filepath.IsAbs(d.dir) {
 		fail(w, badRequest("the folder must be an absolute path"))
-		return nil, "", false
+		return d, false
 	}
-	dir = filepath.Clean(dir)
-	readme := in.Readme
-	if strings.TrimSpace(readme) == "" {
-		readme = pkgs.Readme(m)
+	d.dir = filepath.Clean(d.dir)
+	d.readme = in.Readme
+	if strings.TrimSpace(d.readme) == "" {
+		d.readme = pkgs.Readme(d.m)
 	}
-	if err := pkgs.WritePackage(dir, m, readme); err != nil {
+	if len(d.readme) > pkgs.MaxReadmeBytes {
+		fail(w, badRequest(fmt.Sprintf("the README is larger than %d KB", pkgs.MaxReadmeBytes>>10)))
+		return d, false
+	}
+	return d, true
+}
+
+// defaultShareDir is ~/HobStack/packages/<slug>, or <slug>-<project id> when another project already
+// published from that folder (two projects never share a package folder by default).
+func (s *Server) defaultShareDir(pid int64, m *pkgs.Manifest) (string, error) {
+	home, err := s.home()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(home, "HobStack", "packages", shareSlug(m))
+	others, err := s.st.PublishedByOthers(pid)
+	if err != nil {
+		return "", err
+	}
+	for _, o := range others {
+		if samePath(o.Path, dir) {
+			return dir + "-" + strconv.FormatInt(pid, 10), nil
+		}
+	}
+	return dir, nil
+}
+
+// shareSlug is the folder and repo name of a package ("package" for a name with no usable letters).
+func shareSlug(m *pkgs.Manifest) string {
+	if slug := pkgs.Slug(m.Name); slug != "" {
+		return slug
+	}
+	return "package"
+}
+
+// samePath compares two folders, ignoring case (macOS and Windows folders usually do).
+func samePath(a, b string) bool {
+	return a != "" && b != "" && strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+}
+
+// writeShareDraft writes hobstack.json and README.md to the draft's folder. It answers the error itself.
+func writeShareDraft(w http.ResponseWriter, d shareDraft) bool {
+	if err := pkgs.WritePackage(d.dir, d.m, d.readme); err != nil {
 		writeErr(w, http.StatusUnprocessableEntity, err.Error())
-		return nil, "", false
+		return false
 	}
-	return m, dir, true
+	return true
 }
 
 // saveShare writes the package to a folder and reveals it.
@@ -592,16 +634,16 @@ func (s *Server) saveShare(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	_, dir, ok := s.writeShare(w, pid, in, "")
-	if !ok {
+	d, ok := s.prepareShare(w, pid, in)
+	if !ok || !writeShareDraft(w, d) {
 		return
 	}
 	if s.opener != nil {
-		if err := s.opener.Reveal(dir); err != nil {
-			log.Printf("share: reveal %s: %v", dir, err)
+		if err := s.opener.Reveal(d.dir); err != nil {
+			log.Printf("share: reveal %s: %v", d.dir, err)
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"dir": dir})
+	writeJSON(w, http.StatusOK, map[string]any{"dir": d.dir})
 }
 
 // publishTimeout bounds a whole publish (git + gh, which pushes over the network).
@@ -641,7 +683,9 @@ func (s *Server) ghStatus(r *http.Request) map[string]any {
 	return st
 }
 
-// publishShare saves the package, then publishes it to GitHub through gh and records where.
+// publishShare saves the package, then publishes it to GitHub through gh and records where. Everything that
+// can be refused is checked before a file is written: the version (a re-publish), the folder of the last
+// publish (still a git repo), and on a first publish the folder and the repo (not another project's).
 func (s *Server) publishShare(w http.ResponseWriter, r *http.Request) {
 	pid, err := pathID(r)
 	if err != nil {
@@ -662,23 +706,99 @@ func (s *Server) publishShare(w http.ResponseWriter, r *http.Request) {
 		// a re-publish pushes from the folder the repo was made in, whatever dir the request names
 		in.Dir = last.Path
 	}
-	m, dir, ok := s.writeShare(w, pid, in, "")
+	d, ok := s.prepareShare(w, pid, in)
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), publishTimeout)
+	if last != nil {
+		if !selfupdate.Newer(d.m.Version, last.Version) {
+			writeErr(w, http.StatusUnprocessableEntity, fmt.Sprintf("version must be higher than %s", last.Version))
+			return
+		}
+		if _, err := os.Stat(filepath.Join(d.dir, ".git")); last.Path != "" && err != nil {
+			writeErr(w, http.StatusConflict, fmt.Sprintf("The folder of the last publish is gone: %s (it is no longer a git "+
+				"repository). Put the repo back there (git clone https://github.com/%s.git \"%s\"), then publish again.",
+				d.dir, last.Repo, d.dir))
+			return
+		}
+	}
+
+	// the publish goes on when the page is closed: not the request's context, only the timeout
+	ctx, cancel := context.WithTimeout(context.Background(), publishTimeout)
 	defer cancel()
-	res, err := pkgs.Publish(ctx, s.ghClient(), dir, m, last)
+	gh := s.ghClient()
+	if last == nil {
+		msg, err := s.firstPublishConflict(ctx, gh, pid, d)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if msg != "" {
+			writeErr(w, http.StatusConflict, msg)
+			return
+		}
+	}
+	if !writeShareDraft(w, d) {
+		return
+	}
+	res, err := pkgs.Publish(ctx, gh, d.dir, d.m, last)
 	if err != nil {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error(), "output": res.Output})
 		return
 	}
 	// only after every command worked
-	if err := s.st.RecordPublished(store.PublishedPackage{ProjectID: pid, Repo: res.Repo, Path: dir, Version: m.Version}); err != nil {
+	if err := s.st.RecordPublished(store.PublishedPackage{ProjectID: pid, Repo: res.Repo, Path: d.dir, Version: d.m.Version}); err != nil {
 		fail(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"repo": res.Repo, "url": res.URL, "output": res.Output})
+}
+
+// errSharedPublish is the answer when a first publish would reuse another project's folder or repo.
+const errSharedPublish = "Another project already published from this folder or to this repo; change the package name or pick another folder"
+
+// firstPublishConflict says why a project's first publish must not go on ("" = it may): another project
+// published from the same folder or to the same repo (<login>/<slug>), or the folder is already a git repo
+// connected to another repo. An origin that is the repo this publish makes is fine: an earlier attempt that
+// failed half-way left it. Without a gh login the repo is not compared (Publish fails on the login anyway).
+func (s *Server) firstPublishConflict(ctx context.Context, gh pkgs.GH, pid int64, d shareDraft) (string, error) {
+	repo := ""
+	if login, err := gh.Login(ctx); err == nil {
+		repo = login + "/" + shareSlug(d.m)
+	}
+	others, err := s.st.PublishedByOthers(pid)
+	if err != nil {
+		return "", err
+	}
+	for _, o := range others {
+		if samePath(o.Path, d.dir) || (repo != "" && strings.EqualFold(o.Repo, repo)) {
+			return errSharedPublish, nil
+		}
+	}
+	if _, err := os.Stat(filepath.Join(d.dir, ".git")); err != nil {
+		return "", nil // not a git repo yet
+	}
+	out, err := gh.Git(ctx, d.dir, "remote", "get-url", "origin")
+	if err != nil {
+		return "", nil // a repo with no origin: an earlier attempt stopped before the GitHub repo was made
+	}
+	if origin := githubRepoOf(out); repo == "" || !strings.EqualFold(origin, repo) {
+		return fmt.Sprintf("The folder %s is already a git repository connected to %s; pick another folder",
+			d.dir, strings.TrimSpace(out)), nil
+	}
+	return "", nil
+}
+
+// githubRepoOf turns a git remote URL into "owner/name" for github.com (https or ssh, with or without .git);
+// "" for anything else.
+func githubRepoOf(remote string) string {
+	u := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSpace(remote), "/"), ".git")
+	for _, prefix := range []string{"https://github.com/", "http://github.com/", "ssh://git@github.com/", "git@github.com:"} {
+		if rest, ok := strings.CutPrefix(u, prefix); ok && strings.Count(rest, "/") == 1 {
+			return rest
+		}
+	}
+	return ""
 }
 
 // copyPackageFiles copies the package files from one folder into another (both through a root).

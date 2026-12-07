@@ -639,9 +639,10 @@ Done (community packages, spec in docs/superpowers/specs/2026-12-07-hobstack-com
 hobstack.json (schema 1: name, semver version, minHobstack, roles, team.agents as the wizard's ProposedAgent without folder, workflow with
 brief / stages / recurring / commandRules / memory that refer to agents only through roles), README.md and a screenshot. Migration 049:
 packages (source github|local, repo, path, ref, version, manifest, latest / latest_version / checked_at; files in <data>/packages/<id>/),
-project_packages (one row per application, parts JSON with the role mapping), published_packages (to re-publish to the same repo).
+project_packages (one row per application, parts JSON with the role mapping), published_packages (repo + path = the local folder it was published from, to re-publish to the same repo).
 Package internal/pkgs (internal/setup never imports it): manifest.go (Parse / Validate, shared with the gallery builder), source.go +
-fetch.go (GitHub tarball through skillsrc's archive walk, or a local folder), cache.go (browsing cache by repo + path + commit,
+fetch.go (only hobstack.json, README.md and the screenshot as raw files through skillsrc.Remote.RawFile pinned to a commit, or
+a local folder; a README over 256 KB is left out), cache.go (browsing cache by repo + path + commit,
 <data>/packages/cache/, 50 kept), gallery.go (the index: config.GalleryURL, HOBSTACK_GALLERY_URL http/https, 10 min in memory, last good
 copy on disk), update.go (SyncUpdates hourly, once per 24 h per GitHub package; rate limit stops the loop), plan.go (Target / Choices ->
 Preview with flags and skips, Build -> store.PackageBundle applied in one transaction by ApplyBundle / CreateProjectWithBundle;
@@ -651,11 +652,17 @@ home-path / token scan as warnings with field + line, Readme, WritePackage), pub
 --public --source --push` + topic hobstack-package, later commit "v<version>" + push), indexbuild.go (the gallery builder). The gallery:
 cmd/hobstack-gallery (stdlib) searches topic:hobstack-package and writes index.json; scripts/gallery holds the Action (every 30 min, commits
 only a changed index) and the README for setting up vladutt/hobstack-gallery. Routes: GET /api/gallery, /api/gallery/package[/screenshot]
-(browsing installs nothing), GET/POST /api/packages (Install from URL / Import from folder / a gallery card), GET/DELETE
+(browsing installs nothing), GET/POST /api/packages (Install from URL / Import from folder / a gallery card; the same version with
+other content, a new commit or an edited folder (local ref = sha256 of all its package files), updates the row and its files in
+place, same id: store.UpdatePackageContent), GET/DELETE
 /api/packages/{id}[/screenshot], POST /api/packages/{id}/preview ({projectId} or the wizard's {newProject, agents}) and /apply (previewHash,
-409 with a fresh plan when the project changed), POST /api/projects/setup/from-package (a Ready wizard session, no analysis; create takes
+409 with a fresh plan when the project changed; Choices.folder = the project folder the team goes into, 0 = the first, Preview.folder its
+name; the "Folder" select shows only with several folders), POST /api/projects/setup/from-package (a Ready wizard session, no analysis; create takes
 choices and the category again), GET /api/projects/{id}/packages (version, latestVersion, changes by section, installed), GET
-/api/projects/{id}/share and POST .../share/preview|save|publish (gh output on 422). UI: Gallery in the main nav (gallery.js,
+/api/projects/{id}/share and POST .../share/preview|save|publish (gh output on 422; a README over 256 KB = 400; the version and,
+on a re-publish, the .git of the last folder are checked before writing; a first publish is refused (409) when another project
+published from the same folder or to the same repo, or the folder is a git repo connected to another repo; the default folder gets
+"-<project id>" when another project uses it; the publish runs on a background context with the 2 min timeout). UI: Gallery in the main nav (gallery.js,
 gallery-logic.js tested: search / filters / sort, nextVersion, warningLabel), the package page with Use on a new project
 (#/setup/package/<id>: setup.js step 1 = folders, account, category, then step 3 with the "From package <name>" banner and the workflow
 section drawn by package-apply.js renderPreview with newProject, planned again when the team is renamed / unticked; the brief stays in the

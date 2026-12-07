@@ -63,7 +63,7 @@ type Preview struct {
 	Rules     []PreviewRule  `json:"rules"`
 	Brief     *PreviewItem   `json:"brief"`
 	Folder    string         `json:"folder"` // the folder the team goes into (its name; "" = no team or no folders)
-	Flags     int            `json:"flags"` // agents with flagged tools + flagged rules; not the agents' instructions (the UI counts those)
+	Flags     int            `json:"flags"`  // agents with flagged tools + flagged rules; not the agents' instructions (the UI counts those)
 }
 
 // PreviewAgent is a package agent that would be created (only when the team is applied).

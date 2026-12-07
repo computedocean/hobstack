@@ -38,10 +38,11 @@ type ProjectPackage struct {
 }
 
 // PublishedPackage: where a project last published its package (to publish again to the same repo).
+// Path is the local folder the package was published from (the git repo on disk), not a folder in the repo.
 type PublishedPackage struct {
 	ProjectID   int64     `json:"projectId"`
-	Repo        string    `json:"repo"`
-	Path        string    `json:"path"`
+	Repo        string    `json:"repo"` // owner/name on GitHub
+	Path        string    `json:"path"` // the local folder (published_packages.path)
 	Version     string    `json:"version"`
 	PublishedAt time.Time `json:"publishedAt"`
 }
@@ -218,6 +219,28 @@ func (s *Store) LastPublished(projectID int64) (*PublishedPackage, error) {
 	}
 	p.PublishedAt = parseTime(at)
 	return &p, nil
+}
+
+// PublishedByOthers returns the publishes of every project except projectID (all of their rows), so a first
+// publish can refuse a folder or a repo another project already uses.
+func (s *Store) PublishedByOthers(projectID int64) ([]PublishedPackage, error) {
+	rows, err := s.db.Query(`SELECT project_id, repo, path, version, published_at FROM published_packages
+		WHERE project_id != ? ORDER BY published_at, rowid`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []PublishedPackage{}
+	for rows.Next() {
+		var p PublishedPackage
+		var at string
+		if err := rows.Scan(&p.ProjectID, &p.Repo, &p.Path, &p.Version, &at); err != nil {
+			return nil, err
+		}
+		p.PublishedAt = parseTime(at)
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 // RecordPublished saves that a project published its package (PublishedAt zero = now).
