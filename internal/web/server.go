@@ -82,8 +82,9 @@ type Server struct {
 
 	clip func(context.Context) ([]string, error) // the paths of the files in the system clipboard (tests give a fake one)
 
-	updater    *selfupdate.Updater // nil = no in-app update
-	updaterCtx context.Context
+	updater      *selfupdate.Updater // nil = no in-app update
+	updaterCtx   context.Context
+	autoUpdateOK bool // the binary is a release version, so Settings can turn on the automatic update
 
 	claude *claudeSetup // nil = no Claude Code page (tests)
 	app    *appControl  // nil = no Settings > App (tests)
@@ -140,6 +141,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/update/check", s.checkUpdate)
 	mux.HandleFunc("POST /api/update", s.startUpdate)
 	mux.HandleFunc("POST /api/update/cancel", s.cancelUpdate)
+	mux.HandleFunc("PUT /api/update/auto", s.setAutoUpdate)
+	mux.HandleFunc("PUT /api/update/skip", s.skipUpdate)
 	mux.HandleFunc("GET /api/claude", s.getClaude)
 	mux.HandleFunc("GET /api/app", s.getApp)
 	mux.HandleFunc("PUT /api/app/autostart", s.setAutostart)
@@ -401,7 +404,7 @@ func guard(next http.Handler) http.Handler {
 }
 
 func (s *Server) info(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"name": config.DisplayName, "canPickFolder": s.canPick, "models": models.All, "editors": s.editors(), "os": runtime.GOOS})
+	writeJSON(w, http.StatusOK, map[string]any{"name": config.DisplayName, "canPickFolder": s.canPick, "models": models.All, "efforts": models.Efforts, "editors": s.editors(), "os": runtime.GOOS})
 }
 
 // badRequest is a validation error; the message reaches the UI as is (400).

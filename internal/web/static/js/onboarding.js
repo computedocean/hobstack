@@ -43,7 +43,7 @@ const TIPS = {
   library: ["Library", "Tools, skills and MCP servers you reuse across projects. Turn them on per project in its Instructions, or make one a default for all."],
   gallery: ["Gallery", "Teams and workflows other people shared. Opening one installs nothing; Use on a project shows exactly what it adds, with anything risky in amber, before you apply it."],
   "library-item": ["Library item", "Its versions, where it is used and its keys. A published version is fixed; a new one goes to the projects that take the latest."],
-  settings: ["Settings", "Command rules for all projects, the Claude accounts your projects run on, the app's behavior and the version."],
+  settings: ["Settings", "Pick a section on the left: how the app starts and looks, notifications, the Claude accounts your projects run on, command rules for all projects and updates."],
 };
 
 function read(key) { try { return localStorage.getItem(key); } catch { return "1"; } }

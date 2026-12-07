@@ -79,7 +79,7 @@ const routes = [
   { pattern: /^#\/gallery\/installed\/(\d+)$/, view: (root, m) => installedPackageView(root, Number(m[1])) },
   // a package of the gallery index, by its source: #/gallery/<owner>/<repo>[/<folder>]
   { pattern: /^#\/gallery\/([\w.-]+)\/([\w.-]+)(?:\/(.+))?$/, view: (root, m) => galleryPackageView(root, `${m[1]}/${m[2]}`, m[3] ? safeDecode(m[3]) : "") },
-  { pattern: /^#\/settings\/?$/, view: (root) => settingsView(root) },
+  { pattern: /^#\/settings(?:\/(\w+))?\/?$/, view: (root, m) => settingsView(root, m[1]) },
   { pattern: /^#\/new$/, view: (root) => newProjectView(root) },
   { pattern: /^#\/p\/(\d+)\/edit(?:\?tab=(\w+))?$/, view: (root, m) => projectFormView(root, Number(m[1]), m[2]) },
   { pattern: /^#\/p\/(\d+)\/apply\/(\d+)$/, view: (root, m) => packageApplyView(root, Number(m[1]), Number(m[2])) },

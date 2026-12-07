@@ -24,7 +24,7 @@ type AgentRequestError string
 func (e AgentRequestError) Error() string { return string(e) }
 
 // CheckAgentFields validates an agent's fields, the same for the UI and for
-// add_agent: name required, known model and tools (no duplicates), lengths.
+// add_agent: name required, known model, effort and tools (no duplicates), lengths.
 func CheckAgentFields(a *store.Agent) error {
 	if a.Name == "" {
 		return errors.New("agent name is required")
@@ -34,6 +34,9 @@ func CheckAgentFields(a *store.Agent) error {
 	}
 	if !models.Valid(a.Model) {
 		return errors.New("unknown model: " + a.Model)
+	}
+	if !models.ValidEffort(a.Effort) {
+		return errors.New("unknown effort: " + a.Effort)
 	}
 	tools := []string{}
 	for _, tool := range a.Tools {
@@ -73,6 +76,7 @@ func canAddAgents(a store.Agent, agents []store.Agent) bool {
 func newAgentSpec(in mcp.AddAgentInput, lead store.Agent) (store.AgentSpec, string, error) {
 	s := store.AgentSpec{
 		Name: strings.TrimSpace(in.Name), Role: strings.TrimSpace(in.Role), Model: strings.TrimSpace(in.Model),
+		Effort:     strings.TrimSpace(in.Effort),
 		Background: strings.TrimSpace(in.Background), Instructions: strings.TrimSpace(in.Instructions),
 		DoneDef: strings.TrimSpace(in.DoneDef),
 	}
@@ -119,7 +123,7 @@ func newAgentSpec(in mcp.AddAgentInput, lead store.Agent) (store.AgentSpec, stri
 func agentFrom(s store.AgentSpec, lead store.Agent) store.Agent {
 	leadID := lead.ID
 	return store.Agent{
-		ProjectID: lead.ProjectID, Name: s.Name, Role: s.Role, Model: s.Model, Background: s.Background,
+		ProjectID: lead.ProjectID, Name: s.Name, Role: s.Role, Model: s.Model, Effort: s.Effort, Background: s.Background,
 		Instructions: s.Instructions, DoneDef: s.DoneDef, Tools: s.Tools,
 		ParentID: &leadID, FolderID: lead.FolderID, CreatedBy: &leadID,
 	}
@@ -338,7 +342,7 @@ func (t *Team) approveAgentRequest(id int64) (int64, error) {
 	if !canAddAgents(lead, agents) {
 		return 0, AgentRequestError(fmt.Sprintf("%s can no longer add agents (it is not a lead or a root anymore)", lead.Name))
 	}
-	in := mcp.AddAgentInput{Name: r.Spec.Name, Role: r.Spec.Role, Model: r.Spec.Model, Background: r.Spec.Background,
+	in := mcp.AddAgentInput{Name: r.Spec.Name, Role: r.Spec.Role, Model: r.Spec.Model, Effort: r.Spec.Effort, Background: r.Spec.Background,
 		Instructions: r.Spec.Instructions, DoneDef: r.Spec.DoneDef, Reason: r.Reason, Tools: r.Spec.Tools, ToolsSet: true}
 	spec, _, err := newAgentSpec(in, lead)
 	if err != nil {

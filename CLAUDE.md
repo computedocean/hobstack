@@ -327,6 +327,17 @@ sha256 from checksums.txt, the binary in <exe>.new, probe `version`, the old one
 a VACUUM INTO copy in ~/.hobstack/backups (the last 3), restart through selfupdate.Reexec with --no-open. UI (update.js): modal on
 entry with the version and the notes (Later / Skip this version), the badge in the top bar (ui.setTopbarExtra), Settings > Version;
 /api/update*.
+Done (automatic update + Settings sections): Settings > Updates "Update automatically" (app.json autoUpdate, off by default; PUT
+/api/update/auto, refused on local builds: only release versions, web.SetUpdater autoOK). cmd/hobstack autoUpdate looks every minute and
+calls Updater.StartAuto once selfupdate.AutoDue (a newer installable release, not skipped, state idle, no agent working for AutoIdle = 5 min;
+a failed update waits for the user). StartAuto never holds the team while waiting (restartWhenIdle gentle: Hold only at a moment with no
+run, re-checked after the hold); Status.Auto. Before the restart main records app.json autoUpdated {from, to, at}: Settings shows "Updated
+automatically from vX" and the first page on the new version a toast. "Skip this version" moved to the server (app.json skipVersion, PUT
+/api/update/skip; the old localStorage key is migrated once); GET /api/update adds autoUpdate / autoSupported / skipped / autoUpdated. With
+auto on, the update window does not open by itself and the badge reads "vX installs when idle". Any page reloads when the server comes
+back with another version. Settings (settings.js) is a menu on the left with one section at a time (#/settings/<general|interface|
+notifications|accounts|commands|updates>, replaceState on switch; a row of links under 760 px); app-settings.js has settingRow / toggle /
+sectionHead (rows with the control on the right) and the General / Interface / Notifications sections.
 Done (Claude Code from the app, spec in docs/superpowers/specs/2026-11-05-hobstack-claude-setup-design.md): HobStack starts
 even without claude (claudecli.Find: PATH, ~/.local/bin, npm global...; team.Hold is a counter, shared with the update;
 runner.SetClaude after the install, runner.ErrNoClaude while it is missing). The start page claude-setup.js: Install (the official installer, live output),
@@ -622,7 +633,9 @@ reports NeedsOAuth (the server is installed anyway, not connected). The item vie
 item (Default first), then the projects with connected (effective) / via (project / account / "") / accountName; the project library view's
 oauth is the effective state + via. UI: Connect asks where (mcp-signin.js, a details menu: "All projects on <account>" first, "Only this project");
 the Library item page lists Claude accounts then projects ("via <account>", "Own sign-in", "Not connected", Use own sign-in / Reconnect /
-Disconnect); the Needs you card (accessView.accountName) and Instructions > MCP servers; SSE event mcp_auth to the projects that use the connection.
+Disconnect); the Needs you card (accessView.accountName) and Instructions > MCP servers (library-cards.js signIn: on each turned-on remote
+server the project's state, "Connected via <account>" with Reconnect / Use own sign-in / Disconnect, "Connected · own sign-in" with
+Reconnect / Disconnect, otherwise Sign in needed + Connect and the last error; re-read on window focus); SSE event mcp_auth to the projects that use the connection.
 An AUTH_TOKEN set by the user still wins (no OAuth then). Verified with the real Atlassian server (com.atlassian/atlassian-mcp-server, claude 2.1.333): sign-in from HobStack, then a run had it "connected" with 26 tools. Linear, Notion and Sentry advertise dynamic client registration too; GitHub (api.githubcopilot.com) does not (it stays AUTH_TOKEN).
 Done (floating button, spec in docs/superpowers/specs/2026-12-03-hobstack-floating-button-design.md): Settings > App
 "Floating button on the desktop" (off by default, applied at once) shows a round 48 pt HobStack button above all windows, on
@@ -635,9 +648,17 @@ switch is not shown (floating_other.go).
 Done (Atlassian in Library): at startup web.SeedLibrary adds once per installation the published remote MCP item
 atlassian-mcp-server (https://mcp.atlassian.com/v2/mcp, auth oauth, no project install, not a default), unless an MCP item on
 the host mcp.atlassian.com already exists; the seeds table (migration 048) records it, so an item the user deletes is not added again.
+Done (effort per agent): agents.effort (migration 049; "" = Claude Code's default, no flag) goes to claude as
+`--effort <low|medium|high|xhigh|max>` on every run of the agent (team.args), so it changes without New chat; models.Efforts /
+ValidEffort (from claude --help 2.1.337; haiku accepts the flag too), checked in team.CheckAgentFields, served in /api/info "efforts".
+PUT /api/agents/{id} without "effort" keeps the saved one (agentInput.Effort is a pointer). UI: the Effort select (ui.effortSelect)
+next to Model on New agent, in the agent editor and on each agent at step 3 of the wizard; the chat head shows "Sonnet (high effort)".
+The wizard's propose_setup and add_agent take an optional effort (enum models.Efforts): the analyst's rule leaves it empty for most agents
+(high for a lead / reviewer on hard work, low for mechanical work); an unknown value in the proposal falls back to "" like the model,
+add_agent refuses it; AgentSpec.Effort travels in agent_requests.spec (JSON, no migration) and the Needs you card shows it. Not in the AI draft.
 Done (community packages, spec in docs/superpowers/specs/2026-12-07-hobstack-community-packages-design.md): a package is a folder with
 hobstack.json (schema 1: name, semver version, minHobstack, roles, team.agents as the wizard's ProposedAgent without folder, workflow with
-brief / stages / recurring / commandRules / memory that refer to agents only through roles), README.md and a screenshot. Migration 049:
+brief / stages / recurring / commandRules / memory that refer to agents only through roles), README.md and a screenshot. Migration 050:
 packages (source github|local, repo, path, ref, version, manifest, latest / latest_version / checked_at; files in <data>/packages/<id>/),
 project_packages (one row per application, parts JSON with the role mapping), published_packages (repo + path = the local folder it was published from, to re-publish to the same repo).
 Package internal/pkgs (internal/setup never imports it): manifest.go (Parse / Validate, shared with the gallery builder), source.go +
