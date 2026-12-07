@@ -56,6 +56,14 @@ type Store struct {
 
 // New makes a store. builtin has one top folder per built-in theme (the folder name is the slug).
 func New(dir string, builtin fs.FS) *Store {
+	// Sweep what a crash during an import left behind.
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), ".staging-") || strings.HasPrefix(e.Name(), ".old-") {
+				os.RemoveAll(filepath.Join(dir, e.Name()))
+			}
+		}
+	}
 	return &Store{dir: dir, builtin: builtin}
 }
 
@@ -66,7 +74,28 @@ var allExts = append(append(append([]string{}, imageExts...), fontExts...), cssE
 
 // allowedFile reports whether a file name inside a theme may be stored or served.
 func allowedFile(name string) bool {
-	return name == "theme.json" || checkFile("", name, allExts) == nil
+	if name != "theme.json" && checkFile("", name, allExts) != nil {
+		return false
+	}
+	for _, seg := range strings.Split(name, "/") {
+		if reservedName(seg) {
+			return false
+		}
+	}
+	return true
+}
+
+// reservedName is true for Windows device names (CON.png, nul.svg, COM1...), which cannot be files there.
+func reservedName(seg string) bool {
+	stem := strings.ToUpper(seg)
+	if i := strings.Index(stem, "."); i >= 0 {
+		stem = stem[:i]
+	}
+	switch stem {
+	case "CON", "PRN", "AUX", "NUL":
+		return true
+	}
+	return len(stem) == 4 && (strings.HasPrefix(stem, "COM") || strings.HasPrefix(stem, "LPT")) && stem[3] >= '0' && stem[3] <= '9'
 }
 
 // validSlug is true for what Slug() can produce, so a slug is never a path.
@@ -190,6 +219,10 @@ func (s *Store) Open(slug, file string) (fs.File, error) {
 	if err != nil {
 		return nil, ErrNotFound
 	}
+	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() {
+		f.Close()
+		return nil, ErrNotFound
+	}
 	return f, nil
 }
 
@@ -270,6 +303,24 @@ func (s *Store) ImportFiles(files map[string][]byte) (*Theme, error) {
 	if total > MaxTotalSize {
 		return nil, refuse("The theme is larger than %d MB.", MaxTotalSize>>20)
 	}
+	// Names that clash on a case-insensitive disk, or a file that is also a folder.
+	lower := map[string]string{}
+	for name := range files {
+		l := strings.ToLower(name)
+		if other, dup := lower[l]; dup {
+			return nil, refuse("%q and %q differ only in letter case.", other, name)
+		}
+		lower[l] = name
+	}
+	for name := range files {
+		for i := 0; i < len(name); i++ {
+			if name[i] == '/' {
+				if other, clash := lower[strings.ToLower(name[:i])]; clash {
+					return nil, refuse("%q is both a file and a folder (%q).", other, name)
+				}
+			}
+		}
+	}
 	raw, ok := files["theme.json"]
 	if !ok {
 		return nil, refuse("The theme has no theme.json.")
@@ -284,6 +335,9 @@ func (s *Store) ImportFiles(files map[string][]byte) (*Theme, error) {
 	}
 	if s.isBuiltin(slug) {
 		return nil, refuse("%q is a built-in theme; rename yours", m.Name)
+	}
+	if strings.Contains(m.CSS, "/") {
+		return nil, refuse("The stylesheet %q must be in the top folder of the theme.", m.CSS)
 	}
 	for _, f := range m.Files() {
 		if _, ok := files[f]; !ok {
@@ -354,13 +408,19 @@ func (s *Store) write(slug string, files map[string][]byte) error {
 		}
 	}
 	dest := filepath.Join(s.dir, slug)
-	if err := os.RemoveAll(dest); err != nil {
-		return err
-	}
+	// Keep the old folder aside until the new one is in place.
+	old := filepath.Join(s.dir, ".old-"+hex.EncodeToString(b[:]))
+	hadOld := os.Rename(dest, old) == nil
 	if err := os.Rename(staging, dest); err != nil {
+		if hadOld {
+			os.Rename(old, dest)
+		}
 		return err
 	}
 	ok = true
+	if hadOld {
+		os.RemoveAll(old)
+	}
 	return nil
 }
 

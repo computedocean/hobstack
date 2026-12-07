@@ -3,8 +3,10 @@ package themes
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"os"
 	"path/filepath"
@@ -143,7 +145,17 @@ func TestImportRefuses(t *testing.T) {
 	badCSS["theme.css"] = []byte(`@import "x.css";`)
 	builtin := goodFiles()
 	builtin["theme.json"] = []byte(`{"schema":1,"name":"Neon night","vars":{"--bg":"#111111"}}`)
+	cssDir := goodFiles()
+	delete(cssDir, "theme.css")
+	cssDir["css/theme.css"] = []byte("a{}")
+	cssDir["theme.json"] = []byte(`{"schema":2,"name":"My Theme","vars":{"--bg":"#101010"},"css":"css/theme.css"}`)
 	cases := map[string]map[string][]byte{
+		"case clash":    with("P.png", []byte("x")),
+		"dir case":      with("Fonts/a.woff2", []byte("x")),
+		"file and dir":  with("p.png/x.png", []byte("x")),
+		"reserved":      with("CON.png", []byte("x")),
+		"reserved dir":  with("nul/x.png", []byte("x")),
+		"css in folder": cssDir,
 		"zip slip":      with("../x.png", []byte("x")),
 		"absolute":      with("/x.png", []byte("x")),
 		"backslash":     with(`a\b.png`, []byte("x")),
@@ -172,6 +184,31 @@ func TestImportRefuses(t *testing.T) {
 			}
 		})
 	}
+	t.Run("lying header", func(t *testing.T) {
+		data := bytes.Repeat([]byte("a"), 3<<20)
+		var comp bytes.Buffer
+		fw, _ := flate.NewWriter(&comp, flate.BestCompression)
+		fw.Write(data)
+		fw.Close()
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		for n, c := range goodFiles() {
+			w, _ := zw.Create(n)
+			w.Write(c)
+		}
+		h := &zip.FileHeader{Name: "big.png", Method: zip.Deflate, CRC32: crc32.ChecksumIEEE(data),
+			CompressedSize64: uint64(comp.Len()), UncompressedSize64: 10}
+		w, err := zw.CreateRaw(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write(comp.Bytes())
+		zw.Close()
+		var ie *ImportError
+		if _, err := importZip(newStore(t), buf.Bytes()); !errors.As(err, &ie) {
+			t.Fatalf("got %v", err)
+		}
+	})
 	t.Run("symlink", func(t *testing.T) {
 		var buf bytes.Buffer
 		zw := zip.NewWriter(&buf)
@@ -250,7 +287,7 @@ func TestOpenOnlyAllowed(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Close()
-	for _, bad := range []string{"../app.json", "../../x.png", "/etc/passwd", "a.exe", "missing.png"} {
+	for _, bad := range []string{"fonts", "../app.json", "../../x.png", "/etc/passwd", "a.exe", "missing.png"} {
 		if _, err := s.Open("my-theme", bad); err == nil {
 			t.Fatalf("%q must be refused", bad)
 		}
@@ -280,5 +317,17 @@ func TestExportRoundTrip(t *testing.T) {
 	buf.Reset()
 	if err := s.Export("sakura", &buf); err != nil || !strings.Contains(buf.String(), "theme.json") {
 		t.Fatalf("builtin export: %v", err)
+	}
+}
+
+func TestNewSweepsLeftovers(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "themes")
+	os.MkdirAll(filepath.Join(dir, ".staging-x"), 0o755)
+	os.MkdirAll(filepath.Join(dir, ".old-x"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "keep"), 0o755)
+	New(dir, builtinFS())
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 || entries[0].Name() != "keep" {
+		t.Fatalf("got %v", entries)
 	}
 }
