@@ -98,6 +98,7 @@ type Server struct {
 	pkgCache *pkgs.Cache // the browsed packages, <data>/packages/cache
 	fetcher  *pkgs.Fetcher
 	pkgDir   string         // <data>/packages: the installed packages, one folder per id
+	findGH   func() string  // tests: where gh is ("" = not installed); nil = pkgs.FindGH
 	newGH    func() pkgs.GH // tests inject a fake gh; nil = the real one (pkgs.NewGH(pkgs.FindGH()))
 }
 

@@ -551,13 +551,21 @@ func (s *Server) ghClient() pkgs.GH {
 	if s.newGH != nil {
 		return s.newGH()
 	}
-	return pkgs.NewGH(pkgs.FindGH())
+	return pkgs.NewGH(s.ghBin())
+}
+
+// ghBin is the path of gh ("" = not installed); tests replace findGH so none of them looks for or runs gh.
+func (s *Server) ghBin() string {
+	if s.findGH != nil {
+		return s.findGH()
+	}
+	return pkgs.FindGH()
 }
 
 // ghStatus is the "gh" part of the share draft; a missing or logged out gh never fails the draft.
 func (s *Server) ghStatus(r *http.Request) map[string]any {
 	st := map[string]any{"found": false, "login": "", "error": ""}
-	if s.newGH == nil && pkgs.FindGH() == "" {
+	if s.newGH == nil && s.ghBin() == "" {
 		return st
 	}
 	st["found"] = true
@@ -589,11 +597,11 @@ func (s *Server) publishShare(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	defDir := ""
-	if last != nil {
-		defDir = last.Path // a re-publish pushes from the folder the repo was made in
+	if last != nil && last.Path != "" {
+		// a re-publish pushes from the folder the repo was made in, whatever dir the request names
+		in.Dir = last.Path
 	}
-	m, dir, ok := s.writeShare(w, pid, in, defDir)
+	m, dir, ok := s.writeShare(w, pid, in, "")
 	if !ok {
 		return
 	}

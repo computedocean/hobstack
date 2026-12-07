@@ -50,6 +50,7 @@ func setup(t *testing.T) *env {
 	e := &env{st: st, tm: tm, dirs: dirs}
 	pick := func(context.Context) (string, error) { return e.pickPath, e.pickErr }
 	srv := New(st, tm, runner.NewManager("claude-inexistent", t.TempDir()), hub, mcp.NewServer(tm), dirs, pick, true)
+	srv.findGH = func() string { return "" } // no test looks for or runs the real gh
 	e.srv = srv
 	e.ts = httptest.NewServer(srv.Handler())
 	t.Cleanup(e.ts.Close)

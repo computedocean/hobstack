@@ -95,6 +95,12 @@ func (f *fakeGH) rec(tool string, args []string) (string, error) {
 	if f.failOn != "" && strings.HasPrefix(c, f.failOn) {
 		return "gh said no", errors.New("exit status 1")
 	}
+	if c == "git status --porcelain" {
+		return "?? hobstack.json\n", nil // always something to commit
+	}
+	if strings.HasPrefix(c, "gh repo view") {
+		return "not found", errors.New("exit status 1") // the repo does not exist yet
+	}
 	return "done\n", nil
 }
 func (f *fakeGH) Run(ctx context.Context, dir string, args ...string) (string, error) {

@@ -46,8 +46,14 @@ type execGH struct{ bin string }
 func (g execGH) Login(ctx context.Context) (string, error) {
 	out, err := g.Run(ctx, "", "api", "user", "--jq", ".login")
 	login := strings.TrimSpace(out)
-	if err != nil || login == "" {
-		return "", errors.New("not logged in to GitHub")
+	if err != nil {
+		if login == "" {
+			return "", err
+		}
+		return "", fmt.Errorf("%w: %s", err, login) // gh's own message says why
+	}
+	if login == "" {
+		return "", errors.New("gh returned no login")
 	}
 	return login, nil
 }
@@ -88,16 +94,27 @@ func Publish(ctx context.Context, gh GH, dir string, m *Manifest, last *store.Pu
 	}
 	login, err := gh.Login(ctx)
 	if err != nil {
-		return res, errors.New("not logged in to GitHub: run `gh auth login` in a terminal, then try again")
+		return res, fmt.Errorf("not logged in to GitHub (%v): run `gh auth login` in a terminal, then try again", err)
 	}
-	res.Repo = login + "/" + Slug(m.Name)
+	slug := Slug(m.Name)
+	if slug == "" {
+		slug = "package"
+	}
+	res.Repo = login + "/" + slug
 	if last != nil {
 		res.Repo = last.Repo
 	}
 	res.URL = "https://github.com/" + res.Repo
 
 	var out strings.Builder
-	res.Output = ""
+	// log adds a command and its output to the result (also for the checks that may "fail").
+	log := func(tool string, args []string, o string) {
+		out.WriteString("$ " + tool + " " + strings.Join(args, " ") + "\n" + o)
+		if o != "" && !strings.HasSuffix(o, "\n") {
+			out.WriteString("\n")
+		}
+		res.Output = out.String()
+	}
 	step := func(tool string, args ...string) error {
 		var o string
 		var err error
@@ -106,38 +123,55 @@ func Publish(ctx context.Context, gh GH, dir string, m *Manifest, last *store.Pu
 		} else {
 			o, err = gh.Run(ctx, dir, args...)
 		}
-		out.WriteString("$ " + tool + " " + strings.Join(args, " ") + "\n" + o)
-		if o != "" && !strings.HasSuffix(o, "\n") {
-			out.WriteString("\n")
-		}
-		res.Output = out.String()
+		log(tool, args, o)
 		if err != nil {
 			return fmt.Errorf("%s %s failed: %w", tool, args[0], err)
 		}
 		return nil
 	}
 
-	commit := "v" + m.Version
-	var steps [][]string
+	// Every step can be repeated after a failure: init only without a .git, commit only when there is
+	// something to commit, create only when the repo does not exist yet.
 	if last == nil {
-		steps = [][]string{
-			{"git", "init", "-b", "main"},
-			{"git", "add", "-A"},
-			{"git", "commit", "-m", commit},
-			{"gh", "repo", "create", res.Repo, "--public", "--source", ".", "--push", "--description", m.Description},
-			{"gh", "repo", "edit", res.Repo, "--add-topic", "hobstack-package"},
-		}
-	} else {
-		steps = [][]string{
-			{"git", "add", "-A"},
-			{"git", "commit", "-m", commit},
-			{"git", "push"},
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
+			if err := step("git", "init", "-b", "main"); err != nil {
+				return res, err
+			}
 		}
 	}
-	for _, s := range steps {
-		if err := step(s[0], s[1:]...); err != nil {
+	if err := step("git", "add", "-A"); err != nil {
+		return res, err
+	}
+	status, err := gh.Git(ctx, dir, "status", "--porcelain")
+	log("git", []string{"status", "--porcelain"}, status)
+	if err != nil {
+		return res, fmt.Errorf("git status failed: %w", err)
+	}
+	if strings.TrimSpace(status) != "" {
+		if err := step("git", "commit", "-m", "v"+m.Version); err != nil {
 			return res, err
 		}
 	}
-	return res, nil
+	if last != nil {
+		return res, step("git", "push")
+	}
+
+	// first publish: create the repo, or connect to it when an earlier attempt already created it
+	if o, err := gh.Run(ctx, dir, "repo", "view", res.Repo, "--json", "url"); err != nil {
+		log("gh", []string{"repo", "view", res.Repo, "--json", "url"}, o)
+		if err := step("gh", "repo", "create", res.Repo, "--public", "--source", ".", "--push", "--description", m.Description); err != nil {
+			return res, err
+		}
+	} else {
+		log("gh", []string{"repo", "view", res.Repo, "--json", "url"}, o)
+		if _, err := gh.Git(ctx, dir, "remote", "get-url", "origin"); err != nil {
+			if err := step("git", "remote", "add", "origin", res.URL+".git"); err != nil {
+				return res, err
+			}
+		}
+		if err := step("git", "push", "-u", "origin", "main"); err != nil {
+			return res, err
+		}
+	}
+	return res, step("gh", "repo", "edit", res.Repo, "--add-topic", "hobstack-package")
 }
