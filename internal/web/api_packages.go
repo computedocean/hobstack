@@ -347,35 +347,89 @@ func (s *Server) addPackage(p store.Package, fill func(dir string) (*pkgs.Fetche
 	m := f.Manifest
 	p.Version, p.Name, p.Description, p.Author, p.Manifest = m.Version, m.Name, m.Description, m.Author, raw
 	if p.Source == "local" {
-		sum := sha256.Sum256(raw)
-		p.Ref = hex.EncodeToString(sum[:])
+		// a local folder has no commit: the ref is a hash of all its package files, so any edit shows
+		if p.Ref, err = hashPackageFiles(root, staging); err != nil {
+			return p, false, err
+		}
 	}
 
 	id, err := s.installedVersion(p.Source, pkgs.Source{Repo: p.Repo, Path: p.Path}, p.Version)
 	if err != nil {
 		return p, false, err
 	}
-	if id != 0 {
-		old, err := s.st.GetPackage(id)
+	if id == 0 {
+		if err := s.st.AddPackage(&p); err != nil {
+			return p, false, err
+		}
+		if p.FetchedAt != nil { // a new row: its files go to <data>/packages/<id>
+			name := strconv.FormatInt(p.ID, 10)
+			if err := root.Rename(staging, name); err != nil {
+				s.st.DeletePackage(p.ID)
+				return p, false, err
+			}
+			p.Dir = filepath.ToSlash(filepath.Join("packages", name)) // relative to the data folder
+			if err := s.st.SetPackageDir(p.ID, p.Dir); err != nil {
+				return p, false, err
+			}
+			return p, true, nil
+		}
+		id = p.ID // AddPackage found the row (installed meanwhile): treat it as installed
+	}
+
+	old, err := s.st.GetPackage(id)
+	if err != nil || old.Ref == p.Ref {
+		return old, false, err // the same content: keep the row and its files
+	}
+	// the same version with other content (a local folder edited without a version bump, a new commit
+	// under the same version): replace the files and the row's content in place, keeping the id
+	if err := replacePackageFiles(root, staging, strconv.FormatInt(id, 10)); err != nil {
 		return old, false, err
 	}
-	if err := s.st.AddPackage(&p); err != nil {
-		return p, false, err
-	}
-	if p.FetchedAt == nil { // AddPackage found the row (installed meanwhile): keep it and its files
-		old, err := s.st.GetPackage(p.ID)
+	if err := s.st.UpdatePackageContent(id, &p); err != nil {
 		return old, false, err
 	}
-	name := strconv.FormatInt(p.ID, 10)
+	updated, err := s.st.GetPackage(id)
+	return updated, false, err
+}
+
+// hashPackageFiles is the sha256 of the package files in dir (inside root): each present file's name and
+// content, in the order of packageFiles.
+func hashPackageFiles(root *os.Root, dir string) (string, error) {
+	h := sha256.New()
+	for _, name := range packageFiles {
+		data, err := root.ReadFile(path.Join(dir, name))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(h, "%s\x00%d\x00", name, len(data))
+		h.Write(data)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// replacePackageFiles puts the staging folder in the place of an installed package's folder (both inside
+// root). The old folder is moved aside first and put back if the swap fails.
+func replacePackageFiles(root *os.Root, staging, name string) error {
+	aside := staging + "-old"
+	hadOld := true
+	if err := root.Rename(name, aside); errors.Is(err, os.ErrNotExist) {
+		hadOld = false // the files were gone: the new ones just take the place
+	} else if err != nil {
+		return err
+	}
 	if err := root.Rename(staging, name); err != nil {
-		s.st.DeletePackage(p.ID)
-		return p, false, err
+		if hadOld {
+			root.Rename(aside, name)
+		}
+		return err
 	}
-	p.Dir = filepath.ToSlash(filepath.Join("packages", name)) // relative to the data folder
-	if err := s.st.SetPackageDir(p.ID, p.Dir); err != nil {
-		return p, false, err
+	if hadOld {
+		root.RemoveAll(aside)
 	}
-	return p, true, nil
+	return nil
 }
 
 // --- Share as template ---

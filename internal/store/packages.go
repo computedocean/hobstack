@@ -97,6 +97,26 @@ func (s *Store) AddPackage(p *Package) error {
 	return nil
 }
 
+// UpdatePackageContent replaces the content of an installed package in place (the same source, repo, path
+// and version came again with other content: a local folder edited without a version bump, or a new commit
+// under the same version). It saves ref, manifest, name, description, author and a new fetched_at; the id,
+// the folder and the update check stay. p.FetchedAt is set.
+func (s *Store) UpdatePackageContent(id int64, p *Package) error {
+	manifest := string(p.Manifest)
+	if manifest == "" {
+		manifest = "{}"
+	}
+	fetched := now()
+	err := mustAffect(s.db.Exec(`UPDATE packages SET ref = ?, manifest = ?, name = ?, description = ?, author = ?,
+		fetched_at = ? WHERE id = ?`, p.Ref, manifest, p.Name, p.Description, p.Author, fetched, id))
+	if err != nil {
+		return err
+	}
+	t := parseTime(fetched)
+	p.FetchedAt = &t
+	return nil
+}
+
 // GetPackage returns a package (ErrNotFound if it does not exist).
 func (s *Store) GetPackage(id int64) (Package, error) {
 	return scanPackage(s.db.QueryRow(`SELECT `+packageCols+` FROM packages WHERE id = ?`, id))

@@ -172,15 +172,22 @@ func applyBundle(tx *sql.Tx, projectID int64, folders []Folder, b PackageBundle,
 		}
 	}
 
-	// the brief: only the empty fields
-	if b.Goal != nil {
-		if _, err := tx.Exec(`UPDATE projects SET goal = ? WHERE id = ? AND TRIM(goal) = ''`, *b.Goal, projectID); err != nil {
+	// the brief: only the empty fields. "Empty" is checked in Go with strings.TrimSpace, as the planner does
+	// (SQLite's TRIM removes only spaces, so a field with just a newline would count as set).
+	if b.Goal != nil || b.Context != nil {
+		var goal, context string
+		if err := tx.QueryRow(`SELECT goal, context FROM projects WHERE id = ?`, projectID).Scan(&goal, &context); err != nil {
 			return nil, err
 		}
-	}
-	if b.Context != nil {
-		if _, err := tx.Exec(`UPDATE projects SET context = ? WHERE id = ? AND TRIM(context) = ''`, *b.Context, projectID); err != nil {
-			return nil, err
+		if b.Goal != nil && strings.TrimSpace(goal) == "" {
+			if _, err := tx.Exec(`UPDATE projects SET goal = ? WHERE id = ?`, *b.Goal, projectID); err != nil {
+				return nil, err
+			}
+		}
+		if b.Context != nil && strings.TrimSpace(context) == "" {
+			if _, err := tx.Exec(`UPDATE projects SET context = ? WHERE id = ?`, *b.Context, projectID); err != nil {
+				return nil, err
+			}
 		}
 	}
 

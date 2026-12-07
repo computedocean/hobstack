@@ -207,3 +207,21 @@ func TestCreateProjectWithBundle(t *testing.T) {
 		t.Fatalf("project row left: %d -> %d", len(before), len(after))
 	}
 }
+
+// A brief field with only whitespace (newlines, tabs) counts as empty, as the planner's strings.TrimSpace does.
+func TestApplyBundleBriefWhitespace(t *testing.T) {
+	s := newStore(t)
+	p := Project{Name: "P", Goal: "\n\t ", Context: " \r\n", Workdir: t.TempDir()}
+	if _, err := s.CreateProject(&p); err != nil {
+		t.Fatal(err)
+	}
+	b := PackageBundle{Goal: strPtr("Package goal"), Context: strPtr("Package context"),
+		Record: ProjectPackage{PackageID: 1, Name: "Acme", Version: "1.0.0"}}
+	if _, err := s.ApplyBundle(p.ID, b); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetProject(p.ID)
+	if got.Goal != "Package goal" || got.Context != "Package context" {
+		t.Fatalf("brief: goal %q context %q", got.Goal, got.Context)
+	}
+}

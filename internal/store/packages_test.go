@@ -53,6 +53,28 @@ func TestPackagesRoundTrip(t *testing.T) {
 	}
 }
 
+func TestUpdatePackageContent(t *testing.T) {
+	s := newStore(t)
+	p := newTestPackage("1.0.0")
+	if err := s.AddPackage(p); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().UTC().Truncate(time.Second)
+	s.SetPackageLatest(p.ID, "def", "1.2.0", at)
+	up := &Package{Ref: "xyz", Name: "Renamed", Description: "new", Author: "me", Manifest: json.RawMessage(`{"name":"Renamed"}`)}
+	if err := s.UpdatePackageContent(p.ID, up); err != nil || up.FetchedAt == nil {
+		t.Fatalf("UpdatePackageContent: %v %+v", err, up)
+	}
+	got, _ := s.GetPackage(p.ID)
+	if got.Ref != "xyz" || got.Name != "Renamed" || got.Description != "new" || got.Author != "me" ||
+		string(got.Manifest) != `{"name":"Renamed"}` || got.Version != "1.0.0" || got.Dir != "packages/1" || got.Latest != "def" {
+		t.Fatalf("after update: %+v", got)
+	}
+	if err := s.UpdatePackageContent(999, up); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing: %v", err)
+	}
+}
+
 func TestDeletePackageKeepsApplications(t *testing.T) {
 	s := newStore(t)
 	proj := Project{Name: "P", Workdir: t.TempDir()}

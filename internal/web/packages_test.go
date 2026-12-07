@@ -18,6 +18,7 @@ import (
 const (
 	pkgSHA  = "abc1234abc1234abc1234abc1234abc1234abc12"
 	pkgSHA2 = "def5678def5678def5678def5678def5678def56"
+	pkgSHA3 = "0123456789abcdef0123456789abcdef01234567" // version 1.0.0 again, other content
 )
 
 // pkgManifest: a team of two (Ana with shell, Bob under her), a "review" role matched by "review", one stage,
@@ -59,6 +60,7 @@ func (e *env) withPackages(t *testing.T) string {
 		pkgSHA + "/pkg/README.md":      "# Review crew",
 		pkgSHA + "/pkg/screenshot.png": "PNGDATA",
 		pkgSHA2 + "/pkg/hobstack.json": pkgManifest2,
+		pkgSHA3 + "/pkg/hobstack.json": strings.Replace(pkgManifest, "Two agents and a review stage", "Same version, new commit", 1),
 	}
 	index := `{"schema":1,"packages":[{"repo":"o/r","path":"pkg","name":"Review crew","version":"1.0.0","commit":"` +
 		pkgSHA + `","kinds":["team","workflow"],"agents":2,"roles":1}]}`
@@ -178,6 +180,73 @@ func TestPackageInstallFromFolder(t *testing.T) {
 	json.Unmarshal(raw, &out)
 	if out.Package.Source != "local" || out.Package.Ref == "" || out.Package.Name != "Review crew" {
 		t.Fatalf("package = %+v", out.Package)
+	}
+}
+
+// A local folder imported again with the same version but other content updates the same row and files.
+func TestPackageReimportFolderSameVersion(t *testing.T) {
+	e := setup(t)
+	data := e.withPackages(t)
+	src := t.TempDir()
+	os.WriteFile(filepath.Join(src, "hobstack.json"), []byte(pkgManifest), 0o644)
+	os.WriteFile(filepath.Join(src, "README.md"), []byte("# Old readme"), 0o644)
+	code, raw := e.do(t, "POST", "/api/packages", map[string]string{"folder": src})
+	if code != http.StatusCreated {
+		t.Fatalf("import: %d %s", code, raw)
+	}
+	var first struct{ Package store.Package }
+	json.Unmarshal(raw, &first)
+
+	edited := strings.Replace(pkgManifest, "Two agents and a review stage", "Edited description", 1)
+	os.WriteFile(filepath.Join(src, "hobstack.json"), []byte(edited), 0o644)
+	os.WriteFile(filepath.Join(src, "README.md"), []byte("# New readme"), 0o644)
+	code, raw = e.do(t, "POST", "/api/packages", map[string]string{"folder": src})
+	var second struct{ Package store.Package }
+	json.Unmarshal(raw, &second)
+	if code != http.StatusOK || second.Package.ID != first.Package.ID || second.Package.Ref == first.Package.Ref ||
+		second.Package.Description != "Edited description" {
+		t.Fatalf("import again: %d %s", code, raw)
+	}
+	code, raw = e.do(t, "GET", "/api/packages/"+itoa(first.Package.ID), nil)
+	if code != http.StatusOK || !strings.Contains(string(raw), "Edited description") || !strings.Contains(string(raw), "# New readme") {
+		t.Fatalf("get: %d %s", code, raw)
+	}
+	dir := filepath.Join(data, "packages", itoa(first.Package.ID))
+	if b, _ := os.ReadFile(filepath.Join(dir, "hobstack.json")); !strings.Contains(string(b), "Edited description") {
+		t.Fatalf("manifest file not replaced: %s", b)
+	}
+	// only the README changed: still updated (the ref covers all the package files)
+	os.WriteFile(filepath.Join(src, "README.md"), []byte("# Third readme"), 0o644)
+	e.do(t, "POST", "/api/packages", map[string]string{"folder": src})
+	if b, _ := os.ReadFile(filepath.Join(dir, "README.md")); string(b) != "# Third readme" {
+		t.Fatalf("readme not replaced: %s", b)
+	}
+	if list, _ := e.st.ListPackages(); len(list) != 1 {
+		t.Fatalf("packages = %d", len(list))
+	}
+	// nothing left in the packages folder but the package and the cache
+	entries, _ := os.ReadDir(filepath.Join(data, "packages"))
+	for _, en := range entries {
+		if en.Name() != "cache" && en.Name() != itoa(first.Package.ID) {
+			t.Errorf("left behind: %s", en.Name())
+		}
+	}
+}
+
+// A new commit on GitHub under the same version replaces the installed content (same id).
+func TestPackageReinstallGitHubSameVersion(t *testing.T) {
+	e := setup(t)
+	e.withPackages(t)
+	p := e.installPkg(t)
+	code, raw := e.do(t, "POST", "/api/packages", map[string]string{"repo": "o/r", "path": "pkg", "commit": pkgSHA3})
+	var out struct{ Package store.Package }
+	json.Unmarshal(raw, &out)
+	if code != http.StatusOK || out.Package.ID != p.ID || out.Package.Ref != pkgSHA3 || out.Package.Description != "Same version, new commit" {
+		t.Fatalf("install again: %d %s", code, raw)
+	}
+	_, raw = e.do(t, "GET", "/api/packages/"+itoa(p.ID), nil)
+	if !strings.Contains(string(raw), "Same version, new commit") || strings.Contains(string(raw), "# Review crew") {
+		t.Fatalf("get: %s", raw)
 	}
 }
 
