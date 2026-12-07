@@ -456,7 +456,12 @@ func (s *Server) shareSource(pid int64) (pkgs.ShareSource, error) {
 	if src.Memory, err = s.st.ListMemory(pid, false); err != nil {
 		return src, err
 	}
-	src.Home = s.homeDir()
+	// without the home folder the scan cannot find the personal paths (only "~/"): the share still works,
+	// and the log says why once
+	if src.Home, err = s.home(); err != nil {
+		src.Home = ""
+		s.homeWarn.Do(func() { log.Printf("share: the home folder is unknown, the scan skips home paths: %v", err) })
+	}
 	return src, nil
 }
 

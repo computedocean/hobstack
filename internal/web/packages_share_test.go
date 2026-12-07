@@ -1,9 +1,11 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -78,6 +80,24 @@ func TestShareDraftPreviewAndSave(t *testing.T) {
 	// a relative dir is refused
 	if code, _ = e.do(t, "POST", base+"/save", map[string]any{"picks": d.Picks, "dir": "rel/x"}); code != http.StatusBadRequest {
 		t.Fatalf("relative dir: %d", code)
+	}
+}
+
+// An unknown home folder does not fail the share; it is logged once.
+func TestShareUnknownHomeLoggedOnce(t *testing.T) {
+	e := setup(t)
+	e.srv.home = func() (string, error) { return "", errors.New("no HOME") }
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	p := e.createProject(t, t.TempDir())
+	for range 2 {
+		if code, raw := e.do(t, "GET", "/api/projects/"+itoa(p.ID)+"/share", nil); code != http.StatusOK {
+			t.Fatalf("draft: %d %s", code, raw)
+		}
+	}
+	if n := strings.Count(buf.String(), "home folder is unknown"); n != 1 {
+		t.Fatalf("logged %d times: %s", n, buf.String())
 	}
 }
 

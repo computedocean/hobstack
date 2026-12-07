@@ -90,6 +90,38 @@ func TestExportWarnings(t *testing.T) {
 	}
 }
 
+// The path scan finds Unix and Windows home paths (Windows: either slash, any case) and "~/".
+func TestScanTextHomePaths(t *testing.T) {
+	paths := func(text, home string) []string {
+		var out []string
+		for _, w := range scanText("f", text, home) {
+			if w.Kind == "path" {
+				out = append(out, w.Text)
+			}
+		}
+		return out
+	}
+	cases := []struct {
+		text, home string
+		want       int
+	}{
+		{"read /home/u/notes.md", "/home/u", 1},
+		{"read /home/user/notes.md", "/home/u", 0}, // another user's folder, not under the home
+		{`open C:\Users\Yzy\code\app`, `C:\Users\yzy`, 1},
+		{`open c:/users/yzy/code and C:\USERS\YZY\x`, `C:\Users\yzy`, 2},
+		{`open C:\Users\yzyx\code`, `C:\Users\yzy`, 0},
+		{"cache in ~/.npm", "/home/u", 1},
+		{"cache in ~/.npm", "", 1},
+		{"read /home/u/notes.md", "", 0}, // no home known: only "~/" is found
+		{"/Home/U/x", "/home/u", 0},      // a Unix home is case-sensitive
+	}
+	for _, c := range cases {
+		if got := paths(c.text, c.home); len(got) != c.want {
+			t.Errorf("scan %q (home %q) = %v, want %d", c.text, c.home, got, c.want)
+		}
+	}
+}
+
 func TestExportWarningFieldNames(t *testing.T) {
 	src := shareSource()
 	src.Agents = src.Agents[:1]

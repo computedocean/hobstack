@@ -295,14 +295,37 @@ var secretRes = []*regexp.Regexp{
 	regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`),
 }
 
-// scanText finds the paths under home and the secret-like strings in one text, line by line.
+// windowsDriveRe: a path that starts with a drive letter ("C:").
+var windowsDriveRe = regexp.MustCompile(`^[A-Za-z]:`)
+
+// homeMatcher counts the paths under home in a line. A Windows home (a drive letter or a backslash) is
+// matched with either slash and in any case, as Windows paths are; a Unix home exactly, followed by "/".
+// "~/" always counts. An empty home finds only "~/".
+func homeMatcher(home string) (count func(line string) int, label string) {
+	home = strings.TrimRight(home, `/\`)
+	windows := windowsDriveRe.MatchString(home) || strings.Contains(home, `\`)
+	norm := func(s string) string { return strings.ToLower(strings.ReplaceAll(s, `\`, "/")) }
+	switch {
+	case home == "":
+		return func(string) int { return 0 }, ""
+	case windows:
+		prefix := norm(home) + "/"
+		return func(line string) int { return strings.Count(norm(line), prefix) }, home + `\…`
+	default:
+		return func(line string) int { return strings.Count(line, home+"/") }, home + "/…"
+	}
+}
+
+// scanText finds the paths under home (and "~/") and the secret-like strings in one text, line by line.
 func scanText(field, text, home string) []Warning {
 	var out []Warning
+	inHome, label := homeMatcher(home)
 	for i, line := range strings.Split(text, "\n") {
-		if home != "" {
-			for n := strings.Count(line, home+"/"); n > 0; n-- {
-				out = append(out, Warning{Field: field, Line: i + 1, Kind: "path", Text: home + "/…"})
-			}
+		for n := inHome(line); n > 0; n-- {
+			out = append(out, Warning{Field: field, Line: i + 1, Kind: "path", Text: label})
+		}
+		for n := strings.Count(line, "~/"); n > 0; n-- {
+			out = append(out, Warning{Field: field, Line: i + 1, Kind: "path", Text: "~/…"})
 		}
 		for _, re := range secretRes {
 			for _, hit := range re.FindAllString(line, -1) {
