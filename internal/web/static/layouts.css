@@ -135,3 +135,86 @@
     border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
     box-shadow: 0 18px 50px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .3); }
 }
+
+/* ---------- board: list and grid ----------
+   columns (today's look) puts the columns side by side. list: the columns become full-width sections stacked down the
+   page, each card one row (title on the left, the state / id / who on the right). grid: the same sections, the cards as
+   tiles that fill the width. In both "Needs you" sits above the board, and the indicator of a column dragged by its
+   header (col-drop-before / -after) is a line on its top / bottom edge instead of the left / right one. Drag & drop is
+   unchanged: the handlers are on .col and the cards find their column with closest(".col"). */
+html[data-board="list"] .board-row, html[data-board="grid"] .board-row { flex-direction: column; align-items: stretch; overflow-x: visible; }
+/* "Needs you" as a full-width band, its cards side by side */
+html[data-board="list"] .needs-you, html[data-board="grid"] .needs-you {
+  flex: none; width: auto; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; }
+html[data-board="list"] .needs-you > .needs-head, html[data-board="grid"] .needs-you > .needs-head { grid-column: 1 / -1; }
+html[data-board="list"] .board, html[data-board="grid"] .board { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+html[data-board="list"] .col, html[data-board="grid"] .col { padding: var(--sp-1) var(--sp-2) var(--sp-2); }
+html[data-board="list"] .col.empty-col, html[data-board="grid"] .col.empty-col { padding-bottom: var(--sp-1); }
+html[data-board="list"] .col.col-drop-before, html[data-board="grid"] .col.col-drop-before { box-shadow: inset 0 3px 0 var(--amber); }
+html[data-board="list"] .col.col-drop-after, html[data-board="grid"] .col.col-drop-after { box-shadow: inset 0 -3px 0 var(--amber); }
+html[data-board="list"] .col-more, html[data-board="list"] .col-add,
+html[data-board="grid"] .col-more, html[data-board="grid"] .col-add { grid-column: 1 / -1; justify-self: start; }
+
+/* list: one row per card; the foot has a fixed width so the ids and the avatars line up from row to row */
+html[data-board="list"] .col-cards { gap: var(--sp-1); }
+html[data-board="list"] .task { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-4); border-radius: 9px; }
+/* room on the right for the ⋯ button, centered on the row */
+html[data-board="list"] .card-wrap > .task { padding-right: 44px; }
+html[data-board="list"] .card-wrap > .task > .task-labels, html[data-board="list"] .card-wrap > .task > .task-title { padding-right: 0; }
+html[data-board="list"] .card-menu-btn { top: 50%; transform: translateY(-50%); }
+html[data-board="list"] .task-labels { flex: none; flex-wrap: nowrap; max-width: 40%; }
+html[data-board="list"] .task-title { flex: 1 1 280px; min-width: 0; }
+html[data-board="list"] .task-line { flex: none; }
+html[data-board="list"] .task-foot { flex: 0 0 clamp(200px, 20%, 260px); min-width: 0; }
+html[data-board="list"] .task-subs { margin-left: var(--sp-4); }
+
+/* grid: tiles; the foot sits at the bottom so the tiles of a row look even */
+html[data-board="grid"] .col-cards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-3); }
+html[data-board="grid"] .card-wrap { height: 100%; }
+html[data-board="grid"] .task { display: flex; flex-direction: column; gap: var(--sp-2); height: 100%; min-height: 128px; padding: var(--sp-4); }
+html[data-board="grid"] .task-foot { margin-top: auto; }
+html[data-board="grid"] .task-group { align-content: start; }
+
+/* the "Unassigned" circle (.avatar.empty) also gets the padding / margin of the generic .empty class from app.css;
+   the variants draw it at the avatar's own size */
+html[data-board="list"] .task-foot .avatar.empty, html[data-board="grid"] .task-foot .avatar.empty,
+html[data-card="compact"] .task-foot .avatar.empty, html[data-card="large"] .task-foot .avatar.empty { padding: 0; margin: 0; }
+
+/* ---------- card: compact and large ----------
+   normal is today's card. compact: no state line, tighter padding, a smaller title and avatar. large: more room,
+   a bigger title and avatar (and wider columns / tiles to hold them). */
+html[data-card="compact"] .task-line { display: none; }
+html[data-card="compact"] .task { padding: var(--sp-2) var(--sp-3); gap: var(--sp-1); }
+html[data-card="compact"] .task-title { font-size: 14px; line-height: 1.35; }
+html[data-card="compact"] .task-foot { min-height: 20px; gap: 10px; font-size: 12.5px; }
+html[data-card="compact"] .task-id { font-size: 12px; }
+html[data-card="compact"] .task-foot .avatar { width: 20px; height: 20px; font-size: 8.5px; }
+html[data-card="compact"] .col-cards { gap: var(--sp-1); }
+html[data-card="compact"] .card-menu-btn { top: 4px; right: 4px; width: 24px; height: 24px; }
+html[data-card="compact"][data-board="list"] .task { padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
+html[data-card="compact"][data-board="list"] .col-cards { gap: 3px; }
+html[data-card="compact"][data-board="grid"] .task { min-height: 92px; padding: var(--sp-3); }
+html[data-card="compact"][data-board="grid"] .col-cards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-2); }
+
+html[data-card="large"] .board { grid-auto-columns: minmax(290px, 1fr); }
+html[data-card="large"] .task { padding: calc(var(--sp-4) + 4px) calc(var(--sp-4) + 6px); gap: var(--sp-3); border-radius: 14px; }
+html[data-card="large"] .task-title { font-size: 17px; font-weight: 600; line-height: 1.35; }
+html[data-card="large"] .task-line { font-size: 14px; }
+html[data-card="large"] .task-foot { min-height: 32px; font-size: 14px; }
+html[data-card="large"] .task-id { font-size: 13.5px; }
+html[data-card="large"] .task-foot .avatar { width: 32px; height: 32px; font-size: 13.5px; }
+html[data-card="large"] .col-cards { gap: var(--sp-3); }
+html[data-card="large"] .card-menu-btn { top: 10px; right: 10px; }
+html[data-card="large"][data-board="list"] .task { padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
+html[data-card="large"][data-board="list"] .col-cards { gap: var(--sp-2); }
+html[data-card="large"][data-board="grid"] .task { min-height: 168px; padding: calc(var(--sp-4) + 6px); }
+html[data-card="large"][data-board="grid"] .col-cards { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--sp-4); }
+/* the ⋯ button keeps its place on a list row */
+html[data-card][data-board="list"] .card-menu-btn { top: 50%; right: 8px; }
+
+/* ---------- density: compact and airy ----------
+   The board, the cards, the chat, the Projects / Memory tables, the Settings rows and the modals space themselves with
+   --sp-1..--sp-4 (app.css :root: 6 / 10 / 14 / 16 px). compact = x0.75, airy = x1.3. */
+html[data-density="compact"] { --sp-1: 4.5px; --sp-2: 7.5px; --sp-3: 10.5px; --sp-4: 12px; }
+html[data-density="airy"] { --sp-1: 7.8px; --sp-2: 13px; --sp-3: 18.2px; --sp-4: 20.8px; }
