@@ -118,9 +118,12 @@ function barRow2(nav, right, withField = true, omniCtx = () => null) {
 }
 
 // topbar: the bar of the pages outside a project (and the project's sub-pages). crumbs = "projects" | "library" |
-// "gallery" | "settings" (the main nav, with that link active) or [[text, href|null], ...] (breadcrumbs); right = the page's buttons.
+// "gallery" | "gallery-item" | "settings" (the main nav, with that link active; "gallery-item" = a package page, Gallery
+// active) or [[text, href|null], ...] (breadcrumbs); right = the page's buttons.
 export function topbar(crumbs, ...right) {
   let nav;
+  const page = crumbs;
+  if (crumbs === "gallery-item") crumbs = "gallery";
   if (typeof crumbs === "string") {
     nav = el("nav", { class: "mainnav", "aria-label": "Main" },
       [["projects", "Projects", "#/"], ["library", "Library", "#/library/tools"], ["gallery", "Gallery", "#/gallery"], ["settings", "Settings", "#/settings"]].map(([id, label, href]) =>
@@ -133,8 +136,8 @@ export function topbar(crumbs, ...right) {
     });
     nav = el("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, parts);
   }
-  // the Projects page has its own search over the table (the field would only repeat it); Cmd/Ctrl+K focuses that one
-  return el("header", { class: "topbar" }, barRow1(null), barRow2(nav, right, crumbs !== "projects"));
+  // the Projects and Gallery lists have their own search (the field would only repeat it); Cmd/Ctrl+K focuses that one
+  return el("header", { class: "topbar" }, barRow1(null), barRow2(nav, right, page !== "projects" && page !== "gallery"));
 }
 
 // projectTopbar: the bar of a project page. sections = the project's sections (row 2, left); team + teamActions go on

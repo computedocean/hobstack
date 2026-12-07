@@ -287,17 +287,18 @@ function drawPackage(root, d) {
       el("p", { class: "hint" }, "Nothing is changed until you review what the package adds and apply it."),
       remove));
 
-  const shotName = d.screenshotUrl ? "screenshot" : "";
   const readme = d.readme ? renderDoc(d.readme, {
     filePath: "README.md",
+    // a stranger's README must not make the app load images from anywhere: they show their alt text
+    externalImages: false,
     // only the package's own screenshot is served; other relative images show their alt text
-    imageUrl: (p) => (shotName && /^screenshot\.(png|jpe?g|webp)$/i.test(p) ? d.screenshotUrl : null),
+    imageUrl: (p) => (d.screenshotUrl && /^screenshot\.(png|jpe?g|webp)$/i.test(p) ? d.screenshotUrl : null),
     hasFile: () => false,
     openFile: () => {},
   }) : el("p", { class: "hint" }, "This package has no README.");
 
   root.append(
-    topbar("gallery"),
+    topbar("gallery-item"),
     el("div", { class: "lib-item gal-item" },
       el("div", { class: "lib-item-main" },
         el("nav", { class: "lib-crumbs", "aria-label": "Breadcrumb" },

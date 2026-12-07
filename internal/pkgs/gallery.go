@@ -39,6 +39,7 @@ type IndexEntry struct {
 	Roles       int       `json:"roles"`
 	Stars       int       `json:"stars"`
 	UpdatedAt   time.Time `json:"updatedAt"`
+	CreatedAt   time.Time `json:"createdAt"` // when the repo was created (the gallery's "New" sort); zero in older indexes
 }
 
 // Index is the gallery's index.json.

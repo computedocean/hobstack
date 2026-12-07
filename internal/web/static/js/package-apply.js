@@ -216,13 +216,14 @@ export function renderPreview(container, preview, choices, onChange, opts = {}) 
 // ---------- the page ----------
 
 export async function packageApplyView(root, projectId, packageId) {
-  const [project, pkg] = await Promise.all([api(`/api/projects/${projectId}`), api(`/api/packages/${packageId}`)]);
+  let [project, pkg] = await Promise.all([api(`/api/projects/${projectId}`), api(`/api/packages/${packageId}`)]);
   let state = await api(`/api/packages/${packageId}/preview`, { method: "POST", body: { projectId } }); // {preview, choices, previewHash}
   let good = state; // the last answer of the server (state may hold choices still being planned)
   const m = pkg.manifest;
   let pending = 0; // preview requests in flight: Apply waits, so it never posts a hash for other choices
   let seq = 0;
   let done = false;
+  let applying = false; // the apply request is in flight: everything is read-only
 
   const previewBox = el("div");
   const summary = el("span", { class: "pa-summary" });
@@ -242,10 +243,15 @@ export async function packageApplyView(root, projectId, packageId) {
 
   function draw() {
     renderPreview(previewBox, state.preview, state.choices, onChange,
-      { manifest: m, agents: liveAgents(), disabled: done });
+      { manifest: m, agents: liveAgents(), disabled: done || applying });
     const s = applySummary(state.preview);
     summary.textContent = done ? "Applied." : s ? `Adds ${s}.` : "Nothing selected to add.";
-    apply.disabled = done || pending > 0 || !s;
+    updateApply();
+  }
+
+  // updateApply: Apply is usable only on a preview the server made for the choices on screen
+  function updateApply() {
+    apply.disabled = done || applying || pending > 0 || !applySummary(state.preview);
   }
 
   async function onChange(next) {
@@ -262,11 +268,14 @@ export async function packageApplyView(root, projectId, packageId) {
     } finally {
       pending--;
       if (my === seq) draw();
+      else if (pending === 0) updateApply(); // an older answer came last: the newest one is already drawn
     }
   }
 
   apply.addEventListener("click", async () => {
-    apply.disabled = true;
+    if (pending > 0 || applying || done) return; // a preview for newer choices is still on its way
+    applying = true;
+    draw();
     apply.textContent = "Applying…";
     try {
       await api(`/api/packages/${packageId}/apply`, { method: "POST",
@@ -280,13 +289,16 @@ export async function packageApplyView(root, projectId, packageId) {
       if (err.status === 409 && err.data?.preview) {
         // the project changed since this preview: the server planned again on what is there now
         state = good = { preview: err.data.preview, choices: err.data.choices, previewHash: err.data.previewHash };
+        // and the agents offered in "Add under" and the role selects are read again (one may be gone)
+        try { project = await api(`/api/projects/${projectId}`); } catch { /* keep the list we have */ }
         toast("The project changed; check again");
       } else {
         toast(err.message);
       }
     } finally {
+      applying = false;
       apply.textContent = "Apply";
-      if (!done) draw(); else renderPreview(previewBox, state.preview, state.choices, () => {}, { manifest: m, agents: liveAgents(), disabled: true });
+      draw(); // after a success done keeps everything read-only
     }
   });
 

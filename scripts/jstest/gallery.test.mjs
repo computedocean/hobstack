@@ -70,6 +70,17 @@ test("sortPackages: new by createdAt, falling back to updatedAt", () => {
   assert.deepEqual(names(sortPackages(list, "new")), ["young", "no created", "old"]);
 });
 
+test("sortPackages: Go's zero time (an index without the date) counts as no date", () => {
+  const zero = "0001-01-01T00:00:00Z";
+  const list = [
+    { name: "zero created", createdAt: zero, updatedAt: "2026-12-06T00:00:00Z" },
+    { name: "created", createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-02T00:00:00Z" },
+    { name: "nothing", createdAt: zero, updatedAt: zero },
+  ];
+  assert.deepEqual(names(sortPackages(list, "new")), ["zero created", "created", "nothing"]);
+  assert.deepEqual(names(sortPackages(list, "updated")), ["zero created", "created", "nothing"]);
+});
+
 test("sortPackages does not change its input", () => {
   const list = entries.slice();
   sortPackages(list, "popular");

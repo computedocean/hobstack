@@ -37,6 +37,7 @@ type searchResult struct {
 		DefaultBranch string    `json:"default_branch"`
 		Stars         int       `json:"stargazers_count"`
 		PushedAt      time.Time `json:"pushed_at"`
+		CreatedAt     time.Time `json:"created_at"`
 	} `json:"items"`
 }
 
@@ -70,6 +71,7 @@ func (b *Builder) Build(ctx context.Context) (Index, error) {
 			}
 			e.Stars = it.Stars
 			e.UpdatedAt = it.PushedAt
+			e.CreatedAt = it.CreatedAt
 			idx.Packages = append(idx.Packages, e)
 		}
 	}

@@ -10,6 +10,7 @@ import { parseDoc, plainText, resolveLink, slugify } from "./md-doc-logic.js";
 // opts.imageUrl(path): the URL of a file of the folder (an image), or null when it is not in the project
 // opts.hasFile(path): whether the folder's list has that file
 // opts.openFile(path, anchor): open another file of the folder
+// opts.externalImages: false = images with an http(s) address are not loaded (their alt text shows); default true
 export function renderDoc(text, opts) {
   const root = el("article", { class: "mdoc" });
   const ids = new Map(); // slug -> times used, for unique heading anchors (like GitHub: x, x-1, x-2)
@@ -79,7 +80,8 @@ function inlines(nodes, ctx) {
 
 function image(src, alt, ctx) {
   const r = resolveLink(src, ctx.filePath);
-  const url = !r ? null : r.kind === "external" ? (/^https?:/i.test(r.url) ? r.url : null) : r.kind === "file" ? ctx.imageUrl(r.path) : null;
+  const external = ctx.externalImages !== false && r?.kind === "external" && /^https?:/i.test(r.url);
+  const url = !r ? null : r.kind === "external" ? (external ? r.url : null) : r.kind === "file" ? ctx.imageUrl(r.path) : null;
   if (!url) return el("span", { class: "mdoc-noimg", title: src }, alt || src);
   const img = el("img", { src: url, alt, loading: "lazy" });
   img.addEventListener("error", () => img.replaceWith(el("span", { class: "mdoc-noimg", title: src }, alt || src)), { once: true });

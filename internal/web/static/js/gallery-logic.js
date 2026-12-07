@@ -69,14 +69,18 @@ const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || "")
 // newer: the later date first; an entry without a date goes after the ones that have one
 const newer = (x, y) => (x && y ? y.localeCompare(x) : x ? -1 : y ? 1 : 0);
 
-// sortPackages: a sorted copy. "popular" = stars; "updated" = updatedAt; "new" = createdAt (the index may not
+// dateOf: an RFC 3339 date, or "" when missing; Go writes a zero time.Time (an older index without the field)
+// as "0001-01-01T00:00:00Z", which counts as missing too.
+const dateOf = (s) => (s && !String(s).startsWith("0001-") ? String(s) : "");
+
+// sortPackages: a sorted copy. "popular" = stars; "updated" = updatedAt; "new" = createdAt (an older index does not
 // have it, then updatedAt). Ties go by name.
 export function sortPackages(entries, how) {
   const list = (entries || []).slice();
   const cmp = {
     popular: (a, b) => (b.stars || 0) - (a.stars || 0),
-    updated: (a, b) => newer(a.updatedAt, b.updatedAt),
-    new: (a, b) => newer(a.createdAt || a.updatedAt, b.createdAt || b.updatedAt),
+    updated: (a, b) => newer(dateOf(a.updatedAt), dateOf(b.updatedAt)),
+    new: (a, b) => newer(dateOf(a.createdAt) || dateOf(a.updatedAt), dateOf(b.createdAt) || dateOf(b.updatedAt)),
   }[how] || (() => 0);
   return list.sort((a, b) => cmp(a, b) || byName(a, b));
 }

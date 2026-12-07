@@ -34,7 +34,7 @@ func galleryFake(t *testing.T, searchStatus int) *Builder {
 			return
 		}
 		fmt.Fprint(w, `{"items":[
-		 {"full_name":"o/good","default_branch":"main","stargazers_count":7,"pushed_at":"2026-12-01T10:00:00Z"},
+		 {"full_name":"o/good","default_branch":"main","stargazers_count":7,"pushed_at":"2026-12-01T10:00:00Z","created_at":"2025-03-04T10:00:00Z"},
 		 {"full_name":"o/bad","default_branch":"main","stargazers_count":9,"pushed_at":"2026-12-01T10:00:00Z"}]}`)
 	})
 	mux.HandleFunc("/repos/o/good/commits/main", func(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +70,7 @@ func TestIndexBuild(t *testing.T) {
 	e := idx.Packages[0]
 	if e.Repo != "o/good" || e.Stars != 7 || e.Commit != "abcdef1234567" || e.Name != "Good" ||
 		e.Agents != 1 || e.Roles != 1 || strings.Join(e.Kinds, ",") != "team" || e.Path != "" ||
-		e.UpdatedAt.Year() != 2026 {
+		e.UpdatedAt.Year() != 2026 || !e.CreatedAt.Equal(time.Date(2025, 3, 4, 10, 0, 0, 0, time.UTC)) {
 		t.Fatalf("bad entry %+v", e)
 	}
 }
