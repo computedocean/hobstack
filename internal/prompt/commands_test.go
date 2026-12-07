@@ -101,6 +101,23 @@ func TestMatchCommandSplitting(t *testing.T) {
 	}
 }
 
+func TestEffectiveMode(t *testing.T) {
+	rs := rules("sudo", "block", "sudo apt", "ask")
+	for _, c := range []struct {
+		cmd, mode string
+		ok        bool
+	}{
+		{"sudo apt install", "ask", true}, // the longest prefix
+		{"sudo rm", "block", true},
+		{"sudoers", "", false}, // whole words only
+		{"curl", "", false},
+	} {
+		if mode, ok := EffectiveMode(rs, c.cmd); mode != c.mode || ok != c.ok {
+			t.Errorf("%q: got %q %v, want %q %v", c.cmd, mode, ok, c.mode, c.ok)
+		}
+	}
+}
+
 func TestDenyingRule(t *testing.T) {
 	r := rules("git", store.CmdAsk, "git status", store.CmdAllow, "docker", store.CmdBlock, "git push", store.CmdAsk)
 	if m, p := DenyingRule("git status", r); m != store.CmdAsk || p != "git" {

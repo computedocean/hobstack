@@ -81,6 +81,13 @@ func matchPart(cmd string, rules []store.CommandRule) (store.CommandRule, bool) 
 	return best, found
 }
 
+// EffectiveMode: the mode of the rule that decides a single command (the longest whole-word prefix, as in
+// MatchCommand for one piece); matched = false when no rule applies. The rules must already be normalized.
+func EffectiveMode(rules []store.CommandRule, command string) (mode string, matched bool) {
+	r, ok := matchPart(command, rules)
+	return r.Mode, ok
+}
+
 // MatchCommand returns the state and the prefix of the rule that decides the command (Block > Ask > Allow across pieces);
 // "", "" if no rule matches.
 func MatchCommand(command string, rules []store.CommandRule) (mode, prefix string) {

@@ -57,7 +57,7 @@ type Preview struct {
 	Memory    []PreviewItem  `json:"memory"`
 	Rules     []PreviewRule  `json:"rules"`
 	Brief     *PreviewItem   `json:"brief"`
-	Flags     int            `json:"flags"` // agents with flagged tools + flagged rules
+	Flags     int            `json:"flags"` // agents with flagged tools + flagged rules; not the agents' instructions (the UI counts those)
 }
 
 // PreviewAgent is a package agent that would be created (only when the team is applied).
@@ -88,7 +88,8 @@ type PreviewItem struct {
 	Skip   string `json:"skip"`
 }
 
-// PreviewRule: Effective is the project's effective mode for the prefix ("" = no rule); Flag is "allow" (an
+// PreviewRule: Effective is the mode of the effective rule that covers the prefix (the longest whole-word
+// prefix match, so "sudo: block" covers "sudo apt"; "" = no rule); Flag is "allow" (an
 // allow where there is no rule) or "loosens" (less strict than the effective rule); Checked = it will be added.
 type PreviewRule struct {
 	Prefix    string `json:"prefix"`
@@ -368,12 +369,11 @@ func (p *planner) plan() {
 	}
 
 	// rules: compared with the effective rules (global + project); no rule counts as allow
-	effective := map[string]string{}
-	for _, r := range prompt.EffectiveRules(t.GlobalRules, t.ProjectRules) {
-		effective[r.Prefix] = r.Mode
-	}
+	// (the longest whole-word prefix that covers the package's prefix decides, as for a real command:
+	// "sudo: block" covers "sudo apt")
+	effective := prompt.EffectiveRules(t.GlobalRules, t.ProjectRules)
 	for _, r := range w.CommandRules {
-		eff, has := effective[r.Prefix]
+		eff, has := prompt.EffectiveMode(effective, r.Prefix)
 		pr := PreviewRule{Prefix: r.Prefix, Mode: r.Mode, Effective: eff}
 		cmp := eff
 		if !has {

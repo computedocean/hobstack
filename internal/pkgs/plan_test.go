@@ -133,6 +133,24 @@ func TestPlanFlags(t *testing.T) {
 	}
 }
 
+// A broader effective rule covers the package's longer prefix (the longest whole-word prefix decides).
+func TestPlanRulesUnderBroaderRule(t *testing.T) {
+	m, tg := planFixture(t)
+	m.Workflow.CommandRules = []store.CommandRule{
+		{Prefix: "sudo apt", Mode: store.CmdAsk},
+		{Prefix: "rm -rf", Mode: store.CmdBlock},
+	}
+	tg.GlobalRules = []store.CommandRule{{Prefix: "sudo", Mode: store.CmdBlock}, {Prefix: "rm", Mode: store.CmdBlock}}
+	p := Plan(m, tg, DefaultChoices(m, tg))
+	want := []PreviewRule{
+		{Prefix: "sudo apt", Mode: "ask", Effective: "block", Flag: "loosens", Checked: false},
+		{Prefix: "rm -rf", Mode: "block", Effective: "block", Flag: "", Checked: true},
+	}
+	if !slices.Equal(p.Rules, want) {
+		t.Fatalf("rules = %+v", p.Rules)
+	}
+}
+
 func TestPlanSkips(t *testing.T) {
 	m, tg := planFixture(t)
 	tg.Stages = []store.Stage{{ID: 1, Name: "build", Kind: "work"}}
