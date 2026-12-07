@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -374,6 +375,160 @@ func (s *Server) addPackage(p store.Package, fill func(dir string) (*pkgs.Fetche
 		return p, false, err
 	}
 	return p, true, nil
+}
+
+// --- Share as template ---
+
+// shareSource loads what pkgs.Export reads: the project's own rules (not the global ones) and the active memory.
+func (s *Server) shareSource(pid int64) (pkgs.ShareSource, error) {
+	var src pkgs.ShareSource
+	var err error
+	if src.Project, err = s.st.GetProject(pid); err != nil {
+		return src, err
+	}
+	if src.Agents, err = s.st.ListAgents(pid); err != nil {
+		return src, err
+	}
+	if src.Stages, err = s.st.ListStages(pid); err != nil {
+		return src, err
+	}
+	if src.Recurring, err = s.st.ListRecurring(pid); err != nil {
+		return src, err
+	}
+	if src.Rules, err = s.st.CommandRules(pid); err != nil {
+		return src, err
+	}
+	if src.Memory, err = s.st.ListMemory(pid, false); err != nil {
+		return src, err
+	}
+	src.Home = s.homeDir()
+	return src, nil
+}
+
+// sharePreview is the answer of the preview: the manifest, its README and the warnings.
+func sharePreview(src pkgs.ShareSource, picks pkgs.SharePicks) (map[string]any, error) {
+	m, warns, err := pkgs.Export(src, picks)
+	if err != nil {
+		return nil, err
+	}
+	if warns == nil {
+		warns = []pkgs.Warning{}
+	}
+	return map[string]any{"manifest": m, "readme": pkgs.Readme(m), "warnings": warns}, nil
+}
+
+// getShare is the draft of the share form: default picks, what they give and the state of `gh`
+// (publishing through gh is a later step: for now it is reported as not found).
+func (s *Server) getShare(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	src, err := s.shareSource(pid)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	last, err := s.st.LastPublished(pid)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	picks := pkgs.DefaultPicks(src, last)
+	out, err := sharePreview(src, picks)
+	if err != nil {
+		// a project with nothing to share yet still gets its form; the error is shown beside it
+		out = map[string]any{"manifest": nil, "readme": "", "warnings": []pkgs.Warning{}, "error": err.Error()}
+	}
+	out["picks"] = picks
+	out["gh"] = map[string]any{"found": false, "login": "", "error": ""}
+	writeJSON(w, http.StatusOK, out)
+}
+
+type sharePicksIn struct {
+	Picks  pkgs.SharePicks `json:"picks"`
+	Readme string          `json:"readme"`
+	Dir    string          `json:"dir"`
+}
+
+func (s *Server) previewShare(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var in sharePicksIn
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	src, err := s.shareSource(pid)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	out, err := sharePreview(src, in.Picks)
+	if err != nil {
+		packageErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// saveShare writes hobstack.json + README.md (the user's edited README) to a folder and reveals it.
+func (s *Server) saveShare(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var in sharePicksIn
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	src, err := s.shareSource(pid)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	m, _, err := pkgs.Export(src, in.Picks)
+	if err != nil {
+		packageErr(w, err)
+		return
+	}
+	dir := strings.TrimSpace(in.Dir)
+	if dir == "" {
+		home, err := s.home()
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		slug := pkgs.Slug(m.Name)
+		if slug == "" {
+			slug = "package"
+		}
+		dir = filepath.Join(home, "HobStack", "packages", slug)
+	} else if !filepath.IsAbs(dir) {
+		fail(w, badRequest("the folder must be an absolute path"))
+		return
+	}
+	dir = filepath.Clean(dir)
+	readme := in.Readme
+	if strings.TrimSpace(readme) == "" {
+		readme = pkgs.Readme(m)
+	}
+	if err := pkgs.WritePackage(dir, m, readme); err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if s.opener != nil {
+		if err := s.opener.Reveal(dir); err != nil {
+			log.Printf("share: reveal %s: %v", dir, err)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"dir": dir})
 }
 
 // copyPackageFiles copies the package files from one folder into another (both through a root).

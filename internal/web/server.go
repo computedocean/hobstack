@@ -336,6 +336,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/packages/{id}/preview", s.previewPackage)
 	mux.HandleFunc("POST /api/packages/{id}/apply", s.applyPackage)
 	mux.HandleFunc("GET /api/projects/{id}/packages", s.listProjectPackages)
+	mux.HandleFunc("GET /api/projects/{id}/share", s.getShare)
+	mux.HandleFunc("POST /api/projects/{id}/share/preview", s.previewShare)
+	mux.HandleFunc("POST /api/projects/{id}/share/save", s.saveShare)
 
 	mux.HandleFunc("GET /api/runs/{id}/events", s.streamRun)
 
