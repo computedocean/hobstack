@@ -20,6 +20,8 @@ func TestCheckCSSAccepts(t *testing.T) {
 		`.a::after{content:"a"}`,
 		`html{scroll-behavior:smooth;overscroll-behavior:none}`,
 		`.a{background:image-set(url(bg.webp) 1x)}`,
+		`.a{background:image-set("bg.webp" type("image/webp") 1x, url(bg.webp) 2dppx)}`,
+		`.a{background:image-set(linear-gradient(red, blue) 1x)}`,
 		"/* a plain comment */ .a{gap:1px}",
 		".a::after{content:\"\u2192\"}",
 	} {
@@ -69,6 +71,19 @@ func TestCheckCSSRefuses(t *testing.T) {
 		{`.a{background:url(%2e%2e/api/x)}`, 1},
 		{`.a{background:url(a//b.png)}`, 1},
 		{`.a{background:url(./bg.webp)}`, 1},
+		{`.a{background-image:image-set(/*)*/"https://evil.example/a.png" 1x)}`, 1},
+		{`.a{background-image:-webkit-image-set(/*)*/"https://evil.example/a.png" 1x)}`, 1},
+		{`.a{background-image:image-set(/*)*/var(--u) 1x)}`, 1},
+		{`.a{background:src(/*"ok.png")*/"https://evil.example/a.png")}`, 1},
+		{"@function --u() returns <string> { result: \"https://evil.example/a\"; }\n.fn{background-image:image-set(--u() 1x)}", 1},
+		{"\n.fn{background-image:image-set(--u() 1x)}", 2},
+		{`.a{width:calc(--u())}`, 1},
+		{`.a{background:image-set(foo("bg.webp") 1x)}`, 1},
+		{`.a{background:image-set("bg.webp" type("text/ht ml") 1x)}`, 1},
+		{`.a{background:image-set(linear-gradient(url(bg.webp), red) 1x)}`, 1},
+		{`.a{background:image-set(linear-gradient("x", red) 1x)}`, 1},
+		{`.a{background:image-set(red 1x)}`, 1},
+		{"\r\n\r\n.a{background:url(http://x)}", 3},
 	}
 	for _, c := range cases {
 		err := CheckCSS([]byte(c.css), func(p string) bool { return true })

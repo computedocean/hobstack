@@ -2,6 +2,7 @@ package themes
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -23,7 +24,7 @@ func (e *CSSError) Error() string {
 
 // Forbidden tokens, matched case-insensitively anywhere in the text (also
 // inside strings: when in doubt, refuse).
-var forbiddenTokens = []string{"@import", "expression(", "-moz-binding", "behavior"}
+var forbiddenTokens = []string{"@import", "expression(", "-moz-binding", "behavior", "@function"}
 
 // Legitimate properties that contain "behavior"; blanked before the scan.
 var behaviorOK = []string{"scroll-behavior", "overscroll-behavior"}
@@ -31,6 +32,19 @@ var behaviorOK = []string{"scroll-behavior", "overscroll-behavior"}
 // Functions whose arguments name a file. url( takes one target; the others
 // take every quoted string inside them.
 var fileFuncs = []string{"url(", "image-set(", "-webkit-image-set(", "src(", "image("}
+
+// A call of a custom function (--name(...)) could return a string or url we
+// never see, so it is refused anywhere.
+var dashedCall = regexp.MustCompile(`--[a-z0-9_-]*\(`)
+
+var mimeRe = regexp.MustCompile(`^[a-z]+/[a-z0-9.+-]+$`)
+var numberRe = regexp.MustCompile(`^[0-9]*\.?[0-9]+(x|dpi|dppx|dpcm)$`)
+
+// Gradient functions allowed inside image-set() and friends.
+var gradients = map[string]bool{
+	"linear-gradient": true, "radial-gradient": true, "conic-gradient": true,
+	"repeating-linear-gradient": true, "repeating-radial-gradient": true, "repeating-conic-gradient": true,
+}
 
 // CheckCSS is the security gate for an imported theme.css: it must not load
 // anything from outside the theme (no network, no other folders). has tells
@@ -54,6 +68,9 @@ func CheckCSS(css []byte, has func(path string) bool) error {
 	for _, ok := range behaviorOK {
 		// Same length, so offsets (and line numbers) stay valid.
 		low = strings.ReplaceAll(low, ok, strings.Repeat("_", len(ok)))
+	}
+	if loc := dashedCall.FindStringIndex(low); loc != nil {
+		return &CSSError{Line: lineAt(clean, loc[0]), Msg: "custom functions (--name()) are not allowed"}
 	}
 	for _, tok := range forbiddenTokens {
 		if i := strings.Index(low, tok); i >= 0 {
@@ -83,23 +100,79 @@ func CheckCSS(css []byte, has func(path string) bool) error {
 				}
 			}
 			// Nested functions are checked on their own turn of the loop.
-			var targets []string
 			if fn == "url(" {
-				targets = []string{urlTarget(args)}
-			} else {
-				targets = quotedStrings(args)
-				if len(targets) == 0 && fn != "image-set(" && fn != "-webkit-image-set(" {
-					return &CSSError{Line: line, Msg: fn + " needs a quoted path to a theme file"}
-				}
-			}
-			for _, t := range targets {
-				if msg := badTarget(t, has); msg != "" {
+				if msg := badTarget(urlTarget(args), has); msg != "" {
 					return &CSSError{Line: line, Msg: msg}
 				}
+			} else if msg := checkImageArgs(args, has); msg != "" {
+				return &CSSError{Line: line, Msg: fn + " " + msg}
 			}
 		}
 	}
 	return nil
+}
+
+// checkImageArgs allows only a whitelist of tokens inside image-set( and
+// friends: strings that are theme files, url(...), type("mime"), resolutions
+// and gradients. Returns why it is refused, "" when fine. Nested url( is
+// checked again by the main loop.
+func checkImageArgs(args string, has func(string) bool) string {
+	if strings.Contains(args, "/*") {
+		return "must not contain comments"
+	}
+	for i := 0; i < len(args); {
+		c := args[i]
+		switch {
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == ',':
+			i++
+		case c == '"' || c == '\'':
+			j := strings.IndexByte(args[i+1:], c)
+			if j < 0 {
+				return "has an unclosed string"
+			}
+			if msg := badTarget(args[i+1:i+1+j], has); msg != "" {
+				return msg
+			}
+			i += j + 2
+		default:
+			// A word: a name followed by "(", or a resolution like 2x.
+			j := i
+			for j < len(args) && (args[j] >= 'a' && args[j] <= 'z' || args[j] >= 'A' && args[j] <= 'Z' ||
+				args[j] >= '0' && args[j] <= '9' || args[j] == '-' || args[j] == '.') {
+				j++
+			}
+			word := asciiLower(args[i:j])
+			if j < len(args) && args[j] == '(' {
+				inner, ok := funcArgs(args[j+1:])
+				if !ok {
+					return "is not closed"
+				}
+				switch {
+				case word == "url":
+				case word == "type":
+					m := strings.TrimSpace(inner)
+					if len(m) < 2 || (m[0] != '"' && m[0] != '\'') || m[len(m)-1] != m[0] || !mimeRe.MatchString(asciiLower(m[1:len(m)-1])) {
+						return "has a bad type()"
+					}
+				case gradients[word]:
+					li := asciiLower(inner)
+					for _, bad := range []string{"\"", "'", "url(", "image", "src(", "var(", "attr(", "env(", "--"} {
+						if strings.Contains(li, bad) {
+							return "has a gradient with " + bad
+						}
+					}
+				default:
+					return fmt.Sprintf("does not allow %s()", word)
+				}
+				i = j + 1 + len(inner) + 1
+			} else if word != "" && numberRe.MatchString(word) {
+				i = j
+			} else {
+				return fmt.Sprintf("does not allow %q", args[i:max(j, i+1)])
+			}
+		}
+	}
+	return ""
 }
 
 // badTarget returns why a path cannot be loaded, "" when it is a theme file.
@@ -164,23 +237,6 @@ func urlTarget(args string) string {
 	return a
 }
 
-// quotedStrings returns the contents of every string in s.
-func quotedStrings(s string) []string {
-	var out []string
-	for i := 0; i < len(s); i++ {
-		if s[i] == '"' || s[i] == '\'' {
-			j := strings.IndexByte(s[i+1:], s[i])
-			if j < 0 {
-				out = append(out, s[i+1:]+")")
-				break
-			}
-			out = append(out, s[i+1:i+1+j])
-			i += j + 1
-		}
-	}
-	return out
-}
-
 // checkComments refuses a "/*" that is never closed.
 func checkComments(s string) error {
 	for i := 0; ; {
@@ -209,7 +265,19 @@ func asciiLower(s string) string {
 	return string(b)
 }
 
-// lineAt is the 1-based line of byte offset i.
+// lineAt is the 1-based line of byte offset i. \n, \r\n, \r and \f all
+// break a line, like in CSS.
 func lineAt(s string, i int) int {
-	return strings.Count(s[:i], "\n") + 1
+	n := 1
+	for k := 0; k < i && k < len(s); k++ {
+		switch s[k] {
+		case '\n', '\f':
+			n++
+		case '\r':
+			if k+1 >= len(s) || s[k+1] != '\n' {
+				n++
+			}
+		}
+	}
+	return n
 }
