@@ -247,3 +247,29 @@ func TestValid(t *testing.T) {
 		}
 	}
 }
+
+func TestRawFileTooLarge(t *testing.T) {
+	r := testRemote(t, func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/raw/o/r/abc1234/big.txt":
+			w.Write([]byte(strings.Repeat("x", 100)))
+		case "/raw/o/r/abc1234/small.txt":
+			w.Write([]byte("hi"))
+		default:
+			http.NotFound(w, req)
+		}
+	})
+	ctx := context.Background()
+	if b, err := r.RawFile(ctx, "o/r", "abc1234", "small.txt", 10); err != nil || string(b) != "hi" {
+		t.Errorf("small: %q %v", b, err)
+	}
+	if _, err := r.RawFile(ctx, "o/r", "abc1234", "big.txt", 10); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("big: %v", err)
+	}
+	if _, err := r.RawFile(ctx, "o/r", "abc1234", "none.txt", 10); !errors.Is(err, ErrNotFound) {
+		t.Errorf("none: %v", err)
+	}
+	if _, err := r.RawFile(ctx, "o/r", "abc1234", "../x", 10); err == nil {
+		t.Errorf("bad path accepted")
+	}
+}

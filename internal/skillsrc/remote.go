@@ -367,3 +367,31 @@ func (r *Remote) fetchClient() *http.Client {
 	}
 	return r.fetchHTTP
 }
+
+// RawFile reads one file of the repo at a pinned commit from raw.githubusercontent.com. 404 = ErrNotFound,
+// a body over max bytes = ErrTooLarge. path is a clean relative path (see ValidRepoPath), not empty.
+func (r *Remote) RawFile(ctx context.Context, repo, sha, path string, max int64) ([]byte, error) {
+	if !ValidRepo(repo) {
+		return nil, fmt.Errorf("invalid repository %q", repo)
+	}
+	if !shaRe.MatchString(sha) {
+		return nil, fmt.Errorf("invalid commit %q", sha)
+	}
+	if path == "" || !ValidRepoPath(path) {
+		return nil, fmt.Errorf("invalid path %q", path)
+	}
+	body, err := r.get(ctx, r.RawURL+"/"+repo+"/"+sha+"/"+path)
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+	// read one byte more than max to tell "exactly max" from "too large"
+	data, err := io.ReadAll(io.LimitReader(body, max+1))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	if int64(len(data)) > max {
+		return nil, errorf(ErrTooLarge, "%s is larger than %d bytes.", path, max)
+	}
+	return data, nil
+}

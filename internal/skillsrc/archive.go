@@ -81,7 +81,7 @@ func (r *Remote) Fetch(ctx context.Context, repo, sha, skillID, destDir string) 
 // by name, so a different folder with the same name that appeared in the meantime does not replace it. Without SKILL.md at
 // that path: ErrNotFound "The skill moved or was removed in <repo>."
 func (r *Remote) FetchPath(ctx context.Context, repo, sha, dir, destDir string) error {
-	if !validRepoPath(dir) {
+	if !ValidRepoPath(dir) {
 		return fmt.Errorf("invalid path %q", dir)
 	}
 	name := path.Base(dir)
@@ -97,8 +97,8 @@ func (r *Remote) FetchPath(ctx context.Context, repo, sha, dir, destDir string) 
 	return err
 }
 
-// validRepoPath: a clean relative path in the repo, with /, without "..", "." or .git ("" = root).
-func validRepoPath(p string) bool {
+// ValidRepoPath: a clean relative path in the repo, with /, without "..", "." or .git ("" = root).
+func ValidRepoPath(p string) bool {
 	if p == "" {
 		return true
 	}
