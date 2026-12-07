@@ -95,7 +95,7 @@ export function setTopbarExtra(fn) { topbarExtra = fn; }
 
 // topbar: each page's top bar: logo, breadcrumbs (crumbs: [text, href?]),
 // then what it gets on the right (buttons, tabs).
-// crumbs can also be "projects" / "library" / "settings": then the main navigation appears instead of breadcrumbs.
+// crumbs can also be "projects" / "library" / "gallery" / "settings": then the main navigation appears instead of breadcrumbs.
 // The top bar has two rows on every page. Row 1: the logo (Projects), the project tabs, + (the shared field), and on the
 // right the team (only on a project) and the update badge. Row 2: the navigation (the main nav, the breadcrumbs or the
 // project's sections), the shared search / ask field (omnibox.js) and the page's own buttons.
@@ -118,12 +118,12 @@ function barRow2(nav, right, withField = true, omniCtx = () => null) {
 }
 
 // topbar: the bar of the pages outside a project (and the project's sub-pages). crumbs = "projects" | "library" |
-// "settings" (the main nav, with that link active) or [[text, href|null], ...] (breadcrumbs); right = the page's buttons.
+// "gallery" | "settings" (the main nav, with that link active) or [[text, href|null], ...] (breadcrumbs); right = the page's buttons.
 export function topbar(crumbs, ...right) {
   let nav;
   if (typeof crumbs === "string") {
     nav = el("nav", { class: "mainnav", "aria-label": "Main" },
-      [["projects", "Projects", "#/"], ["library", "Library", "#/library/tools"], ["settings", "Settings", "#/settings"]].map(([id, label, href]) =>
+      [["projects", "Projects", "#/"], ["library", "Library", "#/library/tools"], ["gallery", "Gallery", "#/gallery"], ["settings", "Settings", "#/settings"]].map(([id, label, href]) =>
         el("a", { class: "navlink" + (id === crumbs ? " active" : ""), href, "aria-current": id === crumbs ? "page" : null }, label)));
   } else {
     const parts = [];

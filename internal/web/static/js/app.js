@@ -9,6 +9,8 @@ import { settingsView } from "./settings.js";
 import { libraryView, libraryItemView } from "./library.js";
 import { mcpAddView } from "./mcp-add.js";
 import { skillAddView } from "./skill-add.js";
+import { galleryView, galleryPackageView, installedPackageView } from "./gallery.js";
+import { packageApplyView } from "./package-apply.js";
 import { touchRecent } from "./project-switcher.js";
 import { focusOmnibox } from "./omnibox.js";
 import { updateRail } from "./recent-rail.js";
@@ -53,7 +55,8 @@ if (window.hobstackApp) {
 
 // Routes in the hash: #/, #/new, #/setup, #/setup/<id>, #/setup/folder/<project>/<folder>, #/p/3/edit and the project page with tabs:
 // #/p/3/tasks, #/p/3/team, #/p/3/team/7, #/p/3/files, #/library/tools|skills|mcp, #/library/mcp/add[?project=<id>],
-// #/library/skill/add[?project=<id>[&q=<search>]], #/library/item/<id>.
+// #/library/skill/add[?project=<id>[&q=<search>]], #/library/item/<id>, #/gallery, #/gallery/<owner>/<repo>[/<folder>],
+// #/gallery/installed/<id>, #/p/3/apply/<packageId>.
 // Each view receives the element it draws into and may return a
 // cleanup function (closes streams, stops timers) or an object
 // { cleanup, update }. When the new route has the same key (same project),
@@ -70,9 +73,14 @@ const routes = [
   { pattern: /^#\/library\/(tools|skills|mcp)$/, view: (root, m) => libraryView(root, m[1]) },
   { pattern: /^#\/library\/item\/(\d+)(?:\?tab=(\w+))?$/, view: (root, m) => libraryItemView(root, Number(m[1]), m[2]) },
   { pattern: /^#\/library\/?$/, view: () => { location.hash = "#/library/tools"; } },
+  { pattern: /^#\/gallery\/?$/, view: (root) => galleryView(root) },
+  { pattern: /^#\/gallery\/installed\/(\d+)$/, view: (root, m) => installedPackageView(root, Number(m[1])) },
+  // a package of the gallery index, by its source: #/gallery/<owner>/<repo>[/<folder>]
+  { pattern: /^#\/gallery\/([\w.-]+)\/([\w.-]+)(?:\/(.+))?$/, view: (root, m) => galleryPackageView(root, `${m[1]}/${m[2]}`, m[3] ? safeDecode(m[3]) : "") },
   { pattern: /^#\/settings\/?$/, view: (root) => settingsView(root) },
   { pattern: /^#\/new$/, view: (root) => newProjectView(root) },
   { pattern: /^#\/p\/(\d+)\/edit(?:\?tab=(\w+))?$/, view: (root, m) => projectFormView(root, Number(m[1]), m[2]) },
+  { pattern: /^#\/p\/(\d+)\/apply\/(\d+)$/, view: (root, m) => packageApplyView(root, Number(m[1]), Number(m[2])) },
   { pattern: /^#\/p\/(\d+)\/agents\/new(?:\?parent=(\d+))?$/, view: (root, m) => newAgentView(root, Number(m[1]), m[2] ? Number(m[2]) : null) },
   {
     pattern: /^#\/p\/(\d+)(\/.*)?$/,
@@ -190,12 +198,14 @@ function sectionOf(hash) {
   if (/^#\/?$/.test(hash)) return "Projects";
   if (hash.startsWith("#/setup")) return "Set up with AI";
   if (hash.startsWith("#/library")) return "Library";
+  if (hash.startsWith("#/gallery")) return "Gallery";
   if (hash.startsWith("#/settings")) return "Settings";
   if (hash === "#/new") return "New project";
   const m = hash.match(/^#\/p\/\d+(\/.*)?$/);
   if (!m) return "";
   if (/^\/edit/.test(m[1] || "")) return "Edit";
   if (/^\/agents\/new/.test(m[1] || "")) return "New agent";
+  if (/^\/apply\//.test(m[1] || "")) return "Use a package";
   const tab = parseWorkspaceRoute(m[1]).tab;
   return tab.charAt(0).toUpperCase() + tab.slice(1);
 }

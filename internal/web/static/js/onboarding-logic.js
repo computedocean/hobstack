@@ -4,7 +4,7 @@
 const SECTIONS = ["tasks", "team", "files", "memory", "map", "brainstorm", "stats"];
 const LEGACY = { "task-uri": "tasks", "echipa": "team", "fisiere": "files", "agent": "team" };
 
-// pageKey: the tip key of a page from its hash, or null for pages with no tip (add MCP / skill, unknown).
+// pageKey: the tip key of a page from its hash, or null for pages with no tip (add MCP / skill, a package, unknown).
 // Inside a project the key is the section, with the same fallback as workspace.parseWorkspaceRoute (Tasks).
 export function pageKey(hash) {
   const h = (hash || "#/").split("?")[0];
@@ -14,11 +14,13 @@ export function pageKey(hash) {
   if (/^#\/settings\/?$/.test(h)) return "settings";
   if (/^#\/library\/(tools|skills|mcp)\/?$/.test(h)) return "library";
   if (/^#\/library\/item\/\d+$/.test(h)) return "library-item";
+  if (/^#\/gallery\/?$/.test(h)) return "gallery";
   const p = h.match(/^#\/p\/\d+(\/.*)?$/);
   if (!p) return null;
   const parts = (p[1] || "").split("/").filter(Boolean);
   if (parts[0] === "edit") return "project-edit";
   if (parts[0] === "agents" && parts[1] === "new") return "new-agent";
+  if (parts[0] === "apply") return null; // applying a package: no tip
   const section = LEGACY[parts[0]] || parts[0];
   return SECTIONS.includes(section) ? section : "tasks";
 }
