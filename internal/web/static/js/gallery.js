@@ -163,21 +163,21 @@ function installBar(canPick, onDone) {
 }
 
 // card: one package. withRemove: the Your packages view, where installed packages have Remove.
+// The card is a <div>: the package name is the link, stretched over the whole card by CSS (.gal-link::after),
+// so Remove is a real button beside the link, not nested inside it.
 function card(e, withRemove, onRemoved) {
   const href = galleryHref(e);
   const counts = [e.agents ? plural(e.agents, "agent", "agents") : null, e.roles ? plural(e.roles, "role", "roles") : null].filter(Boolean).join(" · ");
   let remove = null;
   if (withRemove && e.installed.length) {
     remove = el("button", { type: "button", class: "btn small ghost danger" }, "Remove");
-    remove.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
+    remove.addEventListener("click", async () => {
       if (await removePackages(e.name, e.installed, remove)) onRemoved();
     });
   }
-  return el("a", { class: "gal-card", href },
+  return el("div", { class: "gal-card" },
     el("span", { class: "gal-card-top" },
-      el("span", { class: "gal-name" }, e.name),
+      el("a", { class: "gal-name gal-link", href }, e.name),
       el("span", { class: "lib-ver" }, e.version ? "v" + e.version : "")),
     el("span", { class: "gal-tags" },
       (e.kinds || []).map((k) => el("span", { class: "label-tag kind-" + k }, KIND_LABEL[k] || k)),

@@ -2336,10 +2336,14 @@ body.has-rail .page, body.has-rail .ws-main { padding-left: 64px; }
 .gal-install input.gal-url { height: 38px; padding-top: 0; padding-bottom: 0; font-family: var(--mono); font-size: 13px; min-width: 0; }
 .gal-or { color: var(--dim); font-size: 13px; }
 .gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
-.gal-card { display: grid; gap: 10px; align-content: start; padding: 18px; background: var(--col); border: 1px solid var(--line); border-radius: 14px;
-  color: var(--text); text-decoration: none; min-width: 0; transition: background .12s; }
+.gal-card { position: relative; display: grid; gap: 10px; align-content: start; padding: 18px; background: var(--col); border: 1px solid var(--line); border-radius: 14px;
+  color: var(--text); text-decoration: none; min-width: 0; transition: background .12s; cursor: pointer; }
 .gal-card:hover { background: var(--card-hi); }
-.gal-card:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+.gal-card:has(.gal-link:focus-visible) { outline: 2px solid var(--amber); outline-offset: 1px; }
+/* the name is the card's link: its ::after covers the whole card; buttons sit above it */
+.gal-link { color: inherit; text-decoration: none; outline: none; }
+.gal-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.gal-card button { position: relative; z-index: 1; }
 .gal-card-top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .gal-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
 .gal-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -2392,7 +2396,7 @@ body.has-rail .page, body.has-rail .ws-main { padding-left: 64px; }
 .pa-name { color: var(--text); font-weight: 600; }
 .pa-section h2 { font-size: 16px; }
 .pa-section .section-head .check { gap: 12px; }
-.pa-under { display: grid; grid-template-columns: auto minmax(0, 320px) 1fr; align-items: center; gap: 12px; }
+.pa-under { display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 320px) 1fr; align-items: center; gap: 12px; }
 .pa-agents { display: grid; gap: 8px; }
 .pa-agent { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); display: grid; gap: 6px; min-width: 0; }
 .pa-agent.flagged { border-color: var(--amber-line); box-shadow: inset 3px 0 0 var(--amber); }
