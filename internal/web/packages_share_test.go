@@ -1,7 +1,9 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -76,5 +78,70 @@ func TestShareDraftPreviewAndSave(t *testing.T) {
 	// a relative dir is refused
 	if code, _ = e.do(t, "POST", base+"/save", map[string]any{"picks": d.Picks, "dir": "rel/x"}); code != http.StatusBadRequest {
 		t.Fatalf("relative dir: %d", code)
+	}
+}
+
+// fakeGH is a pkgs.GH that records the calls and can fail on one command.
+type fakeGH struct {
+	login  string
+	failOn string
+	calls  []string
+}
+
+func (f *fakeGH) Login(ctx context.Context) (string, error) { return f.login, nil }
+func (f *fakeGH) rec(tool string, args []string) (string, error) {
+	c := tool + " " + strings.Join(args, " ")
+	f.calls = append(f.calls, c)
+	if f.failOn != "" && strings.HasPrefix(c, f.failOn) {
+		return "gh said no", errors.New("exit status 1")
+	}
+	return "done\n", nil
+}
+func (f *fakeGH) Run(ctx context.Context, dir string, args ...string) (string, error) {
+	return f.rec("gh", args)
+}
+func (f *fakeGH) Git(ctx context.Context, dir string, args ...string) (string, error) {
+	return f.rec("git", args)
+}
+
+func TestSharePublish(t *testing.T) {
+	e := setup(t)
+	home := t.TempDir()
+	e.srv.home = func() (string, error) { return home, nil }
+	gh := &fakeGH{login: "yzy", failOn: "gh repo create"}
+	e.srv.newGH = func() pkgs.GH { return gh }
+	p := e.createProject(t, t.TempDir())
+	base := "/api/projects/" + itoa(p.ID) + "/share"
+
+	_, raw := e.do(t, "GET", base, nil)
+	var d shareOut
+	json.Unmarshal(raw, &d)
+	if !strings.Contains(string(raw), `"login":"yzy"`) || !strings.Contains(string(raw), `"found":true`) {
+		t.Fatalf("gh status: %s", raw)
+	}
+
+	// a failing gh repo create: an error with gh's output, nothing recorded
+	code, raw := e.do(t, "POST", base+"/publish", map[string]any{"picks": d.Picks})
+	if code == http.StatusOK || !strings.Contains(string(raw), "gh said no") || !strings.Contains(string(raw), `"output"`) {
+		t.Fatalf("failed publish: %d %s", code, raw)
+	}
+	if last, _ := e.st.LastPublished(p.ID); last != nil {
+		t.Fatalf("recorded after a failure: %+v", last)
+	}
+	if _, err := os.Stat(filepath.Join(home, "HobStack", "packages", pkgs.Slug(d.Picks.Name), "hobstack.json")); err != nil {
+		t.Fatalf("not saved first: %v", err)
+	}
+
+	// success
+	gh.failOn = ""
+	code, raw = e.do(t, "POST", base+"/publish", map[string]any{"picks": d.Picks})
+	var out struct{ Repo, URL, Output string }
+	json.Unmarshal(raw, &out)
+	if code != http.StatusOK || out.Repo != "yzy/"+pkgs.Slug(d.Picks.Name) || out.URL == "" || out.Output == "" {
+		t.Fatalf("publish: %d %s", code, raw)
+	}
+	last, _ := e.st.LastPublished(p.ID)
+	if last == nil || last.Repo != out.Repo || last.Version != d.Picks.Version {
+		t.Fatalf("record: %+v", last)
 	}
 }

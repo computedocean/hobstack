@@ -97,7 +97,8 @@ type Server struct {
 	gallery  *pkgs.Gallery
 	pkgCache *pkgs.Cache // the browsed packages, <data>/packages/cache
 	fetcher  *pkgs.Fetcher
-	pkgDir   string // <data>/packages: the installed packages, one folder per id
+	pkgDir   string         // <data>/packages: the installed packages, one folder per id
+	newGH    func() pkgs.GH // tests inject a fake gh; nil = the real one (pkgs.NewGH(pkgs.FindGH()))
 }
 
 func New(st *store.Store, tm *team.Team, runs *runner.Manager, hub *events.Hub, mcpHandler http.Handler,
@@ -339,6 +340,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/projects/{id}/share", s.getShare)
 	mux.HandleFunc("POST /api/projects/{id}/share/preview", s.previewShare)
 	mux.HandleFunc("POST /api/projects/{id}/share/save", s.saveShare)
+	mux.HandleFunc("POST /api/projects/{id}/share/publish", s.publishShare)
 
 	mux.HandleFunc("GET /api/runs/{id}/events", s.streamRun)
 

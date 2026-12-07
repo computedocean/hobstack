@@ -417,8 +417,7 @@ func sharePreview(src pkgs.ShareSource, picks pkgs.SharePicks) (map[string]any, 
 	return map[string]any{"manifest": m, "readme": pkgs.Readme(m), "warnings": warns}, nil
 }
 
-// getShare is the draft of the share form: default picks, what they give and the state of `gh`
-// (publishing through gh is a later step: for now it is reported as not found).
+// getShare is the draft of the share form: default picks, what they give and the state of `gh`.
 func (s *Server) getShare(w http.ResponseWriter, r *http.Request) {
 	pid, err := pathID(r)
 	if err != nil {
@@ -442,7 +441,7 @@ func (s *Server) getShare(w http.ResponseWriter, r *http.Request) {
 		out = map[string]any{"manifest": nil, "readme": "", "warnings": []pkgs.Warning{}, "error": err.Error()}
 	}
 	out["picks"] = picks
-	out["gh"] = map[string]any{"found": false, "login": "", "error": ""}
+	out["gh"] = s.ghStatus(r)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -476,7 +475,51 @@ func (s *Server) previewShare(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// saveShare writes hobstack.json + README.md (the user's edited README) to a folder and reveals it.
+// writeShare exports the picks and writes hobstack.json + README.md (the user's edited README) to the
+// folder (default ~/HobStack/packages/<slug>/, or defDir when given). It answers the error itself.
+func (s *Server) writeShare(w http.ResponseWriter, pid int64, in sharePicksIn, defDir string) (*pkgs.Manifest, string, bool) {
+	src, err := s.shareSource(pid)
+	if err != nil {
+		fail(w, err)
+		return nil, "", false
+	}
+	m, _, err := pkgs.Export(src, in.Picks)
+	if err != nil {
+		packageErr(w, err)
+		return nil, "", false
+	}
+	dir := strings.TrimSpace(in.Dir)
+	if dir == "" {
+		dir = defDir
+	}
+	if dir == "" {
+		home, err := s.home()
+		if err != nil {
+			fail(w, err)
+			return nil, "", false
+		}
+		slug := pkgs.Slug(m.Name)
+		if slug == "" {
+			slug = "package"
+		}
+		dir = filepath.Join(home, "HobStack", "packages", slug)
+	} else if !filepath.IsAbs(dir) {
+		fail(w, badRequest("the folder must be an absolute path"))
+		return nil, "", false
+	}
+	dir = filepath.Clean(dir)
+	readme := in.Readme
+	if strings.TrimSpace(readme) == "" {
+		readme = pkgs.Readme(m)
+	}
+	if err := pkgs.WritePackage(dir, m, readme); err != nil {
+		writeErr(w, http.StatusUnprocessableEntity, err.Error())
+		return nil, "", false
+	}
+	return m, dir, true
+}
+
+// saveShare writes the package to a folder and reveals it.
 func (s *Server) saveShare(w http.ResponseWriter, r *http.Request) {
 	pid, err := pathID(r)
 	if err != nil {
@@ -488,39 +531,8 @@ func (s *Server) saveShare(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	src, err := s.shareSource(pid)
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	m, _, err := pkgs.Export(src, in.Picks)
-	if err != nil {
-		packageErr(w, err)
-		return
-	}
-	dir := strings.TrimSpace(in.Dir)
-	if dir == "" {
-		home, err := s.home()
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		slug := pkgs.Slug(m.Name)
-		if slug == "" {
-			slug = "package"
-		}
-		dir = filepath.Join(home, "HobStack", "packages", slug)
-	} else if !filepath.IsAbs(dir) {
-		fail(w, badRequest("the folder must be an absolute path"))
-		return
-	}
-	dir = filepath.Clean(dir)
-	readme := in.Readme
-	if strings.TrimSpace(readme) == "" {
-		readme = pkgs.Readme(m)
-	}
-	if err := pkgs.WritePackage(dir, m, readme); err != nil {
-		writeErr(w, http.StatusUnprocessableEntity, err.Error())
+	_, dir, ok := s.writeShare(w, pid, in, "")
+	if !ok {
 		return
 	}
 	if s.opener != nil {
@@ -529,6 +541,75 @@ func (s *Server) saveShare(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"dir": dir})
+}
+
+// publishTimeout bounds a whole publish (git + gh, which pushes over the network).
+const publishTimeout = 2 * time.Minute
+
+// ghClient is the GH used by the share routes: the injected one in tests, otherwise the real gh.
+func (s *Server) ghClient() pkgs.GH {
+	if s.newGH != nil {
+		return s.newGH()
+	}
+	return pkgs.NewGH(pkgs.FindGH())
+}
+
+// ghStatus is the "gh" part of the share draft; a missing or logged out gh never fails the draft.
+func (s *Server) ghStatus(r *http.Request) map[string]any {
+	st := map[string]any{"found": false, "login": "", "error": ""}
+	if s.newGH == nil && pkgs.FindGH() == "" {
+		return st
+	}
+	st["found"] = true
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	login, err := s.ghClient().Login(ctx)
+	if err != nil {
+		st["error"] = err.Error()
+		return st
+	}
+	st["login"] = login
+	return st
+}
+
+// publishShare saves the package, then publishes it to GitHub through gh and records where.
+func (s *Server) publishShare(w http.ResponseWriter, r *http.Request) {
+	pid, err := pathID(r)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var in sharePicksIn
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	last, err := s.st.LastPublished(pid)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	defDir := ""
+	if last != nil {
+		defDir = last.Path // a re-publish pushes from the folder the repo was made in
+	}
+	m, dir, ok := s.writeShare(w, pid, in, defDir)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), publishTimeout)
+	defer cancel()
+	res, err := pkgs.Publish(ctx, s.ghClient(), dir, m, last)
+	if err != nil {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error(), "output": res.Output})
+		return
+	}
+	// only after every command worked
+	if err := s.st.RecordPublished(store.PublishedPackage{ProjectID: pid, Repo: res.Repo, Path: dir, Version: m.Version}); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"repo": res.Repo, "url": res.URL, "output": res.Output})
 }
 
 // copyPackageFiles copies the package files from one folder into another (both through a root).
