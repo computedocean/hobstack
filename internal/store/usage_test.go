@@ -56,18 +56,18 @@ func TestSetProjectAvatar(t *testing.T) {
 	if p.Avatar != "" {
 		t.Fatal("a new project has no avatar")
 	}
-	if err := s.SetProjectAvatar(p.ID, "emoji:🦊"); err != nil {
+	if err := s.SetProjectAvatar(p.ID, "image:0123456789abcdef.png"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := s.GetProject(p.ID)
-	if got.Avatar != "emoji:🦊" {
+	if got.Avatar != "image:0123456789abcdef.png" {
 		t.Fatalf("avatar = %q", got.Avatar)
 	}
 	// saving the project from the form does not touch it
 	if err := s.UpdateProject(got); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ = s.GetProject(p.ID); got.Avatar != "emoji:🦊" {
+	if got, _ = s.GetProject(p.ID); got.Avatar != "image:0123456789abcdef.png" {
 		t.Fatal("UpdateProject cleared the avatar")
 	}
 	if err := s.SetProjectAvatar(999, "x"); err != ErrNotFound {

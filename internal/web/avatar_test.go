@@ -151,25 +151,14 @@ func TestAvatarRejectsBadImages(t *testing.T) {
 	}
 }
 
-func TestAvatarEmoji(t *testing.T) {
+func TestAvatarJSONRefused(t *testing.T) {
 	e := setup(t)
 	p := e.createProject(t, t.TempDir())
-	path := "/api/projects/" + itoa(p.ID) + "/avatar"
-	for emoji, want := range map[string]string{"🦊": "emoji:🦊", "👩‍💻": "emoji:👩‍💻"} {
-		code, raw := e.do(t, "PUT", path, map[string]string{"emoji": emoji})
-		if code != 200 || !strings.Contains(string(raw), `"avatar":"`+want+`"`) || e.avatarOf(t, p.ID) != want {
-			t.Fatalf("%q: %d %s", emoji, code, raw)
-		}
+	if code, raw := e.do(t, "PUT", "/api/projects/"+itoa(p.ID)+"/avatar", map[string]string{"emoji": "🦊"}); code != 400 {
+		t.Fatalf("emoji: %d %s", code, raw)
 	}
-	// 9 x 4 = 36 bytes; 17 x 2 = 34 bytes
-	for _, bad := range []string{"a", "1️⃣", "", strings.Repeat("🦊", 9), strings.Repeat("é", 17)} {
-		if code, raw := e.do(t, "PUT", path, map[string]string{"emoji": bad}); code != 400 {
-			t.Errorf("%q: %d %s", bad, code, raw)
-		}
-	}
-	// exactly 32 bytes passes
-	if code, raw := e.do(t, "PUT", path, map[string]string{"emoji": strings.Repeat("🦊", 8)}); code != 200 {
-		t.Errorf("32 bytes: %d %s", code, raw)
+	if got := e.avatarOf(t, p.ID); got != "" {
+		t.Fatalf("avatar = %q", got)
 	}
 }
 
@@ -188,26 +177,20 @@ func TestAvatarReplaceAndDelete(t *testing.T) {
 	if code, _ := e.do(t, "GET", "/api/projects/"+itoa(p.ID)+"/avatar/"+first, nil); code != 404 {
 		t.Fatalf("old name: %d", code)
 	}
-	// emoji empties the folder
-	if code, _ := e.do(t, "PUT", "/api/projects/"+itoa(p.ID)+"/avatar", map[string]string{"emoji": "🦊"}); code != 200 {
-		t.Fatal("emoji")
+	// DELETE empties the folder
+	if code, _ := e.do(t, "DELETE", "/api/projects/"+itoa(p.ID)+"/avatar", nil); code != 204 || e.avatarOf(t, p.ID) != "" {
+		t.Fatalf("DELETE: %d %q", code, e.avatarOf(t, p.ID))
 	}
 	if files, _ := os.ReadDir(dir); len(files) != 0 {
 		t.Fatalf("files left: %v", files)
 	}
 	if code, _ := e.do(t, "GET", "/api/projects/"+itoa(p.ID)+"/avatar/"+second, nil); code != 404 {
-		t.Fatalf("image after emoji: %d", code)
-	}
-	if code, _ := e.do(t, "DELETE", "/api/projects/"+itoa(p.ID)+"/avatar", nil); code != 204 || e.avatarOf(t, p.ID) != "" {
-		t.Fatalf("DELETE: %d %q", code, e.avatarOf(t, p.ID))
+		t.Fatalf("image after DELETE: %d", code)
 	}
 }
 
 func TestAvatarUnknownProject(t *testing.T) {
 	e := setup(t)
-	if code, _ := e.do(t, "PUT", "/api/projects/999/avatar", map[string]string{"emoji": "🦊"}); code != 404 {
-		t.Errorf("PUT emoji: %d", code)
-	}
 	if code, _ := e.putImage(t, 999, pngBytes(t, 10, 10)); code != 404 {
 		t.Errorf("PUT image: %d", code)
 	}

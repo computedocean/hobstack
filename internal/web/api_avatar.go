@@ -16,13 +16,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"unicode/utf8"
 )
 
 const (
 	maxAvatarBytes  = 512 << 10 // the uploaded PNG
 	maxAvatarSide   = 1024      // px, width and height
-	maxAvatarEmoji  = 32        // bytes
 	avatarFormExtra = 64 << 10  // room for the multipart framing around the file
 )
 
@@ -49,7 +47,7 @@ func (s *Server) avatarDir(id int64) string {
 	return filepath.Join(s.dirs.Projects, strconv.FormatInt(id, 10), "avatar")
 }
 
-// setAvatar saves an uploaded image (multipart field "image") or an emoji (JSON {"emoji": "..."}).
+// setAvatar saves an uploaded image (multipart field "image").
 func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request) {
 	id, err := pathID(r)
 	if err != nil {
@@ -66,13 +64,11 @@ func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request) {
 	lock.Lock()
 	defer lock.Unlock()
 
-	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	var value string
-	if mt == "multipart/form-data" {
-		value, err = s.storeAvatarImage(w, r, id)
-	} else {
-		value, err = avatarEmoji(r)
+	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "multipart/form-data" {
+		fail(w, badRequest("send the picture in the field \"image\""))
+		return
 	}
+	value, err := s.storeAvatarImage(w, r, id)
 	if err != nil {
 		fail(w, err)
 		return
@@ -85,27 +81,6 @@ func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request) {
 	}
 	s.cleanAvatarDir(id, strings.TrimPrefix(value, "image:"))
 	writeJSON(w, http.StatusOK, map[string]string{"avatar": value})
-}
-
-// avatarEmoji reads and checks {"emoji": "..."}: valid UTF-8, 1 to 32 bytes and no ASCII
-// character at all (so no letters, digits, spaces or controls; ZWJ sequences pass).
-func avatarEmoji(r *http.Request) (string, error) {
-	var in struct {
-		Emoji string `json:"emoji"`
-	}
-	if err := decode(r, &in); err != nil {
-		return "", err
-	}
-	e := in.Emoji
-	if e == "" || len(e) > maxAvatarEmoji || !utf8.ValidString(e) {
-		return "", badRequest("the avatar must be one emoji")
-	}
-	for i := 0; i < len(e); i++ {
-		if e[i] < 0x80 {
-			return "", badRequest("the avatar must be one emoji")
-		}
-	}
-	return "emoji:" + e, nil
 }
 
 // storeAvatarImage checks the uploaded PNG, re-encodes it and writes it to the avatar folder.

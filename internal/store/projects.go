@@ -20,7 +20,7 @@ type Project struct {
 	BudgetUSD    float64   `json:"budgetUsd"`
 	Favorite     bool      `json:"favorite"`     // the star in the project list; changed only through SetFavorite
 	Notify       bool      `json:"notify"`       // system notifications for the project; changed only through SetNotify
-	Avatar       string    `json:"avatar"`       // "" | "emoji:<text>" | "image:<16 hex>.png"; changed only through SetProjectAvatar
+	Avatar       string    `json:"avatar"`       // "" | "image:<16 hex>.png"; changed only through SetProjectAvatar
 	Category     string    `json:"category"`     // the category in the project list; '' = none
 	AccountID    *int64    `json:"accountId"`    // the Claude account; nil = Default (the logged-in CLI). Changed only through SetProjectAccount
 	TaskSessions bool      `json:"taskSessions"` // separate Claude session per task

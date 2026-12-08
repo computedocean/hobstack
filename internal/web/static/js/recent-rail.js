@@ -46,7 +46,7 @@ function draw(projects) {
     document.body.classList.add("has-rail");
   }
   nav.replaceChildren(...items.map((p) => {
-    // the item's own color only matters without a picture / emoji (the mark fills the item otherwise)
+    // the item's own color only matters without a picture (the mark fills the item otherwise)
     const hasMark = parseAvatar(p.avatar, p.id).kind !== "none";
     const [bg, ink] = toneOf(p.name);
     const waiting = needsCount(p) > 0;

@@ -726,17 +726,15 @@ lead + team, progress, the activity bars and the cost) or the list (.proj-list o
 shared helpers (starButton, projectBadges, teamStack, progressBar, activityBars, costBlock...). A MutationObserver on data-projects rebuilds
 the view in place and re-runs filter(), so the search and the category stay; the styles are in layouts.css, scoped by class.
 Done (project avatars and the theme-driven sidebar, spec in docs/superpowers/specs/2026-12-08-hobstack-project-avatar-sidebar-design.md):
-a project can have an avatar (an image or an emoji) instead of its colored initial. projects.avatar (migration 051; "" = the initial,
-"emoji:<text>", "image:<16 hex of the PNG's sha256>.png"), changed only through store.SetProjectAvatar (UpdateProject never touches it).
+a project can have an avatar (an uploaded image) instead of its colored initial. projects.avatar (migration 051; "" = the initial,
+"image:<16 hex of the PNG's sha256>.png"; emoji avatars existed briefly and were removed: migration 052 clears them), changed only through store.SetProjectAvatar (UpdateProject never touches it).
 web/api_avatar.go: PUT /api/projects/{id}/avatar takes multipart "image" (max 512 KB, must sniff as PNG and fully decode with image/png,
-max 1024 x 1024; the server re-encodes it with png.Encode and stores only its own bytes in <data>/projects/<pid>/avatar/) or JSON {emoji}
-(valid UTF-8, 1-32 bytes, no ASCII: keycaps are refused); changes of one project are serialized and the old files deleted after the row is
+max 1024 x 1024; the server re-encodes it with png.Encode and stores only its own bytes in <data>/projects/<pid>/avatar/; anything else = 400); changes of one project are serialized and the old files deleted after the row is
 saved; DELETE resets it; GET .../avatar/{file} serves only the current image (image/png, nosniff, immutable cache). project-mark.js
-projectMark(p, cls) is the one place that draws a project's mark (img / emoji on a neutral tile / the initial on toneOf, exactly as before;
+projectMark(p, cls) is the one place that draws a project's mark (img / the initial on toneOf, exactly as before;
 the parsing in project-mark-logic.js, tested): the project tabs (row 1 and the side / rail list), the Projects table / cards / list and the
 recent-projects rail. Instructions > General has the Avatar field (avatar-field.js, saved at once): Upload image… (drawn into a 256 x 256
-canvas with a centered square crop, sent as PNG; SVGs are rasterized), Emoji… (a curated grid + "or type / paste one", the first grapheme),
-Remove. Two more layout zones for themes: brand icon|name and menu top|side (themes.Zones, appprefs overrides, data-brand / data-menu,
+canvas with a centered square crop, sent as PNG; SVGs are rasterized), Remove. Two more layout zones for themes: brand icon|name and menu top|side (themes.Zones, appprefs overrides, data-brand / data-menu,
 Settings > Appearance rows). ui.js barRow1 always holds span.logo-name ("HobStack") after .logo and, last, nav.side-menu (Projects, Library,
 Gallery, Settings from MAIN_NAV, shared with row 2's mainnav: a 16 px icon + label each, aria-current on the route's section from
 menu-logic.js menuSection, tested: #/, #/setup*, #/new = projects; #/library*, #/gallery*, #/settings*; project pages none); both are hidden

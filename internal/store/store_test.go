@@ -62,8 +62,8 @@ func TestOpenAppliesMigrationsOnce(t *testing.T) {
 		if err := s.db.QueryRow("PRAGMA user_version").Scan(&v); err != nil {
 			t.Fatal(err)
 		}
-		if v != 51 {
-			t.Fatalf("user_version = %d, want 51", v)
+		if v != 52 {
+			t.Fatalf("user_version = %d, want 52", v)
 		}
 		s.Close()
 	}
@@ -438,5 +438,36 @@ func TestMigrationTaskGrantsOnOldData(t *testing.T) {
 	reqs, _ := s.ListOpenAccessRequests(1)
 	if len(reqs) != 2 || reqs[0].Kind != AccessAsk || reqs[1].Kind != AccessTool {
 		t.Fatalf("%+v", reqs)
+	}
+}
+
+// migration 052: an emoji avatar from the short-lived emoji option goes back to the initial; images stay
+func TestMigrationClearsEmojiAvatars(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := newProject(t, s)
+	b, _ := newProject(t, s)
+	if _, err := s.db.Exec(`UPDATE projects SET avatar = 'emoji:🦊' WHERE id = ?`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetProjectAvatar(b.ID, "image:0123456789abcdef.png"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`PRAGMA user_version = 51`); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	if s, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if got, _ := s.GetProject(a.ID); got.Avatar != "" {
+		t.Errorf("emoji avatar = %q", got.Avatar)
+	}
+	if got, _ := s.GetProject(b.ID); got.Avatar != "image:0123456789abcdef.png" {
+		t.Errorf("image avatar = %q", got.Avatar)
 	}
 }
