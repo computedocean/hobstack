@@ -37,7 +37,7 @@
   /* the column: a grid so the logo and + share the first row (side) and the team sits at the bottom */
   html[data-nav="side"] .tb-row1, html[data-nav="rail"] .tb-row1 {
     position: fixed; left: 0; top: 0; bottom: 0; width: var(--nav-w); height: auto; z-index: 1;
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 61px minmax(0, 1fr) auto auto;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 61px minmax(96px, 1fr) auto auto;
     align-items: center; gap: 0; padding: 0 12px 14px; background: var(--deep); border-right: 1px solid var(--line); }
   /* the line under the logo continues the top bar's bottom border */
   html[data-nav="side"] .tb-row1::before, html[data-nav="rail"] .tb-row1::before {
@@ -81,7 +81,7 @@
   html[data-nav="side"] .tb-row1 > .upd-badge, html[data-nav="rail"] .tb-row1 > .upd-badge { grid-column: 1 / -1; grid-row: 4; margin-top: 12px; }
 
   /* rail: one column, initials only (the name is the tab's tooltip), the team as stacked avatars */
-  html[data-nav="rail"] .tb-row1 { grid-template-columns: minmax(0, 1fr); grid-template-rows: 61px auto minmax(0, 1fr) auto auto; justify-items: center; }
+  html[data-nav="rail"] .tb-row1 { grid-template-columns: minmax(0, 1fr); grid-template-rows: 61px auto minmax(96px, 1fr) auto auto; justify-items: center; }
   html[data-nav="rail"] .tb-row1 > .logo { grid-row: 1; }
   html[data-nav="rail"] .tb-plus { grid-row: 2; margin-top: 12px; width: 40px; height: 34px; }
   html[data-nav="rail"] .ptabs { grid-row: 3; justify-self: stretch; align-items: center; padding-top: 10px; }
@@ -112,6 +112,11 @@
   html[data-nav="rail"] .tb-row1 > .upd-badge { grid-row: 5; width: 48px; height: auto; padding: 5px 4px; border-radius: 9px;
     white-space: normal; text-align: center; font-size: 10.5px; line-height: 1.25; }
 
+  /* a short window: the column keeps room for the project tabs (96 px at least) and scrolls instead of overlapping the team */
+  @media (max-height: 700px) {
+    html[data-nav="side"] .tb-row1, html[data-nav="rail"] .tb-row1 { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+  }
+
   /* the recent projects bar repeats the tabs: hidden, and the pages get their own padding back */
   html[data-nav="side"] .recent-rail, html[data-nav="rail"] .recent-rail { display: none; }
   html[data-nav="side"] body.has-rail .page, html[data-nav="rail"] body.has-rail .page { padding-left: 32px; }
@@ -135,8 +140,8 @@
   html[data-brand="name"][data-nav="side"] .logo-name { display: block; grid-area: 1 / 1; margin-left: 48px; } /* 6 + the 32 px logo + 10 */
 
   html[data-menu="side"][data-nav="side"] .tb-row2 .mainnav, html[data-menu="side"][data-nav="rail"] .tb-row2 .mainnav { display: none; }
-  html[data-menu="side"][data-nav="side"] .tb-row1 { grid-template-rows: 61px minmax(0, 1fr) auto auto auto; }
-  html[data-menu="side"][data-nav="rail"] .tb-row1 { grid-template-rows: 61px auto minmax(0, 1fr) auto auto auto; }
+  html[data-menu="side"][data-nav="side"] .tb-row1 { grid-template-rows: 61px minmax(96px, 1fr) auto auto auto; }
+  html[data-menu="side"][data-nav="rail"] .tb-row1 { grid-template-rows: 61px auto minmax(96px, 1fr) auto auto auto; }
   html[data-menu="side"][data-nav="side"] .side-menu, html[data-menu="side"][data-nav="rail"] .side-menu {
     display: flex; flex-direction: column; gap: 3px; grid-column: 1 / -1; grid-row: -2; justify-self: stretch;
     margin: 12px -12px 0; padding: 12px 12px 0; border-top: 1px solid var(--line); }
@@ -151,6 +156,9 @@
   html[data-menu="side"] .side-link.active { color: var(--text); background: var(--bg); border-color: var(--line); font-weight: 600; }
   html[data-menu="side"] .side-link.active::after { content: ""; position: absolute; left: -13px; top: 8px; bottom: 8px; width: 3px;
     border-radius: 0 3px 3px 0; background: var(--amber); }
+  /* rail: the 40 px link is centered in the 63 px column (11.5 px in), so the marker is pulled back by that much to sit
+     flush on the column's edge (the same for the project tabs) */
+  html[data-menu="side"][data-nav="rail"] .side-link.active::after, html[data-nav="rail"] .ptab.active::after { left: -11.5px; }
   /* rail: centered icons, the label kept for screen readers (the title is the tooltip) */
   html[data-menu="side"][data-nav="rail"] .side-menu { align-items: center; }
   html[data-menu="side"][data-nav="rail"] .side-link { width: 40px; height: 40px; padding: 0; gap: 0; justify-content: center; }

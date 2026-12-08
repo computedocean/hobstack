@@ -124,7 +124,18 @@ func TestAvatarRejectsBadImages(t *testing.T) {
 	if bb.Len() <= 512<<10 {
 		t.Fatalf("test PNG too small: %d", bb.Len())
 	}
+	// ~540 KB: over the file limit but under the request cap, so the handler's own size check answers
+	mid := image.NewNRGBA(image.Rect(0, 0, 370, 370))
+	for i := range mid.Pix {
+		mid.Pix[i] = uint8(rng.Intn(256))
+	}
+	var mb bytes.Buffer
+	png.Encode(&mb, mid)
+	if mb.Len() <= 512<<10 || mb.Len() > 512<<10+avatarFormExtra {
+		t.Fatalf("mid PNG size %d is not between the file limit and the request cap", mb.Len())
+	}
 	cases := map[string][]byte{
+		"just over size": mb.Bytes(),
 		"jpeg":      jb.Bytes(),
 		"over size": bb.Bytes(),
 		"too wide":  pngBytes(t, 1025, 10),

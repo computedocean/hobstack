@@ -5,6 +5,7 @@ import { menuSection } from "../../internal/web/static/js/menu-logic.js";
 
 test("Projects: the home page, the wizard and New project", () => {
   for (const h of ["#/", "", "#", "#/setup", "#/setup/package/3", "#/setup/12", "#/new"]) assert.equal(menuSection(h), "projects", h);
+  assert.equal(menuSection(undefined), "projects");
 });
 
 test("Library, Gallery and Settings with their sub-pages", () => {
@@ -22,5 +23,4 @@ test("project pages and unknown routes light nothing", () => {
   assert.equal(menuSection("#/p/4"), "");
   assert.equal(menuSection("#/libraryx"), "");
   assert.equal(menuSection("#/newer"), "");
-  assert.equal(menuSection(undefined), "projects");
 });

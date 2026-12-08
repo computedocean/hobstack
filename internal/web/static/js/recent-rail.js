@@ -1,5 +1,6 @@
 import { el, toneOf } from "./ui.js";
 import { projectMark } from "./project-mark.js";
+import { parseAvatar } from "./project-mark-logic.js";
 import { readRecent } from "./project-switcher.js";
 import { needsCount } from "./projects.js";
 import { cachedProjects, projectsStale, loadProjects } from "./project-cache.js";
@@ -46,7 +47,7 @@ function draw(projects) {
   }
   nav.replaceChildren(...items.map((p) => {
     // the item's own color only matters without a picture / emoji (the mark fills the item otherwise)
-    const hasMark = /^(image|emoji):/.test(p.avatar || "");
+    const hasMark = parseAvatar(p.avatar, p.id).kind !== "none";
     const [bg, ink] = toneOf(p.name);
     const waiting = needsCount(p) > 0;
     return el("a", {

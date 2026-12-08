@@ -121,7 +121,7 @@ function barRow1(team) {
     // the app's name beside the logo: hidden by default, shown by html[data-brand="name"] (layouts.css)
     el("span", { class: "logo-name", "aria-hidden": "true" }, "HobStack"),
     tabStrip(),
-    el("button", { type: "button", class: "tb-plus", title: "Open a project or search (" + (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K") + ")",
+    el("button", { type: "button", class: "tb-plus", title: "Open a project or search (" + (/Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318K" : "Ctrl+K") + ")",
       "aria-label": "Open a project or search", onclick: () => focusOmnibox() }, "+"),
     el("span", { class: "grow" }),
     team,

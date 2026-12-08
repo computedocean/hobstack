@@ -34,11 +34,19 @@ async function squareBlob(file) {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const side = Math.min(img.naturalWidth, img.naturalHeight);
-    if (!side) throw new Error("empty");
+    let src = img, w = img.naturalWidth, h = img.naturalHeight;
+    if (file.type === "image/svg+xml" || !w || !h) {
+      // an SVG has no pixels of its own (and with only a viewBox, no size): it is drawn whole onto a canvas first
+      // (a square one when it has no size), and that canvas is what gets cut
+      w = w || SIZE; h = h || SIZE;
+      src = document.createElement("canvas");
+      src.width = w; src.height = h;
+      src.getContext("2d").drawImage(img, 0, 0, w, h);
+    }
+    const side = Math.min(w, h);
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = SIZE;
-    canvas.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, SIZE, SIZE);
+    canvas.getContext("2d").drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, SIZE, SIZE);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("no png");
     return blob;
@@ -53,10 +61,10 @@ export function avatarField(project, onChange) {
   const file = el("input", { type: "file", accept: "image/*", hidden: true });
   const removeBtn = el("button", { type: "button", class: "btn small ghost", onclick: remove }, "Remove");
   const picker = el("div", { class: "avatar-emoji", hidden: true });
-  const typed = el("input", { type: "text", placeholder: "or type / paste one", maxlength: 16, "aria-label": "Emoji",
+  const typed = el("input", { type: "text", placeholder: "or type / paste one", "aria-label": "Emoji",
     onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); pick(typed.value); } } });
   picker.append(
-    el("div", { class: "avatar-emoji-grid" }, EMOJI.map((e) => el("button", { type: "button", class: "avatar-emoji-btn", onclick: () => pick(e) }, e))),
+    el("div", { class: "avatar-emoji-grid" }, EMOJI.map((e) => el("button", { type: "button", class: "avatar-emoji-btn", title: `Use ${e}`, "aria-label": `Use ${e}`, onclick: () => pick(e) }, e))),
     el("div", { class: "avatar-emoji-type" }, typed, el("button", { type: "button", class: "btn small", onclick: () => pick(typed.value) }, "Use")));
   const emojiBtn = el("button", { type: "button", class: "btn small", onclick: () => { picker.hidden = !picker.hidden; if (!picker.hidden) typed.focus(); } }, "Emoji…");
   const root = el("div", { class: "field avatar-field" },
@@ -83,35 +91,45 @@ export function avatarField(project, onChange) {
     onChange?.(value);
   }
 
+  // busy: the field's buttons are off while a request is in flight (no double clicks)
+  function busy(on) {
+    for (const b of root.querySelectorAll("button")) b.disabled = on;
+  }
+
   async function onFile() {
     const f = file.files[0];
     file.value = "";
     if (!f) return;
-    let blob;
-    try { blob = await squareBlob(f); } catch { toast("That image could not be read."); return; }
-    const form = new FormData();
-    form.append("image", blob, "avatar.png");
+    busy(true);
     try {
-      saved((await upload(`/api/projects/${project.id}/avatar`, form, "PUT")).avatar);
-      picker.hidden = true;
-    } catch (err) { toast(err.message); }
+      let blob;
+      try { blob = await squareBlob(f); } catch { toast("That image could not be read."); return; }
+      const form = new FormData();
+      form.append("image", blob, "avatar.png");
+      try {
+        saved((await upload(`/api/projects/${project.id}/avatar`, form, "PUT")).avatar);
+        picker.hidden = true;
+      } catch (err) { toast(err.message); }
+    } finally { busy(false); }
   }
 
   async function pick(text) {
     const emoji = firstGrapheme(text);
     if (!emoji) return;
+    busy(true);
     try {
       saved((await api(`/api/projects/${project.id}/avatar`, { method: "PUT", body: { emoji } })).avatar);
       picker.hidden = true;
       typed.value = "";
-    } catch (err) { toast(err.message); }
+    } catch (err) { toast(err.message); } finally { busy(false); }
   }
 
   async function remove() {
+    busy(true);
     try {
       await api(`/api/projects/${project.id}/avatar`, { method: "DELETE" });
       saved("");
-    } catch (err) { toast(err.message); }
+    } catch (err) { toast(err.message); } finally { busy(false); }
   }
 
   return root;

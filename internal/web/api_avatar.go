@@ -56,10 +56,12 @@ func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	if _, err := s.st.GetProject(id); err != nil {
+	proj, err := s.st.GetProject(id)
+	if err != nil {
 		fail(w, err)
 		return
 	}
+	prev := proj.Avatar
 	lock := s.avatarLock(id)
 	lock.Lock()
 	defer lock.Unlock()
@@ -76,6 +78,8 @@ func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.st.SetProjectAvatar(id, value); err != nil {
+		// the new file may already be in the folder: keep only the previous row's image
+		s.cleanAvatarDir(id, strings.TrimPrefix(prev, "image:"))
 		fail(w, err)
 		return
 	}

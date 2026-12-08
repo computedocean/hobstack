@@ -20,7 +20,7 @@ const ZONE_TEXT = {
   card: ["Task cards", "How much a card on the board shows.", { normal: "Normal", compact: "Compact", large: "Large" }],
   density: ["Density", "The spacing of the board, chat, tables and these settings.", { normal: "Normal", compact: "Compact", airy: "Airy" }],
   projects: ["Projects page", "How the list of projects is shown.", { table: "Table", cards: "Cards", list: "List" }],
-  brand: ["Logo", "With the sidebar or the top bar, the name next to the logo. The narrow rail always shows the logo alone.", { icon: "Logo", name: "Logo and name" }],
+  brand: ["Logo", "With the sidebar or the top bar, the name next to the logo (on the top bar only in a window at least 1280 px wide). The narrow rail always shows the logo alone.", { icon: "Logo", name: "Logo and name" }],
   menu: ["Main menu", "Where Projects, Library, Gallery and Settings sit when the navigation is a sidebar or a rail.", { top: "Top bar", side: "Bottom of the sidebar" }],
 };
 
