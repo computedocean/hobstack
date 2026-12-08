@@ -6,7 +6,9 @@ Themes are picked in **Settings > Appearance**. The same section imports, export
 override any layout zone or effect of the active theme.
 
 HobStack ships three built-in themes that cannot be removed or replaced: **Default**, **Neon night** and **Sakura**.
-Their files are in `internal/web/static/themes/<slug>/` and are a good starting point for your own.
+Their files are in `internal/web/static/themes/<slug>/` and are a good starting point for your own. Neon night is a
+sidebar (`nav` `side`) with the name beside the logo and the main menu at its bottom (`brand` `name`, `menu` `side`);
+Sakura is a rail with the main menu as icons at its bottom (`nav` `rail`, `menu` `side`).
 
 ## Making a theme
 
@@ -116,8 +118,8 @@ The active variants are attributes on `<html>`, for example
 | `card` | `normal` · `compact` · `large` | The task cards' size; `compact` hides the second line. |
 | `density` | `normal` · `compact` · `airy` | The spacing of the board, chat, Projects / Memory tables, Settings rows and modals. |
 | `projects` | `table` · `cards` · `list` | The Projects page. `table`: the table with columns. `cards`: a grid of tiles (initial, name, status, team, progress, activity, cost). `list`: one compact line per project. |
-| `brand` | `icon` · `name` | The logo in the navigation. `icon`: the logo alone. `name`: the logo and the name (sidebar and top bar; the rail always shows the logo alone). |
-| `menu` | `top` · `side` | Where Projects, Library, Gallery and Settings sit when the navigation is a sidebar or a rail. `top`: on the top bar. `side`: at the bottom of the sidebar. |
+| `brand` | `icon` · `name` | The logo in the navigation. `icon`: the logo alone. `name`: the logo and "HobStack" in `--display` (always in the sidebar; on the top bar only in a window at least 1280 px wide, so the project tabs keep their room; the rail always shows the logo alone). |
+| `menu` | `top` · `side` | Where Projects, Library, Gallery and Settings sit when the navigation is a sidebar or a rail. `top`: on the top bar's second row. `side`: a block pinned at the bottom of the sidebar on every page (icon + label; icons with a tooltip in the rail), the update badge above it, and the second row no longer shows them. With `nav` `top` the menu stays on the second row. |
 
 In a window narrower than 1100 px, `nav` goes back to `top` and `chat` to `drawer`; the other zones still apply.
 
@@ -159,6 +161,8 @@ What a theme may rely on; anything else in the markup or in HobStack's CSS may c
 | Class | What it is |
 |---|---|
 | `.topbar`, `.tb-row1`, `.tb-row2` | The top bar and its two rows (row 1 is the sidebar with `nav` `side` / `rail`). |
+| `.logo`, `.logo-name` | The logo and the app's name beside it (`.logo-name` is always in row 1, hidden unless `brand` is `name`). |
+| `.side-menu` | The main menu in the sidebar (always in row 1, hidden unless `menu` is `side` with `nav` `side` / `rail`): one `a` per section with an `svg` icon and a `span` label; the current section's link has `aria-current="page"`. |
 | `.ws`, `.ws-main` | A project's page and its main column (the board, Team, Files…). |
 | `.console` | The agent panel (chat and details) in every `chat` variant. |
 | `.board`, `.col`, `.col-head`, `.col-cards` | The board, one column (or section), its heading and its cards. |

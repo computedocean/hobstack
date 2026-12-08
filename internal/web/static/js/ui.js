@@ -1,5 +1,6 @@
 import { tabStrip } from "./project-tabs.js";
 import { omnibox, focusOmnibox } from "./omnibox.js";
+import { menuSection } from "./menu-logic.js";
 // Small utilities for building the DOM without a framework.
 
 // el("div", { class: "x", onclick: fn }, children...) creates an element.
@@ -112,16 +113,46 @@ export function setTopbarExtra(fn) { topbarExtra = fn; }
 // crumbs can also be "projects" / "library" / "gallery" / "settings": then the main navigation appears instead of breadcrumbs.
 // The top bar has two rows on every page. Row 1: the logo (Projects), the project tabs, + (the shared field), and on the
 // right the team (only on a project) and the update badge. Row 2: the navigation (the main nav, the breadcrumbs or the
-// project's sections), the shared search / ask field (omnibox.js) and the page's own buttons.
+// project's sections), the shared search / ask field (omnibox.js) and the page's own buttons. Row 1 also holds the
+// app's name and the side menu, hidden unless the theme asks for them (sideMenu below).
 function barRow1(team) {
   return el("div", { class: "tb-row1" },
     el("a", { class: "logo", href: "#/", title: "Projects", "aria-label": "Projects" }, "H"),
+    // the app's name beside the logo: hidden by default, shown by html[data-brand="name"] (layouts.css)
+    el("span", { class: "logo-name", "aria-hidden": "true" }, "HobStack"),
     tabStrip(),
-    el("button", { type: "button", class: "tb-plus", title: "Open a project or search (" + (/Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318K" : "Ctrl+K") + ")",
+    el("button", { type: "button", class: "tb-plus", title: "Open a project or search (" + (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K") + ")",
       "aria-label": "Open a project or search", onclick: () => focusOmnibox() }, "+"),
     el("span", { class: "grow" }),
     team,
-    topbarExtra && topbarExtra());
+    topbarExtra && topbarExtra(),
+    sideMenu());
+}
+
+// MAIN_NAV: the main menu's links, shared by row 2's nav (topbar) and the side menu (row 1): [id, label, href]
+const MAIN_NAV = [["projects", "Projects", "#/"], ["library", "Library", "#/library/tools"], ["gallery", "Gallery", "#/gallery"], ["settings", "Settings", "#/settings"]];
+
+// the side menu's 16 px icons (stroked with currentColor in a 16 x 16 box): the path data of each link
+const MENU_ICONS = {
+  projects: ["M2.5 2.5h4.5v4.5h-4.5z", "M9 2.5h4.5v4.5h-4.5z", "M2.5 9h4.5v4.5h-4.5z", "M9 9h4.5v4.5h-4.5z"],
+  library: ["M2.5 2.5h3v11h-3z", "M5.5 2.5h3v11h-3z", "M9.2 3.2l2.9-.8 2.4 10.6-2.9.8z"],
+  gallery: ["M8 1.8l5.7 3.1v6.2L8 14.2l-5.7-3.1V4.9z", "M2.3 4.9L8 8l5.7-3.1", "M8 8v6.2"],
+  settings: ["M8 5.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8z",
+    "M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3"],
+};
+
+// sideMenu: the main menu as a block of row 1 (nav.side-menu). Hidden by default; layouts.css shows it at the
+// bottom of the sidebar when the theme asks for it (html[data-menu="side"] with nav side / rail), and then row 2's
+// mainnav hides. The active link comes from the route (menuSection), so sub-pages light their section too.
+function sideMenu() {
+  const current = menuSection(location.hash);
+  return el("nav", { class: "side-menu", "aria-label": "Main" },
+    MAIN_NAV.map(([id, label, href]) => el("a", { class: "side-link" + (id === current ? " active" : ""), href, title: label,
+      "aria-current": id === current ? "page" : null },
+      svg("svg", { class: "side-icon", width: 16, height: 16, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor",
+        "stroke-width": 1.4, "stroke-linejoin": "round", "stroke-linecap": "round", "aria-hidden": "true" },
+        MENU_ICONS[id].map((d) => svg("path", { d }))),
+      el("span", { class: "side-label" }, label))));
 }
 
 function barRow2(nav, right, withField = true, omniCtx = () => null) {
@@ -140,7 +171,7 @@ export function topbar(crumbs, ...right) {
   if (crumbs === "gallery-item") crumbs = "gallery";
   if (typeof crumbs === "string") {
     nav = el("nav", { class: "mainnav", "aria-label": "Main" },
-      [["projects", "Projects", "#/"], ["library", "Library", "#/library/tools"], ["gallery", "Gallery", "#/gallery"], ["settings", "Settings", "#/settings"]].map(([id, label, href]) =>
+      MAIN_NAV.map(([id, label, href]) =>
         el("a", { class: "navlink" + (id === crumbs ? " active" : ""), href, "aria-current": id === crumbs ? "page" : null }, label)));
   } else {
     const parts = [];

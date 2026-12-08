@@ -695,7 +695,7 @@ Done (themes with layout variants, spec in docs/superpowers/specs/2026-12-07-hob
 a theme is a folder (or .zip, or a bare .json for colors only) with theme.json schema 2 (schema 1 = name / colorScheme / vars): vars (the
 palette plus --sans / --display / --mono = a bundled family or system-ui / serif / monospace / rounded, --radius / --radius-sm / --border-w
 in px, --shadow none / soft / deep, --glow), layout {nav top|side|rail, board columns|list|grid, chat drawer|docked|floating, card
-normal|compact|large, density normal|compact|airy, projects table|cards|list}, fx [glow stars petals scanlines grain], fonts (woff2, use text / display / mono),
+normal|compact|large, density normal|compact|airy, projects table|cards|list, brand icon|name, menu top|side}, fx [glow stars petals scanlines grain], fonts (woff2, use text / display / mono),
 background {image, opacity (default 1), blur 0..40, fit cover|contain|tile}, css, preview. Package internal/themes:
 Parse (the only validator; Default and the built-in names are taken), CheckCSS (theme.css refused with the line on @import, any backslash,
 url( / image-set( / src( outside the theme's own files, expression(, behavior, -moz-binding), Store (built-ins from the embedded
@@ -705,10 +705,10 @@ counting (ignoredEntry), so a git checkout or GitHub's Download ZIP imports; lim
 never served; Rev = a hash for ?v= cache-busting). API (web/api_themes.go): GET/POST /api/themes, DELETE /api/themes/{slug}, GET
 /api/themes/{slug}/export (zip), GET/PUT /api/appearance {theme?, overrides?}, POST /api/appearance/migrate (the first version's localStorage
 "hobstack-themes" uploaded once; a built-in name maps to the built-in), GET /themes/{slug}/{file...} (allowed types only, nosniff, a sandbox CSP
-on SVG); app.json theme (slug, "" = Default) + appearance {nav?, board?, chat?, card?, density?, projects?, fx: {name: bool}} (missing = from the theme);
+on SVG); app.json theme (slug, "" = Default) + appearance {nav?, board?, chat?, card?, density?, projects?, brand?, menu?, fx: {name: bool}} (missing = from the theme);
 the SSE event "appearance" (also after re-importing the active theme) and a refetch on focus. UI: theme-logic.js mergeAppearance (override > theme > default) / fontFaceCSS /
 backgroundCSS (html::before, z -1), theme.js (the html attributes data-theme / data-nav / data-board / data-chat / data-card / data-density /
-data-projects / data-fx, the vars, color-scheme (app.css reads --radius-sm (default --radius - 1px: task / Needs you cards; buttons -2px, fields -1px),
+data-projects / data-brand / data-menu / data-fx, the vars, color-scheme (app.css reads --radius-sm (default --radius - 1px: task / Needs you cards; buttons -2px, fields -1px),
 --radius (+2px columns / Needs you, +4px modals), --border-w (1px) and --shadow (unset = each surface keeps its own; set = modals, the
 agent panel, menus); the defaults are pixel-identical to the look without a theme), <link id="theme-css"> after layouts.css, the cache "hobstack-appearance" read by the inline bootstrap in
 index.html), static/layouts.css (every variant and effect, gated by those attributes; under 1100 px nav -> top and chat -> drawer; --nav-w
@@ -717,15 +717,35 @@ scanlines / grain on html::after; animations off with prefers-reduced-motion). ?
 (no cache) with the bar "Reset appearance to Default" (and a note at the top of Settings > Appearance). Settings > Appearance (appearance-settings.js, #/settings/appearance): theme cards
 (preview or swatches, Built-in / Uses custom CSS / Current, Export, Remove), one Import theme… button and drag and drop on the section (theme-logic.js importKind tells a .zip, a bare .json and a folder's files apart; a dropped folder is walked, hidden entries skipped; asks before replacing),
 Layout rows with schematic tiles and "From theme", Effects From theme / On / Off, Reset to theme; everything applies live. Built-ins:
-Default; Neon night (the old neon-night.json palette, side / grid / docked / large / projects cards, glow + stars, Orbitron OFL woff2 as --display, a night
+Default; Neon night (the old neon-night.json palette, side / grid / docked / large / projects cards / brand name / menu side, glow + stars, Orbitron OFL woff2 as --display, a night
 city skyline bg.svg at 0.25, neon edges on .col / .task:hover / .modal); Sakura (light: cream, sakura pink, lavender, teal; rail / list /
-floating / airy / projects list, petals, --radius 18px, a cherry branch bg.svg at 0.6). The stable contract for theme.css (attributes, variables, hook
+floating / airy / projects list / menu side, petals, --radius 18px, a cherry branch bg.svg at 0.6). The stable contract for theme.css (attributes, variables, hook
 classes) is in docs/themes.md; TestBuiltinThemesValid (internal/web) imports every built-in folder like a user theme.
 The projects zone (the Projects page): projects.js view() builds the table (the same markup as before), the cards (.proj-cards, a grid
 of .proj-card tiles: the colored initial as on the project tabs, name + badges + star, the status line, the category label that filters,
 lead + team, progress, the activity bars and the cost) or the list (.proj-list of .proj-row lines, wrapping under 700 px); the pieces are
 shared helpers (starButton, projectBadges, teamStack, progressBar, activityBars, costBlock...). A MutationObserver on data-projects rebuilds
 the view in place and re-runs filter(), so the search and the category stay; the styles are in layouts.css, scoped by class.
+Done (project avatars and the theme-driven sidebar, spec in docs/superpowers/specs/2026-12-08-hobstack-project-avatar-sidebar-design.md):
+a project can have an avatar (an image or an emoji) instead of its colored initial. projects.avatar (migration 051; "" = the initial,
+"emoji:<text>", "image:<16 hex of the PNG's sha256>.png"), changed only through store.SetProjectAvatar (UpdateProject never touches it).
+web/api_avatar.go: PUT /api/projects/{id}/avatar takes multipart "image" (max 512 KB, must sniff as PNG and fully decode with image/png,
+max 1024 x 1024; the server re-encodes it with png.Encode and stores only its own bytes in <data>/projects/<pid>/avatar/) or JSON {emoji}
+(valid UTF-8, 1-32 bytes, no ASCII: keycaps are refused); changes of one project are serialized and the old files deleted after the row is
+saved; DELETE resets it; GET .../avatar/{file} serves only the current image (image/png, nosniff, immutable cache). project-mark.js
+projectMark(p, cls) is the one place that draws a project's mark (img / emoji on a neutral tile / the initial on toneOf, exactly as before;
+the parsing in project-mark-logic.js, tested): the project tabs (row 1 and the side / rail list), the Projects table / cards / list and the
+recent-projects rail. Instructions > General has the Avatar field (avatar-field.js, saved at once): Upload image… (drawn into a 256 x 256
+canvas with a centered square crop, sent as PNG; SVGs are rasterized), Emoji… (a curated grid + "or type / paste one", the first grapheme),
+Remove. Two more layout zones for themes: brand icon|name and menu top|side (themes.Zones, appprefs overrides, data-brand / data-menu,
+Settings > Appearance rows). ui.js barRow1 always holds span.logo-name ("HobStack") after .logo and, last, nav.side-menu (Projects, Library,
+Gallery, Settings from MAIN_NAV, shared with row 2's mainnav: a 16 px icon + label each, aria-current on the route's section from
+menu-logic.js menuSection, tested: #/, #/setup*, #/new = projects; #/library*, #/gallery*, #/settings*; project pages none); both are hidden
+by default (pixel-identical Default). layouts.css: brand name shows the name in --display beside the logo in the sidebar, and on the top bar
+only from 1280 px (rail: never); menu side with nav side / rail (from 1101 px) makes the menu the sidebar's last grid row, pinned at the
+bottom (the tabs scroll, the team and the update badge above it), icons only with the label visually hidden in the rail, active / hover
+like the project tabs, and hides .tb-row2 .mainnav; with nav top (and under 1100 px) the menu stays on row 2. Neon night: brand name +
+menu side; Sakura: menu side. .logo-name / .side-menu are in docs/themes.md's stable contract.
 Next (separate sub-projects, each with spec + plan):
 2. Library of agents reused between projects (team templates are done through community packages)
 3. Live approvals (--permission-prompt-tool), global "Live activity" feed

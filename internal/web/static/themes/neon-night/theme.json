@@ -35,7 +35,7 @@
     "--glow": "#ff3ea5",
     "--shadow": "deep"
   },
-  "layout": { "nav": "side", "board": "grid", "chat": "docked", "card": "large", "density": "normal", "projects": "cards" },
+  "layout": { "nav": "side", "board": "grid", "chat": "docked", "card": "large", "density": "normal", "projects": "cards", "brand": "name", "menu": "side" },
   "fx": ["glow", "stars"],
   "fonts": [{ "family": "Orbitron", "file": "orbitron.woff2", "weight": "400 900", "use": "display" }],
   "background": { "image": "bg.svg", "opacity": 0.25, "blur": 0, "fit": "cover" },

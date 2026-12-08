@@ -33,7 +33,7 @@
     "--radius": "18px",
     "--shadow": "soft"
   },
-  "layout": { "nav": "rail", "board": "list", "chat": "floating", "card": "normal", "density": "airy", "projects": "list" },
+  "layout": { "nav": "rail", "board": "list", "chat": "floating", "card": "normal", "density": "airy", "projects": "list", "menu": "side" },
   "fx": ["petals"],
   "background": { "image": "bg.svg", "opacity": 0.6, "blur": 0, "fit": "cover" },
   "css": "theme.css",

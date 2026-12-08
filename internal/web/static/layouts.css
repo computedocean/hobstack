@@ -7,6 +7,8 @@
      data-chat    drawer | docked | floating   (the agent panel)
      data-card    normal | compact | large     (the task card)
      data-density normal | compact | airy      (scales --sp-1..--sp-4 from app.css)
+     data-brand   icon | name                  (the app's name beside the logo)
+     data-menu    top | side                   (the main menu on row 2 or at the bottom of the sidebar)
      data-fx      a list of: glow stars petals scanlines grain
      data-theme   the active theme's slug ("default" without a theme)
    The first variant of each zone is today's look and has no rules here: with no theme and no overrides the app
@@ -114,6 +116,46 @@
   html[data-nav="side"] .recent-rail, html[data-nav="rail"] .recent-rail { display: none; }
   html[data-nav="side"] body.has-rail .page, html[data-nav="rail"] body.has-rail .page { padding-left: 32px; }
   html[data-nav="side"] body.has-rail .ws-main, html[data-nav="rail"] body.has-rail .ws-main { padding-left: 24px; }
+}
+
+/* ---------- brand and menu: the app's name and the main menu in the sidebar ----------
+   ui.js barRow1 always puts span.logo-name after .logo and nav.side-menu (Projects, Library, Gallery, Settings: an icon
+   + a label each, .active / aria-current on the route's section) at the end of row 1; both stay hidden unless the theme
+   asks for them. brand name: the name beside the logo with nav side (always) and top (only from 1280 px, so the project
+   tabs keep their room); rail has no room. menu side: with nav side / rail the menu is the sidebar's last row, pinned at
+   the bottom (the tabs take the free space and scroll), the update badge above it, and row 2's mainnav hides. With nav
+   top, and under 1100 px where side / rail fall back to top, the menu stays on row 2. */
+.logo-name, .side-menu { display: none; }
+.logo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text);
+  font: 600 17px var(--display); letter-spacing: -.01em; }
+@media (min-width: 1280px) {
+  html[data-brand="name"][data-nav="top"] .logo-name { display: block; flex: 0 1 auto; margin-right: 6px; }
+}
+@media (min-width: 1101px) {
+  html[data-brand="name"][data-nav="side"] .logo-name { display: block; grid-area: 1 / 1; margin-left: 48px; } /* 6 + the 32 px logo + 10 */
+
+  html[data-menu="side"][data-nav="side"] .tb-row2 .mainnav, html[data-menu="side"][data-nav="rail"] .tb-row2 .mainnav { display: none; }
+  html[data-menu="side"][data-nav="side"] .tb-row1 { grid-template-rows: 61px minmax(0, 1fr) auto auto auto; }
+  html[data-menu="side"][data-nav="rail"] .tb-row1 { grid-template-rows: 61px auto minmax(0, 1fr) auto auto auto; }
+  html[data-menu="side"][data-nav="side"] .side-menu, html[data-menu="side"][data-nav="rail"] .side-menu {
+    display: flex; flex-direction: column; gap: 3px; grid-column: 1 / -1; grid-row: -2; justify-self: stretch;
+    margin: 12px -12px 0; padding: 12px 12px 0; border-top: 1px solid var(--line); }
+  html[data-menu="side"][data-nav="side"] .side-link, html[data-menu="side"][data-nav="rail"] .side-link {
+    position: relative; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 9px;
+    border: 1px solid transparent; color: var(--muted); text-decoration: none; font-size: 13.5px; font-weight: 500;
+    transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
+  html[data-menu="side"] .side-icon { flex: none; }
+  html[data-menu="side"] .side-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* hover and the active link: like the project tabs in the column */
+  html[data-menu="side"] .side-link:hover { color: var(--text); background: rgba(255, 255, 255, .035); }
+  html[data-menu="side"] .side-link.active { color: var(--text); background: var(--bg); border-color: var(--line); font-weight: 600; }
+  html[data-menu="side"] .side-link.active::after { content: ""; position: absolute; left: -13px; top: 8px; bottom: 8px; width: 3px;
+    border-radius: 0 3px 3px 0; background: var(--amber); }
+  /* rail: centered icons, the label kept for screen readers (the title is the tooltip) */
+  html[data-menu="side"][data-nav="rail"] .side-menu { align-items: center; }
+  html[data-menu="side"][data-nav="rail"] .side-link { width: 40px; height: 40px; padding: 0; gap: 0; justify-content: center; }
+  html[data-menu="side"][data-nav="rail"] .side-icon { width: 18px; height: 18px; }
+  html[data-menu="side"][data-nav="rail"] .side-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* ---------- chat: docked and floating ----------
