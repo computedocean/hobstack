@@ -87,3 +87,9 @@ func TestAppearanceProjectsIsNotEmpty(t *testing.T) {
 		t.Fatal("a projects override is not empty")
 	}
 }
+
+func TestAppearanceBrandMenuIsNotEmpty(t *testing.T) {
+	if (Appearance{Brand: "name"}).Empty() || (Appearance{Menu: "side"}).Empty() {
+		t.Fatal("a brand or menu override is not empty")
+	}
+}

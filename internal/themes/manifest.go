@@ -34,6 +34,8 @@ type Layout struct {
 	Card     string `json:"card,omitempty"`
 	Density  string `json:"density,omitempty"`
 	Projects string `json:"projects,omitempty"`
+	Brand    string `json:"brand,omitempty"`
+	Menu     string `json:"menu,omitempty"`
 }
 
 // Font is a font file shipped with the theme. Weight is "400" or a range "400 900".
@@ -60,6 +62,8 @@ var Zones = map[string][]string{
 	"card":     {"normal", "compact", "large"},
 	"density":  {"normal", "compact", "airy"},
 	"projects": {"table", "cards", "list"},
+	"brand":    {"icon", "name"},
+	"menu":     {"top", "side"},
 }
 
 // Effects lists the allowed fx names.
@@ -204,7 +208,7 @@ func Parse(raw []byte) (*Manifest, error) {
 		for zone, val := range map[string]string{
 			"nav": m.Layout.Nav, "board": m.Layout.Board, "chat": m.Layout.Chat,
 			"card": m.Layout.Card, "density": m.Layout.Density,
-			"projects": m.Layout.Projects,
+			"projects": m.Layout.Projects, "brand": m.Layout.Brand, "menu": m.Layout.Menu,
 		} {
 			if val != "" && !contains(Zones[zone], val) {
 				return nil, bad("layout", "%s %q is not one of: %s.", zone, val, strings.Join(Zones[zone], ", "))

@@ -306,7 +306,7 @@ func (s *Server) getAppearance(w http.ResponseWriter, r *http.Request) {
 
 // checkAppearance: every override must be one of the zone's variants or an effect we know.
 func checkAppearance(a appprefs.Appearance) error {
-	for zone, val := range map[string]string{"nav": a.Nav, "board": a.Board, "chat": a.Chat, "card": a.Card, "density": a.Density, "projects": a.Projects} {
+	for zone, val := range map[string]string{"nav": a.Nav, "board": a.Board, "chat": a.Chat, "card": a.Card, "density": a.Density, "projects": a.Projects, "brand": a.Brand, "menu": a.Menu} {
 		if val == "" {
 			continue
 		}

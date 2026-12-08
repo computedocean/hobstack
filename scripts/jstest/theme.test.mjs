@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ZONES, EFFECTS, mergeAppearance, fontFaceCSS, backgroundCSS, themeURL, forcedDefault, withoutThemeParam, THEME_VARS, themeSlug, themeJSONPath, importKind } from "../../internal/web/static/js/theme-logic.js";
 
 const DEFAULT_ATTRS = {
-  "data-nav": "top", "data-board": "columns", "data-chat": "drawer", "data-card": "normal", "data-density": "normal", "data-projects": "table",
+  "data-nav": "top", "data-board": "columns", "data-chat": "drawer", "data-card": "normal", "data-density": "normal", "data-projects": "table", "data-brand": "icon", "data-menu": "top",
   "data-fx": "", "data-theme": "default",
 };
 
@@ -22,6 +22,7 @@ test("ZONES and EFFECTS match the Go lists, default first", () => {
   assert.deepEqual(ZONES, {
     nav: ["top", "side", "rail"], board: ["columns", "list", "grid"], chat: ["drawer", "docked", "floating"],
     card: ["normal", "compact", "large"], density: ["normal", "compact", "airy"], projects: ["table", "cards", "list"],
+    brand: ["icon", "name"], menu: ["top", "side"],
   });
   assert.deepEqual(EFFECTS, ["glow", "stars", "petals", "scanlines", "grain"]);
 });
@@ -37,7 +38,7 @@ test("mergeAppearance: no theme, no overrides = today's look", () => {
 test("mergeAppearance: the theme's layout, vars and fx", () => {
   const m = mergeAppearance(neon, {}, false);
   assert.deepEqual(m.attrs, {
-    "data-nav": "side", "data-board": "grid", "data-chat": "docked", "data-card": "large", "data-density": "normal", "data-projects": "table",
+    "data-nav": "side", "data-board": "grid", "data-chat": "docked", "data-card": "large", "data-density": "normal", "data-projects": "table", "data-brand": "icon", "data-menu": "top",
     "data-fx": "glow stars", "data-theme": "neon-night",
   });
   assert.deepEqual(m.vars, { "--bg": "#0e0b1f", "--radius": "14px" });
@@ -217,4 +218,13 @@ test("importKind refuses what is not a theme, with a reason", () => {
   assert.match(importKind(["bg.svg", "theme.css"]).error, /theme\.json/);
   assert.match(importKind(["a.zip", "b.zip"]).error, /one/);
   assert.match(importKind(["a/theme.json", "b/theme.json"]).error, /one/);
+});
+
+test("mergeAppearance: the brand and menu zones follow the theme, an override wins", () => {
+  const t = { slug: "p", manifest: { layout: { brand: "name", menu: "side" } } };
+  const a = mergeAppearance(t, {}, false).attrs;
+  assert.equal(a["data-brand"], "name");
+  assert.equal(a["data-menu"], "side");
+  assert.equal(mergeAppearance(t, { menu: "top", brand: "icon" }, false).attrs["data-menu"], "top");
+  assert.equal(mergeAppearance(t, { menu: "left" }, false).attrs["data-menu"], "side");
 });

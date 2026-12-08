@@ -20,6 +20,8 @@ const ZONE_TEXT = {
   card: ["Task cards", "How much a card on the board shows.", { normal: "Normal", compact: "Compact", large: "Large" }],
   density: ["Density", "The spacing of the board, chat, tables and these settings.", { normal: "Normal", compact: "Compact", airy: "Airy" }],
   projects: ["Projects page", "How the list of projects is shown.", { table: "Table", cards: "Cards", list: "List" }],
+  brand: ["Logo", "With the sidebar or the top bar, the name next to the logo. The narrow rail always shows the logo alone.", { icon: "Logo", name: "Logo and name" }],
+  menu: ["Main menu", "Where Projects, Library, Gallery and Settings sit when the navigation is a sidebar or a rail.", { top: "Top bar", side: "Bottom of the sidebar" }],
 };
 
 const EFFECT_TEXT = {
@@ -80,6 +82,14 @@ const SCHEMATICS = {
       box(20, 9, 1, 18, 0.5, 0), box(33, 9, 1, 18, 0.5, 0)),
     cards: () => frame(box(4, 4, 12, 11), box(18, 4, 12, 11), box(32, 4, 12, 11), box(4, 17, 12, 11), box(18, 17, 12, 11), box(32, 17, 12, 11)),
     list: () => frame(box(4, 4, 40, 5, 0.35, 2.5), box(4, 11, 40, 5, 0.35, 2.5), box(4, 18, 40, 5, 0.35, 2.5), box(4, 25, 40, 4, 0.35, 2)),
+  },
+  brand: {
+    icon: () => frame(box(2, 2, 11, 28, 0.6), box(4.5, 5, 6, 6, 0.9, 3), box(16, 6, 27, 3), box(16, 12, 22, 3)),
+    name: () => frame(box(2, 2, 11, 28, 0.6), box(4, 5, 3.5, 3.5, 0.9, 1.75), box(8.5, 5.5, 3.5, 2, 0.9, 1), box(16, 6, 27, 3), box(16, 12, 22, 3)),
+  },
+  menu: {
+    top: () => frame(box(2, 2, 44, 5, 0.6), box(26, 3.5, 4, 2, 0.9, 1), box(32, 3.5, 4, 2, 0.9, 1), box(38, 3.5, 6, 2, 0.9, 1), box(5, 11, 38, 3), box(5, 17, 30, 3)),
+    side: () => frame(box(2, 2, 11, 28, 0.6), box(3.5, 20, 8, 2, 0.9, 1), box(3.5, 24, 8, 2, 0.9, 1), box(16, 6, 27, 3), box(16, 12, 22, 3)),
   },
 };
 

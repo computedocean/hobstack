@@ -8,7 +8,7 @@ import { mergeAppearance, fontFaceCSS, backgroundCSS, themeURL, forcedDefault, T
 const CACHE_KEY = "hobstack-appearance";
 const OLD_LIST_KEY = "hobstack-themes"; // the first version kept the themes in localStorage
 const OLD_ACTIVE_KEY = "hobstack-theme";
-const ATTRS = ["data-nav", "data-board", "data-chat", "data-card", "data-density", "data-projects", "data-fx", "data-theme"];
+const ATTRS = ["data-nav", "data-board", "data-chat", "data-card", "data-density", "data-projects", "data-brand", "data-menu", "data-fx", "data-theme"];
 
 // read once: ?theme=default holds for the whole page load (app.js removes it from the hash for the router)
 const FORCED = forcedDefault(location.search, location.hash);

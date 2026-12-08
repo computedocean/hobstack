@@ -54,12 +54,14 @@ type Appearance struct {
 	Card     string          `json:"card,omitempty"`
 	Density  string          `json:"density,omitempty"`
 	Projects string          `json:"projects,omitempty"`
+	Brand    string          `json:"brand,omitempty"`
+	Menu     string          `json:"menu,omitempty"`
 	FX       map[string]bool `json:"fx,omitempty"` // effect -> on / off; a missing effect follows the theme
 }
 
 // Empty: no override at all.
 func (a Appearance) Empty() bool {
-	return a.Nav == "" && a.Board == "" && a.Chat == "" && a.Card == "" && a.Density == "" && a.Projects == "" && len(a.FX) == 0
+	return a.Nav == "" && a.Board == "" && a.Chat == "" && a.Card == "" && a.Density == "" && a.Projects == "" && a.Brand == "" && a.Menu == "" && len(a.FX) == 0
 }
 
 // Updated: an automatic update from one version to another.

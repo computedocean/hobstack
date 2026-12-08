@@ -209,12 +209,14 @@ func TestAppearancePutValidates(t *testing.T) {
 		"fx":       {"overrides": map[string]any{"fx": map[string]bool{"fire": true}}},
 		"density":  {"overrides": map[string]any{"density": "huge"}},
 		"projects": {"overrides": map[string]any{"projects": "grid"}},
+		"menu":     {"overrides": map[string]any{"menu": "left"}},
+		"brand":    {"overrides": map[string]any{"brand": "logo"}},
 	} {
 		if code, raw := e.do(t, "PUT", "/api/appearance", body); code != http.StatusBadRequest {
 			t.Fatalf("%s: %d %s", name, code, raw)
 		}
 	}
-	ok := map[string]any{"theme": "default", "overrides": map[string]any{"nav": "side", "projects": "list", "card": "", "fx": map[string]bool{"glow": true}}}
+	ok := map[string]any{"theme": "default", "overrides": map[string]any{"nav": "side", "projects": "list", "menu": "side", "brand": "name", "card": "", "fx": map[string]bool{"glow": true}}}
 	if code, raw := e.do(t, "PUT", "/api/appearance", ok); code != http.StatusOK {
 		t.Fatalf("valid: %d %s", code, raw)
 	}
