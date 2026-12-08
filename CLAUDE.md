@@ -746,7 +746,7 @@ menu side; Sakura: menu side. .logo-name / .side-menu are in docs/themes.md's st
 Done (weekly feedback prompt, short design in docs/superpowers/specs/2026-12-08-hobstack-feedback-prompt-design.md): feedback.js
 "What's missing in HobStack?" (textarea, Don't ask again / Later / Send on GitHub). Send opens GitHub's new-issue page on
 config.UpdateRepo prefilled by feedback-logic.js feedbackURL (title = first line, max 80; body = the text, max 4000, + "HobStack v<ver> · <OS>";
-labels=feedback, which GitHub only applies for collaborators); the user submits it there, the app holds no token. app.json feedbackNext /
+template=feedback.md: .github/ISSUE_TEMPLATE/feedback.md gives the label feedback to anyone; no labels= parameter, which needs triage rights); the user submits it there, the app holds no token. app.json feedbackNext /
 feedbackAsk (nil = on); GET /api/feedback {due, ask, repo, version, os} (the first call only sets next = now + 7 days, web.feedbackDue),
 PUT {ask?, snooze?} (snooze = now + 7 days: Send, Later, Esc, outside click). app.js calls maybeAskFeedback after the first route: once per
 page load, 5 s later, only after the intro and never over .cs-overlay / .upd-overlay / .modal-overlay. Settings > General > Feedback: the

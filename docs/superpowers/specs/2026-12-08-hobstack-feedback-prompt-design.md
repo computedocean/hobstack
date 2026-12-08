@@ -7,7 +7,8 @@ so the only channel is GitHub: the app opens a prefilled "new issue" page and th
 (a GitHub account is needed; the app never holds a token).
 
 ## Approaches
-- **Prefilled issue URL (picked):** `https://github.com/<repo>/issues/new?title=&body=&labels=feedback`. No server,
+- **Prefilled issue URL (picked):** `https://github.com/<repo>/issues/new?template=feedback.md&title=&body=`; the template
+  (.github/ISSUE_TEMPLATE/feedback.md) sets the label feedback for anyone (a labels= parameter needs triage rights). No server,
   no token, the user sees exactly what is sent.
 - A form that posts directly: needs a HobStack backend or a GitHub token in the app; neither fits a local tool.
 - A plain link to Issues: loses the user's text and the context (version, OS).
