@@ -13,10 +13,12 @@ Their files are in `internal/web/static/themes/<slug>/` and are a good starting 
 1. In Settings > Appearance, click **Export** on the built-in theme closest to what you want (Neon night has every
    part: palette, font, background, effects and a theme.css). You get a zip.
 2. Unzip it, change `name` in `theme.json` (a built-in name is refused) and edit what you like.
-3. **Import theme…** > Folder (or zip the folder again and use .zip). Importing a theme with the same name again
+3. Drag the folder onto Settings > Appearance, or zip it and pick the zip with **Import theme…**. HobStack tells by
+   itself what it got: a `.zip`, a single `.json` or the files of a theme's folder (the picker chooses files, so for
+   a folder select all the files inside it, or drag the folder itself). Importing a theme with the same name again
    replaces it after a confirmation, and the open pages pick up the new files at once.
 
-A theme that only sets colors can also be a single `.json` file (Import theme… > .json).
+A theme that only sets colors can also be a single `.json` file, imported the same way.
 
 If a theme breaks the page so badly that you cannot reach Settings, open HobStack with `?theme=default` in the
 address (for example `http://127.0.0.1:7777/?theme=default`). That one load ignores the theme and your overrides,

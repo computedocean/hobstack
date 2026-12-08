@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ZONES, EFFECTS, mergeAppearance, fontFaceCSS, backgroundCSS, themeURL, forcedDefault, withoutThemeParam, THEME_VARS, themeSlug, themeJSONPath } from "../../internal/web/static/js/theme-logic.js";
+import { ZONES, EFFECTS, mergeAppearance, fontFaceCSS, backgroundCSS, themeURL, forcedDefault, withoutThemeParam, THEME_VARS, themeSlug, themeJSONPath, importKind } from "../../internal/web/static/js/theme-logic.js";
 
 const DEFAULT_ATTRS = {
   "data-nav": "top", "data-board": "columns", "data-chat": "drawer", "data-card": "normal", "data-density": "normal", "data-projects": "table",
@@ -198,4 +198,23 @@ test("mergeAppearance: the projects zone follows the theme, an override wins", (
   assert.equal(mergeAppearance(t, {}, false).attrs["data-projects"], "cards");
   assert.equal(mergeAppearance(t, { projects: "list" }, false).attrs["data-projects"], "list");
   assert.equal(mergeAppearance(t, { projects: "grid" }, false).attrs["data-projects"], "cards");
+});
+
+test("importKind tells a zip, a theme.json and a theme's files apart", () => {
+  assert.deepEqual(importKind(["pixel-quest.zip"]), { kind: "zip" });
+  assert.deepEqual(importKind(["THEME.ZIP"]), { kind: "zip" });
+  assert.deepEqual(importKind(["colors.json"]), { kind: "json" });
+  assert.deepEqual(importKind(["theme.json"]), { kind: "json" });
+  // files picked inside the folder, or a dropped folder (paths under its name)
+  assert.deepEqual(importKind(["theme.json", "theme.css", "bg.svg"]), { kind: "files" });
+  assert.deepEqual(importKind(["my-theme/theme.json", "my-theme/fonts/a.woff2"]), { kind: "files" });
+  assert.deepEqual(importKind(["my-theme/theme.json"]), { kind: "files" });
+});
+
+test("importKind refuses what is not a theme, with a reason", () => {
+  assert.equal(importKind([]).kind, "");
+  assert.match(importKind(["bg.svg"]).error, /zip|theme\.json/);
+  assert.match(importKind(["bg.svg", "theme.css"]).error, /theme\.json/);
+  assert.match(importKind(["a.zip", "b.zip"]).error, /one/);
+  assert.match(importKind(["a/theme.json", "b/theme.json"]).error, /one/);
 });

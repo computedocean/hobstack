@@ -715,7 +715,7 @@ index.html), static/layouts.css (every variant and effect, gated by those attrib
 and --topbar-h 61px for side / rail; the --sp-* density scale; stars / petals on body::before / ::after at z -1 over the background,
 scanlines / grain on html::after; animations off with prefers-reduced-motion). ?theme=default ignores theme and overrides for that load
 (no cache) with the bar "Reset appearance to Default" (and a note at the top of Settings > Appearance). Settings > Appearance (appearance-settings.js, #/settings/appearance): theme cards
-(preview or swatches, Built-in / Uses custom CSS / Current, Export, Remove), Import theme… (folder / .zip / .json, asks before replacing),
+(preview or swatches, Built-in / Uses custom CSS / Current, Export, Remove), one Import theme… button and drag and drop on the section (theme-logic.js importKind tells a .zip, a bare .json and a folder's files apart; a dropped folder is walked, hidden entries skipped; asks before replacing),
 Layout rows with schematic tiles and "From theme", Effects From theme / On / Off, Reset to theme; everything applies live. Built-ins:
 Default; Neon night (the old neon-night.json palette, side / grid / docked / large / projects cards, glow + stars, Orbitron OFL woff2 as --display, a night
 city skyline bg.svg at 0.25, neon edges on .col / .task:hover / .modal); Sakura (light: cream, sakura pink, lavender, teal; rail / list /

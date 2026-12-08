@@ -2,7 +2,7 @@ import { api, upload } from "./api.js";
 import { el, svg, toast } from "./ui.js";
 import { sectionHead, settingRow } from "./app-settings.js";
 import { loadAppearance, setAppearance, defaultForced } from "./theme.js";
-import { ZONES, EFFECTS, themeSlug, themeJSONPath } from "./theme-logic.js";
+import { ZONES, EFFECTS, themeSlug, themeJSONPath, importKind } from "./theme-logic.js";
 
 // appearance-settings.js: Settings > Appearance. The theme (cards: pick, import, export, remove), the layout of
 // each zone and the decorative effects. A layout / effect choice is an override over the active theme ("From
@@ -140,15 +140,15 @@ export function appearanceSettings() {
   // ---------- import ----------
 
   // incomingName: the name in the theme being imported, or "" when it cannot be read here (the server decides)
-  async function incomingName(kind, files) {
+  async function incomingName(kind, entries) {
     try {
       let text = "";
-      if (kind === "json") text = await files[0].text();
+      if (kind === "json") text = await entries[0].file.text();
       else if (kind === "files") {
-        const p = themeJSONPath(files.map(relPath));
-        const f = files.find((x) => relPath(x) === p);
-        if (f) text = await f.text();
-      } else text = await zipThemeJSON(files[0]);
+        const p = themeJSONPath(entries.map((e) => e.path));
+        const e = entries.find((x) => x.path === p);
+        if (e) text = await e.file.text();
+      } else text = await zipThemeJSON(entries[0].file);
       const name = JSON.parse(text || "null")?.name;
       return typeof name === "string" ? name : "";
     } catch {
@@ -156,14 +156,18 @@ export function appearanceSettings() {
     }
   }
 
-  async function importTheme(kind, files) {
-    if (!files.length || s.busy) return;
-    const name = await incomingName(kind, files);
+  // importTheme: entries are { file, path } (path relative to what was picked or dropped); importKind tells a zip,
+  // a theme.json and a theme's folder apart, so the user never has to say which one it is
+  async function importTheme(entries) {
+    if (!entries.length || s.busy) return;
+    const { kind, error } = importKind(entries.map((e) => e.path));
+    if (!kind) { toast(error); return; }
+    const name = await incomingName(kind, entries);
     const same = name && (s.themes || []).find((t) => !t.builtin && t.slug === themeSlug(name));
     if (same && !confirm(`Replace the theme "${same.manifest?.name || same.slug}" with the one you are importing?`)) return;
     const form = new FormData();
-    if (kind === "files") for (const f of files) form.append("files", f, relPath(f)); // the server reads the relative path
-    else form.append(kind, files[0], files[0].name);
+    if (kind === "files") for (const e of entries) form.append("files", e.file, e.path); // the server reads the relative path
+    else form.append(kind, entries[0].file, entries[0].file.name);
     s.busy = true;
     draw();
     try {
@@ -178,28 +182,52 @@ export function appearanceSettings() {
     await load();
   }
 
-  // the three hidden file inputs behind "Import theme…"
-  const inputs = {
-    files: el("input", { type: "file", multiple: true, webkitdirectory: true, hidden: true, "data-import": "folder",
-      onchange: (e) => { const f = [...e.target.files]; e.target.value = ""; importTheme("files", f); } }),
-    zip: el("input", { type: "file", accept: ".zip,application/zip", hidden: true, "data-import": "zip",
-      onchange: (e) => { const f = [...e.target.files]; e.target.value = ""; importTheme("zip", f); } }),
-    json: el("input", { type: "file", accept: ".json,application/json", hidden: true, "data-import": "json",
-      onchange: (e) => { const f = [...e.target.files]; e.target.value = ""; importTheme("json", f); } }),
-  };
+  // the one hidden file input behind "Import theme…": a .zip, a theme.json or the files of a theme's folder
+  // (a picker chooses either files or folders, never both: a whole folder comes in by drag and drop)
+  const picker = el("input", { type: "file", multiple: true, hidden: true, "data-import": "theme",
+    onchange: (e) => {
+      const files = [...e.target.files];
+      e.target.value = "";
+      importTheme(files.map((file) => ({ file, path: file.name })));
+    } });
 
-  function importMenu() {
-    const menu = el("details", { class: "menu ap-import" });
-    const pick = (input, label, hint) => el("button", { type: "button", class: "btn small ghost ap-import-item", disabled: s.busy,
-      onclick: () => { menu.open = false; input.click(); } }, el("span", {}, label), el("span", { class: "hint" }, hint));
-    menu.append(
-      el("summary", { class: "btn small" }, "Import theme…"),
-      el("div", { class: "menu-panel ap-import-panel" },
-        pick(inputs.files, "Folder", "A folder with theme.json"),
-        pick(inputs.zip, ".zip", "A theme packed as a zip"),
-        pick(inputs.json, ".json", "A theme.json with colors only")));
-    return menu;
+  function importButton() {
+    return el("div", { class: "ap-import" },
+      el("span", { class: "hint" }, "A .zip, a theme.json, or drop a theme folder here"),
+      el("button", { type: "button", class: "btn small", disabled: s.busy, onclick: () => picker.click() }, "Import theme…"));
   }
+
+  // drag and drop anywhere on the section: a theme's folder, its zip or a theme.json
+  let dragDepth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  root.addEventListener("dragenter", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth++;
+    root.classList.add("ap-dropping");
+  });
+  root.addEventListener("dragover", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = s.busy ? "none" : "copy";
+  });
+  root.addEventListener("dragleave", (e) => {
+    if (!hasFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) root.classList.remove("ap-dropping");
+  });
+  root.addEventListener("drop", async (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    root.classList.remove("ap-dropping");
+    if (s.busy) return;
+    try {
+      await importTheme(await droppedEntries(e.dataTransfer));
+    } catch (err) {
+      toast(err.message);
+    }
+  });
 
   async function remove(t) {
     const name = t.manifest?.name || t.slug;
@@ -289,7 +317,7 @@ export function appearanceSettings() {
     root.replaceChildren(...head.filter(Boolean),
       ...(defaultForced() ? [el("p", { class: "ap-forced" },
         "Default is forced by ?theme=default in the address. Your choice is saved and shows after you remove it.")] : []),
-      el("div", { class: "ap-head" }, el("h3", { class: "set-sub" }, "Theme"), importMenu()),
+      el("div", { class: "ap-head" }, el("h3", { class: "set-sub" }, "Theme"), importButton()),
       el("div", { class: "ap-themes" }, s.themes.map(themeCard)),
       el("div", { class: "ap-head" }, el("h3", { class: "set-sub" }, "Layout"),
         el("button", { type: "button", class: "btn small ghost", disabled: s.busy || !hasOverrides(),
@@ -299,7 +327,7 @@ export function appearanceSettings() {
       el("h3", { class: "set-sub" }, "Effects"),
       el("div", { class: "set-group" }, EFFECTS.map(effectRow)),
       el("p", { class: "hint" }, "Effects stay still when your system asks for reduced motion."),
-      inputs.files, inputs.zip, inputs.json);
+      picker);
   }
 
   // another window may have changed the appearance: read it again when this one comes back
@@ -314,8 +342,34 @@ export function appearanceSettings() {
   return root;
 }
 
-// relPath: a file's path inside the picked folder (webkitRelativePath), or its name
-function relPath(f) { return f.webkitRelativePath || f.name; }
+// at most this many files are read from a drop (a theme has at most 50; this stops a big folder dropped by mistake)
+const MAX_DROPPED = 200;
+
+// droppedEntries: the files of a drop as { file, path }, folders walked (the paths start with the folder's name).
+// Hidden entries (.git, .DS_Store) and __MACOSX are skipped, as the server skips them.
+async function droppedEntries(dt) {
+  // the entries must be taken before the first await: the drop's data is gone once the event is over
+  const roots = [...(dt.items || [])].filter((i) => i.kind === "file").map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (!roots.length) return [...(dt.files || [])].map((file) => ({ file, path: file.name }));
+  const out = [];
+  async function walk(entry, prefix) {
+    if (entry.name.startsWith(".") || entry.name === "__MACOSX") return;
+    if (entry.isFile) {
+      if (out.length >= MAX_DROPPED) throw new Error("That folder has too many files to be a theme.");
+      out.push({ file: await new Promise((res, rej) => entry.file(res, rej)), path: prefix + entry.name });
+      return;
+    }
+    if (!entry.isDirectory) return;
+    const reader = entry.createReader();
+    for (;;) { // readEntries gives a folder in batches, then an empty one
+      const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+      if (!batch.length) break;
+      for (const child of batch) await walk(child, prefix + entry.name + "/");
+    }
+  }
+  for (const r of roots) await walk(r, "");
+  return out;
+}
 
 // zipThemeJSON: the text of theme.json in a zip (at the top or in its one folder), read in the browser only to
 // ask before replacing a theme; anything unusual returns "" (the server reads the zip for real)

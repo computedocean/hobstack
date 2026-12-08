@@ -190,3 +190,21 @@ export function themeJSONPath(paths) {
   const p = [...tops][0] + "/theme.json";
   return list.includes(p) ? p : "";
 }
+
+// importKind: what a picked or dropped set of files is, by its relative paths: one .zip = "zip", one bare .json =
+// "json" (a theme with colors only), several files holding a theme.json (picked inside the theme's folder, or a
+// dropped folder) = "files". Anything else is { kind: "", error } with the reason for the user.
+export function importKind(paths) {
+  const list = (paths || []).map((p) => String(p).replace(/\\/g, "/"));
+  if (!list.length) return { kind: "", error: "Nothing to import." };
+  const zips = list.filter((p) => /\.zip$/i.test(p));
+  if (zips.length) {
+    return list.length === 1 ? { kind: "zip" } : { kind: "", error: "Import one theme at a time: pick only its .zip." };
+  }
+  if (list.length === 1 && !list[0].includes("/") && /\.json$/i.test(list[0])) return { kind: "json" };
+  if (themeJSONPath(list)) return { kind: "files" };
+  if (list.filter((p) => /(^|\/)theme\.json$/.test(p)).length > 1) {
+    return { kind: "", error: "Import one theme at a time: these files hold more than one theme.json." };
+  }
+  return { kind: "", error: "That is not a theme: pick its .zip, its theme.json or the files of its folder (with theme.json)." };
+}
