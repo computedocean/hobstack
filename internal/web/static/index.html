@@ -19,7 +19,7 @@
     if (!c || typeof c !== "object") return;
     // the variables a theme may set: must stay equal to THEME_VARS in js/theme-logic.js (scripts/jstest/theme.test.mjs checks it)
     var VARS = ["--deep", "--bg", "--col", "--card", "--card-hi", "--line", "--line-2", "--text", "--soft", "--muted", "--dim", "--amber", "--amber-ink", "--amber-bg", "--amber-line", "--teal", "--teal-bg", "--teal-line", "--red", "--red-bg", "--green", "--blue", "--purple", "--me", "--them", "--radius", "--sans", "--display", "--mono", "--radius-sm", "--border-w", "--shadow", "--glow"];
-    var ATTRS = ["data-nav", "data-board", "data-chat", "data-card", "data-density", "data-projects", "data-brand", "data-menu", "data-fx", "data-theme"];
+    var ATTRS = ["data-nav", "data-board", "data-chat", "data-card", "data-density", "data-projects", "data-brand", "data-menu", "data-theme"];
     var unsafe = /url\(|image-set\(|[;{}\\]/i;
     var r = document.documentElement, k, v;
     for (k in c.attrs || {}) if (ATTRS.indexOf(k) >= 0 && typeof c.attrs[k] === "string") r.setAttribute(k, c.attrs[k]);

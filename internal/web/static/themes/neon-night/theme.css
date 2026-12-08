@@ -41,3 +41,24 @@ h1 { letter-spacing: .04em; }
 /* panels over the skyline stay solid enough to read */
 .console { box-shadow: -1px 0 0 rgba(45, 226, 230, .25), -12px 0 30px rgba(0, 0, 0, .35); }
 .card, .section { border-color: rgba(45, 226, 230, .2); }
+
+/* glow: a soft halo in --glow. html[data-theme] keeps these rules as specific as the rules above, so the halo wins on hover. */
+html[data-theme] .btn.primary { box-shadow: 0 0 12px var(--glow, var(--amber)); }
+html[data-theme] input:focus, html[data-theme] textarea:focus, html[data-theme] select:focus {
+  box-shadow: 0 0 0 3px rgba(242, 181, 68, .12), 0 0 12px var(--glow, var(--amber)); }
+html[data-theme] .task:hover { box-shadow: 0 0 12px var(--glow, var(--amber)); }
+html[data-theme] .dot.working { box-shadow: 0 0 0 3px rgba(79, 195, 161, .2), 0 0 12px var(--glow, var(--amber)); }
+html[data-theme] .team-face.working::after { box-shadow: 0 0 0 2px var(--bg), 0 0 12px var(--glow, var(--amber)); }
+html[data-theme] .tb-row1 .team-face.working::after { box-shadow: 0 0 0 2px var(--deep), 0 0 12px var(--glow, var(--amber)); }
+
+/* stars: small dots in tiles of 360 px, drifting down by exactly one tile (a seamless loop) in 2 minutes.
+   A fixed layer behind the content (z-index -1, over the page background), never takes a click. */
+body::before {
+  content: ""; position: fixed; left: 0; right: 0; top: -360px; bottom: 0; z-index: -1; pointer-events: none; opacity: .55;
+  background-image:
+    radial-gradient(1.2px 1.2px at 40px 60px, #fff 98%, transparent), radial-gradient(1px 1px at 150px 230px, #fff 98%, transparent),
+    radial-gradient(1.5px 1.5px at 280px 120px, #fff 98%, transparent), radial-gradient(1px 1px at 90px 310px, #fff 98%, transparent),
+    radial-gradient(1.2px 1.2px at 330px 280px, #fff 98%, transparent), radial-gradient(1px 1px at 215px 20px, #fff 98%, transparent);
+  background-size: 360px 360px; animation: neon-stars 120s linear infinite; }
+@keyframes neon-stars { to { transform: translateY(360px); } }
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }

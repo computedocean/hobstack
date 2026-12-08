@@ -46,22 +46,21 @@ type Prefs struct {
 	Appearance *Appearance `json:"appearance,omitempty"`
 }
 
-// Appearance: the user's layout and effect choices; an empty value = what the theme says.
+// Appearance: the user's layout choices; an empty value = what the theme says.
 type Appearance struct {
-	Nav      string          `json:"nav,omitempty"`
-	Board    string          `json:"board,omitempty"`
-	Chat     string          `json:"chat,omitempty"`
-	Card     string          `json:"card,omitempty"`
-	Density  string          `json:"density,omitempty"`
-	Projects string          `json:"projects,omitempty"`
-	Brand    string          `json:"brand,omitempty"`
-	Menu     string          `json:"menu,omitempty"`
-	FX       map[string]bool `json:"fx,omitempty"` // effect -> on / off; a missing effect follows the theme
+	Nav      string `json:"nav,omitempty"`
+	Board    string `json:"board,omitempty"`
+	Chat     string `json:"chat,omitempty"`
+	Card     string `json:"card,omitempty"`
+	Density  string `json:"density,omitempty"`
+	Projects string `json:"projects,omitempty"`
+	Brand    string `json:"brand,omitempty"`
+	Menu     string `json:"menu,omitempty"`
 }
 
 // Empty: no override at all.
 func (a Appearance) Empty() bool {
-	return a.Nav == "" && a.Board == "" && a.Chat == "" && a.Card == "" && a.Density == "" && a.Projects == "" && a.Brand == "" && a.Menu == "" && len(a.FX) == 0
+	return a.Nav == "" && a.Board == "" && a.Chat == "" && a.Card == "" && a.Density == "" && a.Projects == "" && a.Brand == "" && a.Menu == ""
 }
 
 // Updated: an automatic update from one version to another.

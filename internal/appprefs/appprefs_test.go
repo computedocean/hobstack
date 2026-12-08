@@ -93,3 +93,13 @@ func TestAppearanceBrandMenuIsNotEmpty(t *testing.T) {
 		t.Fatal("a brand or menu override is not empty")
 	}
 }
+
+// An old app.json that still has appearance.fx loads; the fx map is ignored.
+func TestLoadIgnoresOldFX(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "app.json"), []byte(`{"theme":"neon-night","appearance":{"nav":"side","fx":{"glow":true,"stars":false}}}`), 0o644)
+	p := Load(root)
+	if p.Theme != "neon-night" || p.Appearance == nil || p.Appearance.Nav != "side" {
+		t.Fatalf("got %+v", p)
+	}
+}

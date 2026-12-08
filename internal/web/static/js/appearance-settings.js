@@ -1,11 +1,11 @@
 import { api, upload } from "./api.js";
 import { el, svg, toast } from "./ui.js";
-import { sectionHead, settingRow } from "./app-settings.js";
+import { sectionHead } from "./app-settings.js";
 import { loadAppearance, setAppearance, defaultForced } from "./theme.js";
-import { ZONES, EFFECTS, themeSlug, themeJSONPath, importKind } from "./theme-logic.js";
+import { ZONES, themeSlug, themeJSONPath, importKind } from "./theme-logic.js";
 
 // appearance-settings.js: Settings > Appearance. The theme (cards: pick, import, export, remove), the layout of
-// each zone and the decorative effects. A layout / effect choice is an override over the active theme ("From
+// each zone. A layout choice is an override over the active theme ("From
 // theme" = no override). Everything is saved on the server at once (setAppearance) and applied live; there is
 // no Save button. The server checks every theme (internal/themes); here we only read the incoming theme's name
 // to ask before an import replaces a theme with the same name.
@@ -22,14 +22,6 @@ const ZONE_TEXT = {
   projects: ["Projects page", "How the list of projects is shown.", { table: "Table", cards: "Cards", list: "List" }],
   brand: ["Logo", "With the sidebar or the top bar, the name next to the logo (on the top bar only in a window at least 1280 px wide). The narrow rail always shows the logo alone.", { icon: "Logo", name: "Logo and name" }],
   menu: ["Main menu", "Where Projects, Library, Gallery and Settings sit when the navigation is a sidebar or a rail.", { top: "Top bar", side: "Bottom of the sidebar" }],
-};
-
-const EFFECT_TEXT = {
-  glow: ["Glow", "A soft halo around buttons, fields and cards you point at."],
-  stars: ["Stars", "Small stars drifting slowly behind the page."],
-  petals: ["Petals", "Petals falling slowly behind the page."],
-  scanlines: ["Scanlines", "Faint horizontal lines over the page, like an old screen."],
-  grain: ["Grain", "A light film grain over the page."],
 };
 
 // the default palette (app.css :root), for the swatches of a theme that leaves a color out
@@ -136,14 +128,6 @@ export function appearanceSettings() {
   function setZone(zone, value) {
     const o = overrides();
     if (value) o[zone] = value; else delete o[zone];
-    save({ overrides: o });
-  }
-
-  function setEffect(name, value) { // value: true / false, or null = follow the theme
-    const o = overrides();
-    const fx = { ...(o.fx || {}) };
-    if (value === null) delete fx[name]; else fx[name] = value;
-    if (Object.keys(fx).length) o.fx = fx; else delete o.fx;
     save({ overrides: o });
   }
 
@@ -305,22 +289,13 @@ export function appearanceSettings() {
       seg(title, current, options, (v) => setZone(zone, v), "ap-tiles"));
   }
 
-  function effectRow(name) {
-    const [title, hint] = EFFECT_TEXT[name];
-    const themeOn = (activeManifest().fx || []).includes(name);
-    const fx = s.state?.overrides?.fx || {};
-    const current = typeof fx[name] === "boolean" ? fx[name] : null;
-    return settingRow(title, hint,
-      seg(title, current, [[null, `From theme (${themeOn ? "on" : "off"})`], [true, "On"], [false, "Off"]], (v) => setEffect(name, v)));
-  }
-
   function hasOverrides() {
     const o = s.state?.overrides || {};
-    return Object.keys(ZONES).some((z) => o[z]) || Object.keys(o.fx || {}).length > 0;
+    return Object.keys(ZONES).some((z) => o[z]);
   }
 
-  // the page's tabs: Theme | Layout | Effects (the choice stays while the section is open)
-  const TABS = [["theme", "Theme"], ["layout", "Layout"], ["effects", "Effects"]];
+  // the page's tabs: Theme | Layout (the choice stays while the section is open)
+  const TABS = [["theme", "Theme"], ["layout", "Layout"]];
   function tabBar() {
     return el("div", { class: "modal-tabs ap-tabs", role: "tablist" }, TABS.map(([k, label]) => el("button", {
       type: "button", class: "tab", role: "tab", "aria-selected": k === s.tab ? "true" : "false",
@@ -330,7 +305,7 @@ export function appearanceSettings() {
 
   function resetButton() {
     return el("button", { type: "button", class: "btn small ghost", disabled: s.busy || !hasOverrides(),
-      title: "Clears your layout and effect choices; the theme's own apply",
+      title: "Clears your layout choices; the theme's own apply",
       onclick: () => save({ overrides: {} }) }, "Reset to theme");
   }
 
@@ -347,9 +322,6 @@ export function appearanceSettings() {
       ...(s.tab === "layout" ? [
         el("div", { class: "ap-head" }, el("p", { class: "hint" }, "Where the parts of HobStack sit. \"From theme\" follows the theme."), resetButton()),
         el("div", { class: "set-group" }, Object.keys(ZONES).map(zoneRow)),
-      ] : s.tab === "effects" ? [
-        el("div", { class: "ap-head" }, el("p", { class: "hint" }, "Effects stay still when your system asks for reduced motion."), resetButton()),
-        el("div", { class: "set-group" }, EFFECTS.map(effectRow)),
       ] : [
         el("div", { class: "ap-head" }, el("span"), importButton()),
         el("div", { class: "ap-themes" }, s.themes.map(themeCard)),

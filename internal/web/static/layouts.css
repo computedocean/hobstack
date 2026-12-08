@@ -1,4 +1,4 @@
-/* layouts.css: the layout variants and effects of the appearance (themes). Loaded after app.css; a theme's own
+/* layouts.css: the layout variants of the appearance (themes). Loaded after app.css; a theme's own
    theme.css comes after this file (js/theme.js puts it there), so a theme can override anything here.
 
    js/theme.js writes the active variants as attributes on <html>:
@@ -9,7 +9,6 @@
      data-density normal | compact | airy      (scales --sp-1..--sp-4 from app.css)
      data-brand   icon | name                  (the app's name beside the logo)
      data-menu    top | side                   (the main menu on row 2 or at the bottom of the sidebar)
-     data-fx      a list of: glow stars petals scanlines grain
      data-theme   the active theme's slug ("default" without a theme)
    The first variant of each zone is today's look and has no rules here: with no theme and no overrides the app
    looks exactly as app.css draws it. Under 1100 px of window width nav falls back to top and chat to drawer.
@@ -331,62 +330,6 @@ html[data-card][data-board="list"] .card-menu-btn { top: 50%; right: 8px; }
 html[data-density="compact"] { --sp-1: 4.5px; --sp-2: 7.5px; --sp-3: 10.5px; --sp-4: 12px; }
 html[data-density="airy"] { --sp-1: 7.8px; --sp-2: 13px; --sp-3: 18.2px; --sp-4: 20.8px; }
 
-/* ---------- effects: data-fx="glow stars petals scanlines grain" ----------
-   Every rule is gated by html[data-fx~="<name>"], so with no effect the app is drawn exactly as app.css does.
-   The layers are fixed and never take a click (pointer-events: none). Stars and petals sit behind the content
-   (z-index -1, over the page background and a theme's html::before image, which comes first in the tree); scanlines and
-   grain sit over the page (z-index 28: over the top bar and its menus, under the modals (30), the card menu (35) and the toast).
-   A theme's background image uses html::before, so the layers use body::before / body::after (stars, petals) and html::after. Everything is slow and faint on purpose; no JS, no images. */
-
-/* glow: a soft halo in --glow (the theme's accent; amber without one) */
-html[data-fx~="glow"] .btn.primary { box-shadow: 0 0 12px var(--glow, var(--amber)); }
-html[data-fx~="glow"] input:focus, html[data-fx~="glow"] textarea:focus, html[data-fx~="glow"] select:focus {
-  box-shadow: 0 0 0 3px rgba(242, 181, 68, .12), 0 0 12px var(--glow, var(--amber)); }
-html[data-fx~="glow"] .task:hover { box-shadow: 0 0 12px var(--glow, var(--amber)); }
-html[data-fx~="glow"] .dot.working { box-shadow: 0 0 0 3px rgba(79, 195, 161, .2), 0 0 12px var(--glow, var(--amber)); }
-html[data-fx~="glow"] .team-face.working::after { box-shadow: 0 0 0 2px var(--bg), 0 0 12px var(--glow, var(--amber)); }
-html[data-fx~="glow"] .tb-row1 .team-face.working::after { box-shadow: 0 0 0 2px var(--deep), 0 0 12px var(--glow, var(--amber)); }
-
-/* stars: small dots in tiles of 360 px, drifting down by exactly one tile (a seamless loop) in 2 minutes */
-html[data-fx~="stars"] body::before {
-  content: ""; position: fixed; left: 0; right: 0; top: -360px; bottom: 0; z-index: -1; pointer-events: none; opacity: .55;
-  background-image:
-    radial-gradient(1.2px 1.2px at 40px 60px, #fff 98%, transparent), radial-gradient(1px 1px at 150px 230px, #fff 98%, transparent),
-    radial-gradient(1.5px 1.5px at 280px 120px, #fff 98%, transparent), radial-gradient(1px 1px at 90px 310px, #fff 98%, transparent),
-    radial-gradient(1.2px 1.2px at 330px 280px, #fff 98%, transparent), radial-gradient(1px 1px at 215px 20px, #fff 98%, transparent);
-  background-size: 360px 360px; animation: fx-stars 120s linear infinite; }
-@keyframes fx-stars { to { transform: translateY(360px); } }
-
-/* petals: soft pink petals of different sizes in two layers of one pseudo-element (tiles of 600 x 420 and 480 x 340),
-   falling at different speeds (one tile and two tiles in 40 s, so both loop seamlessly), tilted a little and swaying.
-   Behind the content (z-index -1): cards and columns cover them, they show in the gaps. */
-html[data-fx~="petals"] body::after {
-  content: ""; position: fixed; left: -15vw; right: -15vw; top: -15vh; bottom: -15vh; z-index: -1; pointer-events: none; opacity: .45;
-  transform: rotate(-9deg);
-  background-image:
-    radial-gradient(ellipse 7px 11px at 80px 60px, #f7bfd1 60%, transparent), radial-gradient(ellipse 11px 6px at 260px 190px, #f3a6bf 60%, transparent),
-    radial-gradient(ellipse 5px 8px at 430px 90px, #fad2de 60%, transparent), radial-gradient(ellipse 9px 6px at 150px 330px, #f7bfd1 60%, transparent),
-    radial-gradient(ellipse 6px 10px at 520px 300px, #f3a6bf 60%, transparent), radial-gradient(ellipse 4px 6px at 340px 380px, #fad2de 60%, transparent),
-    radial-gradient(ellipse 5px 8px at 60px 120px, #fad2de 60%, transparent), radial-gradient(ellipse 8px 5px at 300px 40px, #f7bfd1 60%, transparent),
-    radial-gradient(ellipse 4px 7px at 200px 250px, #f3a6bf 60%, transparent), radial-gradient(ellipse 6px 9px at 400px 160px, #fad2de 60%, transparent);
-  background-size: 600px 420px, 600px 420px, 600px 420px, 600px 420px, 600px 420px, 600px 420px, 480px 340px, 480px 340px, 480px 340px, 480px 340px;
-  animation: fx-petals 40s linear infinite, fx-sway 8s ease-in-out infinite alternate; }
-@keyframes fx-petals { to { background-position: 0 420px, 0 420px, 0 420px, 0 420px, 0 420px, 0 420px, 0 680px, 0 680px, 0 680px, 0 680px; } }
-@keyframes fx-sway { from { margin-left: -14px; } to { margin-left: 14px; } }
-
-/* scanlines and grain share html::after (over the page, under the modals); both on = two backgrounds */
-html[data-fx~="scanlines"]::after, html[data-fx~="grain"]::after {
-  content: ""; position: fixed; inset: 0; z-index: 28; pointer-events: none; }
-html[data-fx~="scanlines"]::after {
-  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .14) 0, rgba(0, 0, 0, .14) 1px, transparent 1px, transparent 3px); opacity: .5; }
-html[data-fx~="grain"]::after {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity: .07; }
-html[data-fx~="scanlines"][data-fx~="grain"]::after { opacity: .5;
-  background-image: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .14) 0, rgba(0, 0, 0, .14) 1px, transparent 1px, transparent 3px),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .14 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
-
 @media (prefers-reduced-motion: reduce) {
-  html[data-fx~="stars"] body::before, html[data-fx~="petals"] body::after { animation: none; }
   .proj-card, .proj-card:hover { transform: none; transition: none; }
 }

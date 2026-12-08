@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ZONES, EFFECTS, mergeAppearance, fontFaceCSS, backgroundCSS, themeURL, forcedDefault, withoutThemeParam, THEME_VARS, themeSlug, themeJSONPath, importKind } from "../../internal/web/static/js/theme-logic.js";
+import { ZONES, mergeAppearance, fontFaceCSS, backgroundCSS, themeURL, forcedDefault, withoutThemeParam, THEME_VARS, themeSlug, themeJSONPath, importKind } from "../../internal/web/static/js/theme-logic.js";
 
 const DEFAULT_ATTRS = {
   "data-nav": "top", "data-board": "columns", "data-chat": "drawer", "data-card": "normal", "data-density": "normal", "data-projects": "table", "data-brand": "icon", "data-menu": "top",
-  "data-fx": "", "data-theme": "default",
+  "data-theme": "default",
 };
 
 // active: what GET /api/appearance returns in "active" (the theme's view)
@@ -14,17 +14,16 @@ const neon = {
     schema: 2, name: "Neon night", colorScheme: "dark",
     vars: { "--bg": "#0e0b1f", "--radius": "14px" },
     layout: { nav: "side", board: "grid", chat: "docked", card: "large" },
-    fx: ["stars", "glow"],
+    fx: ["stars", "glow"], // removed from the format: an old cache may still have it, it must change nothing
   },
 };
 
-test("ZONES and EFFECTS match the Go lists, default first", () => {
+test("ZONES match the Go lists, default first", () => {
   assert.deepEqual(ZONES, {
     nav: ["top", "side", "rail"], board: ["columns", "list", "grid"], chat: ["drawer", "docked", "floating"],
     card: ["normal", "compact", "large"], density: ["normal", "compact", "airy"], projects: ["table", "cards", "list"],
     brand: ["icon", "name"], menu: ["top", "side"],
   });
-  assert.deepEqual(EFFECTS, ["glow", "stars", "petals", "scanlines", "grain"]);
 });
 
 test("mergeAppearance: no theme, no overrides = today's look", () => {
@@ -35,11 +34,11 @@ test("mergeAppearance: no theme, no overrides = today's look", () => {
   assert.deepEqual(mergeAppearance(undefined, undefined), m);
 });
 
-test("mergeAppearance: the theme's layout, vars and fx", () => {
+test("mergeAppearance: the theme's layout and vars (an old fx is ignored)", () => {
   const m = mergeAppearance(neon, {}, false);
   assert.deepEqual(m.attrs, {
     "data-nav": "side", "data-board": "grid", "data-chat": "docked", "data-card": "large", "data-density": "normal", "data-projects": "table", "data-brand": "icon", "data-menu": "top",
-    "data-fx": "glow stars", "data-theme": "neon-night",
+    "data-theme": "neon-night",
   });
   assert.deepEqual(m.vars, { "--bg": "#0e0b1f", "--radius": "14px" });
   assert.equal(m.colorScheme, "dark");
@@ -54,13 +53,12 @@ test("mergeAppearance: overrides win over the theme", () => {
 });
 
 test("mergeAppearance: unknown values fall back", () => {
-  const bad = { slug: "x", manifest: { layout: { nav: "diagonal", board: "grid" }, fx: ["sparkles", "grain"] } };
+  const bad = { slug: "x", manifest: { layout: { nav: "diagonal", board: "grid" } } };
   const m = mergeAppearance(bad, { chat: "popup", card: 3 }, false);
   assert.equal(m.attrs["data-nav"], "top");      // unknown in the theme -> default
   assert.equal(m.attrs["data-board"], "grid");
   assert.equal(m.attrs["data-chat"], "drawer");  // unknown override -> the theme's (none) -> default
   assert.equal(m.attrs["data-card"], "normal");
-  assert.equal(m.attrs["data-fx"], "grain");     // unknown effect dropped
   // an unknown override does not hide a valid theme choice
   assert.equal(mergeAppearance(neon, { nav: "bogus" }).attrs["data-nav"], "side");
   // unknown variables are dropped
@@ -68,11 +66,9 @@ test("mergeAppearance: unknown values fall back", () => {
   assert.deepEqual(v.vars, { "--bg": "#000" });
 });
 
-test("mergeAppearance: fx overrides turn effects on and off", () => {
-  assert.equal(mergeAppearance(neon, { fx: { stars: false } }).attrs["data-fx"], "glow");
-  assert.equal(mergeAppearance(neon, { fx: { petals: true } }).attrs["data-fx"], "glow stars petals");
-  assert.equal(mergeAppearance(null, { fx: { grain: true, glow: true, nope: true } }).attrs["data-fx"], "glow grain");
-  assert.equal(mergeAppearance(neon, { fx: { glow: false, stars: false } }).attrs["data-fx"], "");
+test("mergeAppearance: an old fx override changes nothing", () => {
+  assert.deepEqual(mergeAppearance(neon, { fx: { stars: false, petals: true } }), mergeAppearance(neon, {}));
+  assert.equal("data-fx" in mergeAppearance(neon, {}).attrs, false);
 });
 
 test("mergeAppearance: forceDefault ignores the theme and the overrides", () => {
@@ -99,7 +95,6 @@ test("mergeAppearance survives badly shaped fields (old or corrupt cache)", () =
   const odd = { slug: "odd", manifest: { fonts: { family: "X" }, vars: ["--bg"], layout: "side", fx: "glow", colorScheme: 5 } };
   const m = mergeAppearance(odd, { fx: ["glow"], nav: {} });
   assert.equal(m.attrs["data-nav"], "top");
-  assert.equal(m.attrs["data-fx"], "");
   assert.deepEqual(m.vars, {});
   assert.doesNotThrow(() => mergeAppearance({ slug: "x", manifest: { fonts: "Orbitron", vars: { "--display": "Orbitron" } } }, null));
   assert.doesNotThrow(() => mergeAppearance({ slug: "x", manifest: 7 }, 7));

@@ -18,8 +18,22 @@ func TestParseSchema1(t *testing.T) {
 	if m.Vars["--bg"] != "#101010" || m.Vars["--radius"] != "8px" {
 		t.Fatalf("vars %+v", m.Vars)
 	}
-	if m.Layout != (Layout{}) || m.FX != nil || m.Fonts != nil || m.Background != nil || len(m.Files()) != 0 {
+	if m.Layout != (Layout{}) || m.Fonts != nil || m.Background != nil || len(m.Files()) != 0 {
 		t.Fatalf("schema 1 should have nothing else: %+v", m)
+	}
+}
+
+// The removed "fx" field is still accepted (old exported themes import) and ignored, whatever it holds.
+func TestParseIgnoresFX(t *testing.T) {
+	for _, raw := range []string{
+		`{"schema":2,"name":"A","fx":["glow","stars"]}`,
+		`{"schema":2,"name":"A","fx":["fire"]}`,
+		`{"schema":2,"name":"A","fx":"glow"}`,
+		`{"schema":1,"name":"A","vars":{"--bg":"#101010"},"fx":["petals"]}`,
+	} {
+		if m, err := Parse([]byte(raw)); err != nil || m.Name != "A" {
+			t.Fatalf("%s: %v %+v", raw, err, m)
+		}
 	}
 }
 
@@ -35,7 +49,7 @@ func TestParseSchema2Full(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Layout.Nav != "side" || m.Layout.Density != "airy" || m.Layout.Projects != "cards" || m.Layout.Brand != "name" || m.Layout.Menu != "side" || !reflect.DeepEqual(m.FX, []string{"glow", "stars"}) {
+	if m.Layout.Nav != "side" || m.Layout.Density != "airy" || m.Layout.Projects != "cards" || m.Layout.Brand != "name" || m.Layout.Menu != "side" {
 		t.Fatalf("got %+v", m)
 	}
 	if m.Background == nil || m.Background.Blur != 12 || m.Fonts[0].Weight != "400 900" || m.ColorScheme != "light" {
@@ -87,7 +101,6 @@ func TestParseRefuses(t *testing.T) {
 		{"brand logo", ok(`"layout":{"brand":"logo"}`), "layout"},
 		{"menu bottom", ok(`"layout":{"menu":"bottom"}`), "layout"},
 		{"unknown zone", ok(`"layout":{"footer":"top"}`), "layout"},
-		{"fx fire", ok(`"fx":["fire"]`), "fx"},
 		{"font use", ok(`"fonts":[{"family":"A","file":"a.woff2","use":"body"}]`), "fonts"},
 		{"font slash", ok(`"fonts":[{"family":"A","file":"a/b/c.woff2","use":"text"}]`), "fonts"},
 		{"font dotdot", ok(`"fonts":[{"family":"A","file":"../a.woff2","use":"text"}]`), "fonts"},

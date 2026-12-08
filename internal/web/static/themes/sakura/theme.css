@@ -45,3 +45,21 @@ h1 { color: #4a2f55; }
 
 /* the Projects table sits over the branch: frosted like the columns */
 .ptable { background: rgba(255, 250, 252, .8); backdrop-filter: blur(4px); }
+
+/* petals: soft pink petals of different sizes in two layers of one pseudo-element (tiles of 600 x 420 and 480 x 340),
+   falling at different speeds (one tile and two tiles in 40 s, so both loop seamlessly), tilted a little and swaying.
+   A fixed layer behind the content (z-index -1): cards and columns cover them, they show in the gaps. Never takes a click. */
+body::after {
+  content: ""; position: fixed; left: -15vw; right: -15vw; top: -15vh; bottom: -15vh; z-index: -1; pointer-events: none; opacity: .45;
+  transform: rotate(-9deg);
+  background-image:
+    radial-gradient(ellipse 7px 11px at 80px 60px, #f7bfd1 60%, transparent), radial-gradient(ellipse 11px 6px at 260px 190px, #f3a6bf 60%, transparent),
+    radial-gradient(ellipse 5px 8px at 430px 90px, #fad2de 60%, transparent), radial-gradient(ellipse 9px 6px at 150px 330px, #f7bfd1 60%, transparent),
+    radial-gradient(ellipse 6px 10px at 520px 300px, #f3a6bf 60%, transparent), radial-gradient(ellipse 4px 6px at 340px 380px, #fad2de 60%, transparent),
+    radial-gradient(ellipse 5px 8px at 60px 120px, #fad2de 60%, transparent), radial-gradient(ellipse 8px 5px at 300px 40px, #f7bfd1 60%, transparent),
+    radial-gradient(ellipse 4px 7px at 200px 250px, #f3a6bf 60%, transparent), radial-gradient(ellipse 6px 9px at 400px 160px, #fad2de 60%, transparent);
+  background-size: 600px 420px, 600px 420px, 600px 420px, 600px 420px, 600px 420px, 600px 420px, 480px 340px, 480px 340px, 480px 340px, 480px 340px;
+  animation: sakura-petals 40s linear infinite, sakura-sway 8s ease-in-out infinite alternate; }
+@keyframes sakura-petals { to { background-position: 0 420px, 0 420px, 0 420px, 0 420px, 0 420px, 0 420px, 0 680px, 0 680px, 0 680px, 0 680px; } }
+@keyframes sakura-sway { from { margin-left: -14px; } to { margin-left: 14px; } }
+@media (prefers-reduced-motion: reduce) { body::after { animation: none; } }

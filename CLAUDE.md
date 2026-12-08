@@ -695,7 +695,7 @@ Done (themes with layout variants, spec in docs/superpowers/specs/2026-12-07-hob
 a theme is a folder (or .zip, or a bare .json for colors only) with theme.json schema 2 (schema 1 = name / colorScheme / vars): vars (the
 palette plus --sans / --display / --mono = a bundled family or system-ui / serif / monospace / rounded, --radius / --radius-sm / --border-w
 in px, --shadow none / soft / deep, --glow), layout {nav top|side|rail, board columns|list|grid, chat drawer|docked|floating, card
-normal|compact|large, density normal|compact|airy, projects table|cards|list, brand icon|name, menu top|side}, fx [glow stars petals scanlines grain], fonts (woff2, use text / display / mono),
+normal|compact|large, density normal|compact|airy, projects table|cards|list, brand icon|name, menu top|side}, fonts (woff2, use text / display / mono),
 background {image, opacity (default 1), blur 0..40, fit cover|contain|tile}, css, preview. Package internal/themes:
 Parse (the only validator; Default and the built-in names are taken), CheckCSS (theme.css refused with the line on @import, any backslash,
 url( / image-set( / src( outside the theme's own files, expression(, behavior, -moz-binding), Store (built-ins from the embedded
@@ -705,22 +705,21 @@ counting (ignoredEntry), so a git checkout or GitHub's Download ZIP imports; lim
 never served; Rev = a hash for ?v= cache-busting). API (web/api_themes.go): GET/POST /api/themes, DELETE /api/themes/{slug}, GET
 /api/themes/{slug}/export (zip), GET/PUT /api/appearance {theme?, overrides?}, POST /api/appearance/migrate (the first version's localStorage
 "hobstack-themes" uploaded once; a built-in name maps to the built-in), GET /themes/{slug}/{file...} (allowed types only, nosniff, a sandbox CSP
-on SVG); app.json theme (slug, "" = Default) + appearance {nav?, board?, chat?, card?, density?, projects?, brand?, menu?, fx: {name: bool}} (missing = from the theme);
+on SVG); app.json theme (slug, "" = Default) + appearance {nav?, board?, chat?, card?, density?, projects?, brand?, menu?} (missing = from the theme);
 the SSE event "appearance" (also after re-importing the active theme) and a refetch on focus. UI: theme-logic.js mergeAppearance (override > theme > default) / fontFaceCSS /
 backgroundCSS (html::before, z -1), theme.js (the html attributes data-theme / data-nav / data-board / data-chat / data-card / data-density /
-data-projects / data-brand / data-menu / data-fx, the vars, color-scheme (app.css reads --radius-sm (default --radius - 1px: task / Needs you cards; buttons -2px, fields -1px),
+data-projects / data-brand / data-menu, the vars, color-scheme (app.css reads --radius-sm (default --radius - 1px: task / Needs you cards; buttons -2px, fields -1px),
 --radius (+2px columns / Needs you, +4px modals), --border-w (1px) and --shadow (unset = each surface keeps its own; set = modals, the
 agent panel, menus); the defaults are pixel-identical to the look without a theme), <link id="theme-css"> after layouts.css, the cache "hobstack-appearance" read by the inline bootstrap in
-index.html), static/layouts.css (every variant and effect, gated by those attributes; under 1100 px nav -> top and chat -> drawer; --nav-w
-and --topbar-h 61px for side / rail; the --sp-* density scale; stars / petals on body::before / ::after at z -1 over the background,
-scanlines / grain on html::after; animations off with prefers-reduced-motion). ?theme=default ignores theme and overrides for that load
-(no cache) with the bar "Reset appearance to Default" (and a note at the top of Settings > Appearance). Settings > Appearance (appearance-settings.js, #/settings/appearance; the tabs Theme / Layout / Effects, the choice kept only while the page is open): theme cards
+index.html), static/layouts.css (every variant, gated by those attributes; under 1100 px nav -> top and chat -> drawer; --nav-w
+and --topbar-h 61px for side / rail; the --sp-* density scale). ?theme=default ignores theme and overrides for that load
+(no cache) with the bar "Reset appearance to Default" (and a note at the top of Settings > Appearance). Settings > Appearance (appearance-settings.js, #/settings/appearance; the tabs Theme / Layout, the choice kept only while the page is open): theme cards
 (preview or swatches, Built-in / Uses custom CSS / Current, Export, Remove), one Import theme… button and drag and drop on the section (theme-logic.js importKind tells a .zip, a bare .json and a folder's files apart; a dropped folder is walked, hidden entries skipped; asks before replacing),
-Layout rows with schematic tiles and "From theme", Effects From theme / On / Off, Reset to theme; everything applies live. Built-ins:
-Default; Neon night (the old neon-night.json palette, side / grid / docked / large / projects cards / brand name / menu side, glow + stars, Orbitron OFL woff2 as --display, a night
+Layout rows with schematic tiles and "From theme", Reset to theme; everything applies live. Built-ins:
+Default; Neon night (the old neon-night.json palette, side / grid / docked / large / projects cards / brand name / menu side, its own glow + stars in theme.css, Orbitron OFL woff2 as --display, a night
 city skyline bg.svg at 0.25, neon edges on .col / .task:hover / .modal); Sakura (light: cream, sakura pink, lavender, teal; rail / list /
-floating / airy / projects list / menu side, petals, --radius 18px, a cherry branch bg.svg at 0.6). The stable contract for theme.css (attributes, variables, hook
-classes) is in docs/themes.md; TestBuiltinThemesValid (internal/web) imports every built-in folder like a user theme.
+floating / airy / projects list / menu side, its own petals in theme.css, --radius 18px, a cherry branch bg.svg at 0.6). The stable contract for theme.css (attributes, variables, hook
+classes) is in docs/themes.md. Decorative effects (glow, stars, petals, scanlines, grain, the old fx / data-fx / Effects tab) were removed from the system: themes draw their own in theme.css; themes.Parse still accepts an old `fx` field and ignores it, and an old app.json / PUT with appearance fx is ignored. TestBuiltinThemesValid (internal/web) imports every built-in folder like a user theme.
 The projects zone (the Projects page): projects.js view() builds the table (the same markup as before), the cards (.proj-cards, a grid
 of .proj-card tiles: the colored initial as on the project tabs, name + badges + star, the status line, the category label that filters,
 lead + team, progress, the activity bars and the cost) or the list (.proj-list of .proj-row lines, wrapping under 700 px); the pieces are

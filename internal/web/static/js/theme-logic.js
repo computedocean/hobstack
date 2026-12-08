@@ -2,7 +2,7 @@
 // Themes are checked by the server (internal/themes is the only validator); here the active theme and the
 // user's overrides are merged into the attributes and variables put on <html>, and the CSS text for the
 // theme's fonts and background is built. The input may come from an old or hand-edited cache, so every field's
-// shape is checked (a wrong shape counts as missing). Checked again here: zone values and effects against the
+// shape is checked (a wrong shape counts as missing). Checked again here: zone values against the
 // lists, variable names against THEME_VARS, variable values for url( / image-set( / ; / { / } / backslash
 // (dropped), and the slug, file names, font families and weights that go into CSS text against narrow
 // character sets (anything else is left out, never interpolated).
@@ -18,9 +18,6 @@ export const ZONES = {
   brand: ["icon", "name"],
   menu: ["top", "side"],
 };
-
-// EFFECTS: the decorative effects, in the order they are written in data-fx (themes.Effects in Go)
-export const EFFECTS = ["glow", "stars", "petals", "scanlines", "grain"];
 
 // THEME_VARS: the variables a theme may set (themes.Vars in Go)
 export const THEME_VARS = [
@@ -81,7 +78,7 @@ function themeVars(manifest) {
 }
 
 // mergeAppearance: active = the theme as GET /api/appearance returns it ({slug, manifest}) or null for Default;
-// overrides = the user's choices ({nav?, board?, chat?, card?, density?, projects?, brand?, menu?, fx?: {effect: on}}).
+// overrides = the user's choices ({nav?, board?, chat?, card?, density?, projects?, brand?, menu?}; an old fx is ignored).
 // An override wins over the theme; an unknown value counts as missing, so the zone falls back to the theme's
 // choice and then to the default. forceDefault (?theme=default) ignores both.
 // Returns {attrs: {"data-nav": ...}, vars: {"--bg": ...}, colorScheme: "dark" | "light" | "" (= app.css's)}.
@@ -91,12 +88,6 @@ export function mergeAppearance(active, overrides, forceDefault = false) {
   const layout = isObject(manifest.layout) ? manifest.layout : {};
   const attrs = {};
   for (const zone of Object.keys(ZONES)) attrs["data-" + zone] = pick(zone, over[zone], layout[zone]);
-
-  const fx = new Set(Array.isArray(manifest.fx) ? manifest.fx : []);
-  for (const [name, on] of Object.entries(isObject(over.fx) ? over.fx : {})) {
-    if (on) fx.add(name); else fx.delete(name);
-  }
-  attrs["data-fx"] = EFFECTS.filter((e) => fx.has(e)).join(" ");
 
   const slug = !forceDefault && isObject(active) && typeof active.slug === "string" && SLUG.test(active.slug) ? active.slug : "default";
   attrs["data-theme"] = slug;
@@ -134,7 +125,7 @@ function clamp(n, lo, hi) {
 }
 
 // backgroundCSS: the theme's image as a fixed layer behind the page (html::before, under the content;
-// body::before / ::after are left for the effects). blur grows the layer so its edges stay outside the window.
+// body::before / ::after are left for a theme's own css). blur grows the layer so its edges stay outside the window.
 export function backgroundCSS(slug, bg, rev = "") {
   if (!bg) return "";
   const url = themeURL(slug, bg.image, rev);

@@ -206,7 +206,6 @@ func TestAppearancePutValidates(t *testing.T) {
 	for name, body := range map[string]map[string]any{
 		"zone":     {"overrides": map[string]any{"nav": "bottom"}},
 		"theme":    {"theme": "ghost"},
-		"fx":       {"overrides": map[string]any{"fx": map[string]bool{"fire": true}}},
 		"density":  {"overrides": map[string]any{"density": "huge"}},
 		"projects": {"overrides": map[string]any{"projects": "grid"}},
 		"menu":     {"overrides": map[string]any{"menu": "left"}},
@@ -216,7 +215,7 @@ func TestAppearancePutValidates(t *testing.T) {
 			t.Fatalf("%s: %d %s", name, code, raw)
 		}
 	}
-	ok := map[string]any{"theme": "default", "overrides": map[string]any{"nav": "side", "projects": "list", "menu": "side", "brand": "name", "card": "", "fx": map[string]bool{"glow": true}}}
+	ok := map[string]any{"theme": "default", "overrides": map[string]any{"nav": "side", "projects": "list", "menu": "side", "brand": "name", "card": "", "fx": map[string]bool{"fire": true}}} // an old page may still send fx: ignored, not a 400
 	if code, raw := e.do(t, "PUT", "/api/appearance", ok); code != http.StatusOK {
 		t.Fatalf("valid: %d %s", code, raw)
 	}

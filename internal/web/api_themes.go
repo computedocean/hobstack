@@ -304,7 +304,7 @@ func (s *Server) getAppearance(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.appearanceState(root))
 }
 
-// checkAppearance: every override must be one of the zone's variants or an effect we know.
+// checkAppearance: every override must be one of the zone's variants. (An old "fx" in the body is ignored.)
 func checkAppearance(a appprefs.Appearance) error {
 	for zone, val := range map[string]string{"nav": a.Nav, "board": a.Board, "chat": a.Chat, "card": a.Card, "density": a.Density, "projects": a.Projects, "brand": a.Brand, "menu": a.Menu} {
 		if val == "" {
@@ -312,11 +312,6 @@ func checkAppearance(a appprefs.Appearance) error {
 		}
 		if !slices.Contains(themes.Zones[zone], val) {
 			return badRequest(zone + " must be one of: " + strings.Join(themes.Zones[zone], ", "))
-		}
-	}
-	for name := range a.FX {
-		if !slices.Contains(themes.Effects, name) {
-			return badRequest("unknown effect " + name)
 		}
 	}
 	return nil

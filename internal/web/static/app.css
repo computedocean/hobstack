@@ -1865,7 +1865,7 @@ pre.upd-error, pre.upd-note { font: 12px/1.5 var(--mono); background: var(--deep
 .upd-card .upd-ok { background: var(--teal-bg); color: var(--teal); }
 .upd-skipped { background: var(--card); color: var(--muted); }
 
-/* Settings > Appearance (appearance-settings.js): theme cards, the zone tiles, the effect switches */
+/* Settings > Appearance (appearance-settings.js): theme cards, the zone tiles */
 .ap-forced { margin: 0 0 10px; font-size: 13px; color: var(--amber); }
 .ap-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 10px; }
 .ap-head .set-sub { margin: 0; }

@@ -19,7 +19,6 @@ type Manifest struct {
 	ColorScheme string            `json:"colorScheme,omitempty"`
 	Vars        map[string]string `json:"vars,omitempty"`
 	Layout      Layout            `json:"layout,omitempty"`
-	FX          []string          `json:"fx,omitempty"`
 	Fonts       []Font            `json:"fonts,omitempty"`
 	Background  *Background       `json:"background,omitempty"`
 	CSS         string            `json:"css,omitempty"`
@@ -65,9 +64,6 @@ var Zones = map[string][]string{
 	"brand":    {"icon", "name"},
 	"menu":     {"top", "side"},
 }
-
-// Effects lists the allowed fx names.
-var Effects = []string{"glow", "stars", "petals", "scanlines", "grain"}
 
 // Vars is every variable a theme may set (the palette of static/js/theme-logic.js plus the extras).
 var Vars = []string{
@@ -168,7 +164,7 @@ func Parse(raw []byte) (*Manifest, error) {
 		return nil, bad("schema", "This theme needs a newer HobStack (schema must be 1 or 2).")
 	}
 	if m.Schema == 1 {
-		for _, k := range []string{"layout", "fx", "fonts", "background", "css", "preview"} {
+		for _, k := range []string{"layout", "fonts", "background", "css", "preview"} {
 			if _, has := top[k]; has {
 				return nil, bad(k, "needs schema 2.")
 			}
@@ -213,12 +209,6 @@ func Parse(raw []byte) (*Manifest, error) {
 			if val != "" && !contains(Zones[zone], val) {
 				return nil, bad("layout", "%s %q is not one of: %s.", zone, val, strings.Join(Zones[zone], ", "))
 			}
-		}
-	}
-
-	for _, e := range m.FX {
-		if !contains(Effects, e) {
-			return nil, bad("fx", "unknown effect %q (use: %s).", e, strings.Join(Effects, ", "))
 		}
 	}
 

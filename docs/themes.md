@@ -1,9 +1,9 @@
 # HobStack themes
 
 A theme changes how HobStack looks: the colors, the fonts, a background picture, the layout of the main zones
-(navigation, board, chat, cards, spacing), decorative effects and, if needed, a stylesheet of its own.
+(navigation, board, chat, cards, spacing) and, if needed, a stylesheet of its own (where any decoration lives).
 Themes are picked in **Settings > Appearance**. The same section imports, exports and removes them, and lets you
-override any layout zone or effect of the active theme.
+override any layout zone of the active theme.
 
 HobStack ships three built-in themes that cannot be removed or replaced: **Default**, **Neon night** and **Sakura**.
 Their files are in `internal/web/static/themes/<slug>/` and are a good starting point for your own. Neon night is a
@@ -13,7 +13,7 @@ Sakura is a rail with the main menu as icons at its bottom (`nav` `rail`, `menu`
 ## Making a theme
 
 1. In Settings > Appearance, click **Export** on the built-in theme closest to what you want (Neon night has every
-   part: palette, font, background, effects and a theme.css). You get a zip.
+   part: palette, font, background and a theme.css with glow and stars). You get a zip.
 2. Unzip it, change `name` in `theme.json` (a built-in name is refused) and edit what you like.
 3. Drag the folder onto Settings > Appearance, or zip it and pick the zip with **Import theme…**. HobStack tells by
    itself what it got: a `.zip`, a single `.json` or the files of a theme's folder (the picker chooses files, so for
@@ -59,7 +59,6 @@ Schema 2 (schema 1 files, from the first version, are read as schema 2 with only
   "colorScheme": "dark",
   "vars": { "--bg": "#0e0b1f", "--amber": "#ff3ea5", "--display": "Orbitron", "--shadow": "deep" },
   "layout": { "nav": "side", "board": "grid", "chat": "docked", "card": "large", "density": "normal", "projects": "cards", "brand": "name", "menu": "side" },
-  "fx": ["glow", "stars"],
   "fonts": [{ "family": "Orbitron", "file": "orbitron.woff2", "weight": "400 900", "use": "display" }],
   "background": { "image": "bg.svg", "opacity": 0.25, "blur": 0, "fit": "cover" },
   "css": "theme.css",
@@ -75,7 +74,6 @@ Schema 2 (schema 1 files, from the first version, are read as schema 2 with only
 | `colorScheme` | `dark` (the default) or `light`: the browser's own controls (scroll bars, date pickers) follow it. |
 | `vars` | CSS variables, see below. A value that is not allowed is an import error that names the variable. |
 | `layout` | Any subset of the zones below. An unknown zone or variant is an import error. |
-| `fx` | A list of effects, see below. |
 | `fonts` | Fonts shipped in the folder: `family` (letters, digits, space, `_`, `-`), `file` (a `.woff2`), `weight` (`400` or a range `400 900`), `use` (`text`, `display` or `mono`). |
 | `background` | A picture from the folder drawn behind the whole app: `image`, `opacity` 0..1, `blur` 0..40 px, `fit` `cover` (default), `contain` or `tile`. `opacity` is 1 when left out. |
 | `css` | The theme's stylesheet (see the rules below). The theme's card then says "Uses custom CSS". |
@@ -87,8 +85,8 @@ Schema 2 (schema 1 files, from the first version, are read as schema 2 with only
   side panels), `--bg` (page), `--col` (board columns, sections), `--card`, `--card-hi` (hover), `--line`, `--line-2`,
   `--text`, `--soft`, `--muted`, `--dim`, `--amber` (the main action and "you have something to do"), `--amber-ink`
   (text on it), `--amber-bg`, `--amber-line`, `--teal` (working now), `--teal-bg`, `--teal-line`, `--red`, `--red-bg`,
-  `--green`, `--blue`, `--purple`, `--me` (your chat bubbles), `--them` (the agents' bubbles), `--glow` (the color of
-  the glow effect; `--amber` when unset).
+  `--green`, `--blue`, `--purple`, `--me` (your chat bubbles), `--them` (the agents' bubbles), `--glow` (a color the theme's own
+  css may use for a halo; HobStack itself does not read it).
 - Sizes (px, like `12px`):
   - `--radius` (default `12px`): sections, cards on the list pages, panels. The board columns and Needs you use
     `--radius` + 2px, the modals `--radius` + 4px.
@@ -108,7 +106,7 @@ Schema 2 (schema 1 files, from the first version, are read as schema 2 with only
 ## Zones and variants
 
 The active variants are attributes on `<html>`, for example
-`<html data-theme="neon-night" data-nav="side" data-board="grid" data-chat="docked" data-card="large" data-density="normal" data-projects="cards" data-brand="name" data-menu="side" data-fx="glow stars">`.
+`<html data-theme="neon-night" data-nav="side" data-board="grid" data-chat="docked" data-card="large" data-density="normal" data-projects="cards" data-brand="name" data-menu="side">`.
 
 | Zone | Variants (first = default) | What changes |
 |---|---|---|
@@ -123,11 +121,21 @@ The active variants are attributes on `<html>`, for example
 
 In a window narrower than 1100 px, `nav` goes back to `top` and `chat` to `drawer`; the other zones still apply.
 
-Effects (`fx`, any of them): `glow` (primary buttons, focused fields, the hovered card and working agents glow in
-`--glow`), `stars` (a slow starfield), `petals` (falling petals), `scanlines`, `grain`. They are pure CSS, never catch
-clicks and stop moving under the system's "reduce motion" setting.
+There are no built-in effects. The old `fx` field of theme.json (`glow`, `stars`, `petals`, `scanlines`, `grain`) was
+removed: an old theme that still has it imports fine, the field is ignored. A theme that wants decoration draws it
+itself in its `theme.css`, for example a faint starfield (Neon night and Sakura do exactly this):
 
-The user's overrides (the Layout and Effects tabs of Settings > Appearance) win over the theme; **Reset to theme** clears them.
+```css
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+  background: radial-gradient(1.2px 1.2px at 40px 60px, #fff 98%, transparent) 0 0 / 240px 240px;
+  animation: drift 90s linear infinite; }
+@keyframes drift { to { background-position: 0 240px; } }
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+```
+
+Keep such layers `pointer-events: none` and stop the animation under `prefers-reduced-motion`.
+
+The user's overrides (the Layout tab of Settings > Appearance) win over the theme; **Reset to theme** clears them.
 
 ## theme.css
 
@@ -143,8 +151,8 @@ refused, with the line number, when it has:
 
 So a theme can never load anything from the network. A few more things to know:
 
-- The background picture is `html::before`; the `stars` and `petals` effects use `body::before` / `body::after`,
-  `scanlines` / `grain` use `html::after`. Leave those pseudo-elements alone.
+- The background picture is `html::before`. Use `body::before` / `body::after` or `html::after` for your own layers
+  and leave `html::before` alone.
 - `backdrop-filter`, `filter` or `transform` on `.topbar`, `.tb-row1` or anything that holds fixed panels moves those
   panels (a fixed element is placed against such an ancestor). Use them on `.col`, cards and other leaves.
 - Select by the attributes to style one variant only, e.g. `html[data-board="list"] .task { … }`. A rule of
@@ -154,7 +162,7 @@ So a theme can never load anything from the network. A few more things to know:
 
 What a theme may rely on; anything else in the markup or in HobStack's CSS may change in an update:
 
-- The `<html>` attributes `data-theme`, `data-nav`, `data-board`, `data-chat`, `data-card`, `data-density`, `data-projects`, `data-brand`, `data-menu`, `data-fx`.
+- The `<html>` attributes `data-theme`, `data-nav`, `data-board`, `data-chat`, `data-card`, `data-density`, `data-projects`, `data-brand`, `data-menu`.
 - The variables listed above.
 - These classes:
 

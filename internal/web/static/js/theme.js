@@ -1,4 +1,4 @@
-// theme.js: applies the appearance (the active theme + the user's layout / effect overrides) to the page.
+// theme.js: applies the appearance (the active theme + the user's layout overrides) to the page.
 // The state lives on the server (GET / PUT /api/appearance, shared by the app window and the browser); a copy
 // is cached in localStorage "hobstack-appearance" so the inline script in index.html can put the attributes and
 // variables on <html> before the first paint. The merge and the CSS text are in theme-logic.js (tested).
@@ -8,7 +8,7 @@ import { mergeAppearance, fontFaceCSS, backgroundCSS, themeURL, forcedDefault, T
 const CACHE_KEY = "hobstack-appearance";
 const OLD_LIST_KEY = "hobstack-themes"; // the first version kept the themes in localStorage
 const OLD_ACTIVE_KEY = "hobstack-theme";
-const ATTRS = ["data-nav", "data-board", "data-chat", "data-card", "data-density", "data-projects", "data-brand", "data-menu", "data-fx", "data-theme"];
+const ATTRS = ["data-nav", "data-board", "data-chat", "data-card", "data-density", "data-projects", "data-brand", "data-menu", "data-theme"];
 
 // read once: ?theme=default holds for the whole page load (app.js removes it from the hash for the router)
 const FORCED = forcedDefault(location.search, location.hash);
