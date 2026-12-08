@@ -224,6 +224,8 @@ html[data-card][data-board="list"] .card-menu-btn { top: 50%; right: 8px; }
 
 .proj-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--sp-3); margin-top: var(--sp-1); }
 .proj-cards > .proj-none { grid-column: 1 / -1; }
+/* the category filter and the search hide tiles and lines with [hidden]; .card / .proj-row set display, which would win */
+.proj-card[hidden], .proj-row[hidden], .proj-none[hidden] { display: none; }
 .proj-card { gap: var(--sp-3); padding: var(--sp-4) calc(var(--sp-4) + 2px) var(--sp-3); min-width: 0; cursor: pointer;
   box-shadow: var(--shadow, none); transition: background-color .12s, border-color .12s, transform .12s; }
 .proj-card:hover { background-color: var(--card); border-color: var(--line-2); transform: translateY(-1px); }
