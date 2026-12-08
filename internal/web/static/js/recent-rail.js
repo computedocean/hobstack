@@ -1,4 +1,5 @@
 import { el, toneOf } from "./ui.js";
+import { projectMark } from "./project-mark.js";
 import { readRecent } from "./project-switcher.js";
 import { needsCount } from "./projects.js";
 import { cachedProjects, projectsStale, loadProjects } from "./project-cache.js";
@@ -44,13 +45,15 @@ function draw(projects) {
     document.body.classList.add("has-rail");
   }
   nav.replaceChildren(...items.map((p) => {
+    // the item's own color only matters without a picture / emoji (the mark fills the item otherwise)
+    const hasMark = /^(image|emoji):/.test(p.avatar || "");
     const [bg, ink] = toneOf(p.name);
     const waiting = needsCount(p) > 0;
     return el("a", {
-      href: `#/p/${p.id}`, class: "rr-item", style: `--tone:${bg};--ink:${ink}`,
+      href: `#/p/${p.id}`, class: "rr-item", style: hasMark ? null : `--tone:${bg};--ink:${ink}`,
       "aria-label": waiting ? `${p.name} (needs you)` : p.name,
     },
-    (p.name || "?").trim().charAt(0).toUpperCase(),
+    projectMark(p, "rr-ini"),
     waiting ? el("span", { class: "rr-dot", "aria-hidden": "true" }) : null,
     el("span", { class: "rr-name", "aria-hidden": "true" }, p.name));
   }));

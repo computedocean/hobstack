@@ -1,5 +1,7 @@
 import { api } from "./api.js";
-import { el, avatar, field, toast, kindOf, clock, topbar, toneOf } from "./ui.js";
+import { el, avatar, field, toast, kindOf, clock, topbar } from "./ui.js";
+import { projectMark } from "./project-mark.js";
+import { avatarField } from "./avatar-field.js";
 import { projectCommands } from "./commands.js";
 import { libraryInstalls } from "./library-cards.js";
 import { ALL, savedCategory, saveCategory, loadCategories, categoryInput } from "./category.js";
@@ -273,10 +275,8 @@ function costBlock(p) {
 }
 
 // projectInitial: the project's first letter in its color, the same as on the project tabs and the recent rail
-function projectInitial(p) {
-  const [bg, ink] = toneOf(p.name);
-  return el("span", { class: "proj-ini", style: `background:${bg};color:${ink}`, "aria-hidden": "true" },
-    (p.name || "?").trim().charAt(0).toUpperCase());
+function projectInitial(p, cls = "proj-ini") {
+  return projectMark(p, cls);
 }
 
 // openOnClick: a click anywhere that is not a link or a button opens the project
@@ -294,6 +294,7 @@ function projectRow(p, peak, onCategory) {
     el("td", { class: "p-star-col" }, starButton(p)),
     el("td", {}, el("div", { class: "p-name" },
       el("div", { class: "p-title" },
+        projectInitial(p, "proj-ini small"),
         el("a", { href }, p.name, projectBadges(p, asks)),
         categoryLabel(p, onCategory)),
       statusLine(p))),
@@ -453,6 +454,7 @@ export async function projectFormView(root, id, startTab) {
     el("section", { class: "section" },
       el("h2", {}, "Brief"),
       id && packageOrigin(id),
+      id && avatarField(p, (value) => { p.avatar = value; }),
       field("Name", name),
       field("Category \u00b7 filters projects in the list", category.el),
       field("Goal \u00b7 what done looks like", goal),

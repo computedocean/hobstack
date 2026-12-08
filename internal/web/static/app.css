@@ -2571,3 +2571,32 @@ textarea.sh-readme { font: 12.5px/1.55 var(--mono); min-height: 360px; }
   .pa-under { grid-template-columns: minmax(0, 1fr); }
   .pa-role-pick { width: 50%; }
 }
+
+/* project avatars (project-mark.js): a picture fills the square, an emoji sits centered on the card color;
+   the place's own class (ptab-ini, proj-ini, rr-ini) gives the size, the radius and the letter's font */
+.pm-image { overflow: hidden; }
+.pm-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pm-emoji { background: var(--card); font-family: system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; line-height: 1; }
+.ptab-ini.pm-emoji { font-size: 14px; }
+html[data-nav="rail"] .ptab-ini.pm-emoji { font-size: 18px; }
+.proj-ini.pm-emoji { font-size: 28px; }
+.proj-row > .proj-ini.pm-emoji { font-size: 24px; }
+.proj-ini.small { width: 20px; height: 20px; border-radius: 6px; font-size: 11px; }
+.proj-ini.small.pm-emoji { font-size: 14px; }
+.rr-ini { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; }
+.rr-ini.pm-emoji { font-size: 20px; }
+.rr-item:has(.pm-image), .rr-item:has(.pm-emoji) { background: none; }
+
+/* Instructions > General: the Avatar field */
+.avatar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.avatar-row .btn[hidden] { display: none; }
+.avatar-mark { display: inline-flex; margin-right: 6px; }
+.avatar-mark-ini { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; font: 700 28px/1 var(--sans); }
+.avatar-mark-ini.pm-emoji { font-size: 44px; }
+.avatar-emoji { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); max-width: 380px; }
+.avatar-emoji[hidden] { display: none; }
+.avatar-emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.avatar-emoji-btn { font-size: 20px; line-height: 1; padding: 6px 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.avatar-emoji-btn:hover, .avatar-emoji-btn:focus-visible { background: var(--card-hi); }
+.avatar-emoji-type { display: flex; gap: 6px; }
+.avatar-emoji-type input { flex: 1; min-width: 0; }

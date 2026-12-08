@@ -1,4 +1,5 @@
-import { el, toneOf } from "./ui.js";
+import { el } from "./ui.js";
+import { projectMark } from "./project-mark.js";
 import { needsCount } from "./projects.js";
 import { cachedProjects, projectsStale, loadProjects } from "./project-cache.js";
 import { modKey } from "./code-explorer.js";
@@ -111,7 +112,6 @@ function draw(strip, projects) {
   const tabs = ids.filter((id) => byId.has(id)).map((id) => byId.get(id));
   strip.hidden = !tabs.length;
   strip.replaceChildren(...tabs.map((p, i) => {
-    const [bg, ink] = toneOf(p.name);
     const needs = needsCount(p);
     // the project's state lives in the tab's tooltip (the bar has no status chips)
     const label = [p.name, p.status, p.category, needs ? `${needs} need you` : ""].filter(Boolean).join(" \u00b7 ");
@@ -120,7 +120,7 @@ function draw(strip, projects) {
       title: i < 9 ? `${label} \u00b7 ${KEY_HINT}${i + 1}` : label,
       onauxclick: (e) => { if (e.button === 1) { e.preventDefault(); closeTab(p.id); } },
     },
-    el("span", { class: "ptab-ini", style: `background:${bg};color:${ink}`, "aria-hidden": "true" }, (p.name || "?").trim().charAt(0).toUpperCase()),
+    projectMark(p, "ptab-ini"),
     el("span", { class: "ptab-name" }, p.name),
     p.status === "Running" ? el("span", { class: "dot working", title: "Working" }) : null,
     needs ? el("span", { class: "ptab-needs", title: `${needs} need you` }, String(needs)) : null,

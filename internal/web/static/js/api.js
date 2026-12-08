@@ -30,9 +30,9 @@ export async function api(path, { method = "GET", body, signal } = {}) {
 // upload sends a FormData (files). We do not set Content-Type: the browser sets
 // the boundary itself. The X-HobStack header is required by the server on multipart,
 // so a foreign page cannot send uploads without a preflight.
-export async function upload(path, formData) {
+export async function upload(path, formData, method = "POST") {
   const res = await fetch(path, {
-    method: "POST",
+    method,
     headers: { "X-HobStack": "1" },
     body: formData,
   });
