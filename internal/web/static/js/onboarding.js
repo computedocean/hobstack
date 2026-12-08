@@ -49,7 +49,7 @@ const TIPS = {
 function read(key) { try { return localStorage.getItem(key); } catch { return "1"; } }
 function write(key, value) { try { localStorage.setItem(key, value); } catch { /* no storage */ } }
 
-function introDone() { return read(INTRO_KEY) === "1"; }
+export function introDone() { return read(INTRO_KEY) === "1"; }
 function seen() {
   const raw = read(SEEN_KEY);
   return raw === "1" ? null : parseSeen(raw); // null = no storage: everything counts as seen

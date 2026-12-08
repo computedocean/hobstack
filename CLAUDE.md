@@ -743,6 +743,14 @@ only from 1280 px (rail: never); menu side with nav side / rail (from 1101 px) m
 bottom (the tabs scroll, the team and the update badge above it), icons only with the label visually hidden in the rail, active / hover
 like the project tabs, and hides .tb-row2 .mainnav; with nav top (and under 1100 px) the menu stays on row 2. Neon night: brand name +
 menu side; Sakura: menu side. .logo-name / .side-menu are in docs/themes.md's stable contract.
+Done (weekly feedback prompt, short design in docs/superpowers/specs/2026-12-08-hobstack-feedback-prompt-design.md): feedback.js
+"What's missing in HobStack?" (textarea, Don't ask again / Later / Send on GitHub). Send opens GitHub's new-issue page on
+config.UpdateRepo prefilled by feedback-logic.js feedbackURL (title = first line, max 80; body = the text, max 4000, + "HobStack v<ver> · <OS>";
+labels=feedback, which GitHub only applies for collaborators); the user submits it there, the app holds no token. app.json feedbackNext /
+feedbackAsk (nil = on); GET /api/feedback {due, ask, repo, version, os} (the first call only sets next = now + 7 days, web.feedbackDue),
+PUT {ask?, snooze?} (snooze = now + 7 days: Send, Later, Esc, outside click). app.js calls maybeAskFeedback after the first route: once per
+page load, 5 s later, only after the intro and never over .cs-overlay / .upd-overlay / .modal-overlay. Settings > General > Feedback: the
+weekly switch and Send feedback… (the same popup at any time).
 Next (separate sub-projects, each with spec + plan):
 2. Library of agents reused between projects (team templates are done through community packages)
 3. Live approvals (--permission-prompt-tool), global "Live activity" feed

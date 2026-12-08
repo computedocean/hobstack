@@ -2587,3 +2587,9 @@ textarea.sh-readme { font: 12.5px/1.55 var(--mono); min-height: 360px; }
 .avatar-row .btn[hidden] { display: none; }
 .avatar-mark { display: inline-flex; margin-right: 6px; }
 .avatar-mark-ini { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; font: 700 28px/1 var(--sans); }
+
+/* the weekly feedback popup (feedback.js) */
+.fb-box { max-width: 560px; }
+.fb-text { width: 100%; min-height: 140px; resize: vertical; font: inherit; }
+.fb-actions { align-items: center; }
+.fb-gap { flex: 1; }

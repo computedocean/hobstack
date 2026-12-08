@@ -41,6 +41,10 @@ type Prefs struct {
 	// AutoUpdated: the last automatic update, shown in Settings after the restart
 	AutoUpdated *Updated `json:"autoUpdated,omitempty"`
 
+	// the weekly feedback prompt: asked at all (nil = on) and when it shows next (nil = not set yet)
+	FeedbackAsk  *bool      `json:"feedbackAsk,omitempty"`
+	FeedbackNext *time.Time `json:"feedbackNext,omitempty"`
+
 	// appearance (Settings > Appearance): the active theme's slug ("" = Default) and the user's overrides on top of it
 	Theme      string      `json:"theme,omitempty"`
 	Appearance *Appearance `json:"appearance,omitempty"`

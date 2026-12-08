@@ -21,6 +21,7 @@ import { initUpdates } from "./update.js";
 import { initClaudeSetup, claudeChecked } from "./claude-setup.js";
 import { initViewing } from "./viewing.js";
 import { placeTip, maybeShowIntro } from "./onboarding.js";
+import { maybeAskFeedback } from "./feedback.js";
 import { applyCached, loadAppearance, migrateLocalThemes, defaultForced, setAppearance, clearCache } from "./theme.js";
 import { withoutThemeParam } from "./theme-logic.js";
 
@@ -183,7 +184,7 @@ async function route() {
   try {
     const res = await r.view(box, m);
     reveal();
-    if (my === seq) { placeTip(box, hash); claudeChecked.then(maybeShowIntro); } // the page's first-visit tip; the intro on the first start
+    if (my === seq) { placeTip(box, hash); claudeChecked.then(() => { maybeShowIntro(); maybeAskFeedback(); }); } // the page's first-visit tip; the intro on the first start; the weekly feedback popup
     const cleanup = typeof res === "function" ? res : res?.cleanup;
     if (my !== seq) {
       if (cleanup) cleanup(); // the route changed in the meantime: we clean up immediately

@@ -4,9 +4,10 @@ import { railEnabled, setRailEnabled } from "./recent-rail.js";
 import { tabsEnabled, setTabsEnabled, tabMaxAge, setTabMaxAge } from "./project-tabs.js";
 import { TAB_AGES } from "./project-tabs-logic.js";
 import { resetOnboarding, maybeShowIntro } from "./onboarding.js";
+import { feedbackRows } from "./feedback.js";
 
 // app-settings.js: the app's own settings, one section each in Settings: General (start at login, window,
-// floating button, quit), Interface (tabs, recent projects, tips) and Notifications. HobStack runs without a
+// floating button, feedback, quit), Interface (tabs, recent projects, tips) and Notifications. HobStack runs without a
 // terminal (on Windows the console is hidden), so it is stopped from General; started again, it opens the UI.
 
 // fill: replaceChildren without the holes from conditions (native replaceChildren writes false / null as text)
@@ -52,6 +53,7 @@ function appState(draw) {
 export function generalSettings() {
   const box = el("section", { class: "section set-section" });
   const s = appState(draw);
+  const feedback = feedbackRows(settingRow, toggle); // built once: it keeps its own state
 
   async function quit(force) {
     try {
@@ -101,6 +103,8 @@ export function generalSettings() {
           "A round HobStack button above all windows; click it to open HobStack, drag it to move it.",
           toggle(!!st.floating, "Floating button on the desktop", (on) => s.put("/api/app/floating", { on }), s.busy)),
         st.os === "windows" && settingRow("Notification area", "HobStack also sits next to the clock: click the H to open it, right-click to quit.", null)),
+      el("h3", { class: "set-sub" }, "Feedback"),
+      feedback,
       el("h3", { class: "set-sub" }, "Stop"),
       el("div", { class: "set-group" },
         settingRow("Quit HobStack", "Stops the app and every agent. Tasks in progress go back to Queued and continue the next time HobStack starts.",

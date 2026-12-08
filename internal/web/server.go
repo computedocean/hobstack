@@ -160,6 +160,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/app/notify", s.setAppNotify)
 	mux.HandleFunc("PUT /api/app/floating", s.setFloating)
 	mux.HandleFunc("POST /api/app/viewing", s.setViewing)
+	mux.HandleFunc("GET /api/feedback", s.getFeedback)
+	mux.HandleFunc("PUT /api/feedback", s.putFeedback)
 	mux.HandleFunc("POST /api/app/show", s.showApp)
 	mux.HandleFunc("POST /api/app/download", s.downloadFile)
 	mux.HandleFunc("POST /api/app/reveal", s.revealDownload)
