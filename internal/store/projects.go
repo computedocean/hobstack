@@ -20,6 +20,7 @@ type Project struct {
 	BudgetUSD    float64   `json:"budgetUsd"`
 	Favorite     bool      `json:"favorite"`     // the star in the project list; changed only through SetFavorite
 	Notify       bool      `json:"notify"`       // system notifications for the project; changed only through SetNotify
+	Avatar       string    `json:"avatar"`       // "" | "emoji:<text>" | "image:<16 hex>.png"; changed only through SetProjectAvatar
 	Category     string    `json:"category"`     // the category in the project list; '' = none
 	AccountID    *int64    `json:"accountId"`    // the Claude account; nil = Default (the logged-in CLI). Changed only through SetProjectAccount
 	TaskSessions bool      `json:"taskSessions"` // separate Claude session per task
@@ -28,13 +29,13 @@ type Project struct {
 	Folders      []Folder  `json:"folders"` // at least one; the first is the default
 }
 
-const projectCols = `id, name, goal, context, workdir, paused, max_parallel, budget_usd, autonomy, favorite, created_at, account_id, category, notify, task_sessions, context_limit`
+const projectCols = `id, name, goal, context, workdir, paused, max_parallel, budget_usd, autonomy, favorite, created_at, account_id, category, notify, task_sessions, context_limit, avatar`
 
 func scanProject(sc scanner) (Project, error) {
 	var p Project
 	var created string
 	var account sql.NullInt64
-	err := sc.Scan(&p.ID, &p.Name, &p.Goal, &p.Context, &p.Workdir, &p.Paused, &p.MaxParallel, &p.BudgetUSD, &p.Autonomy, &p.Favorite, &created, &account, &p.Category, &p.Notify, &p.TaskSessions, &p.ContextLimit)
+	err := sc.Scan(&p.ID, &p.Name, &p.Goal, &p.Context, &p.Workdir, &p.Paused, &p.MaxParallel, &p.BudgetUSD, &p.Autonomy, &p.Favorite, &created, &account, &p.Category, &p.Notify, &p.TaskSessions, &p.ContextLimit, &p.Avatar)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Project{}, ErrNotFound
 	}
@@ -228,6 +229,11 @@ func (s *Store) DeleteProject(id int64) error {
 
 func (s *Store) SetPaused(id int64, paused bool) error {
 	return mustAffect(s.db.Exec(`UPDATE projects SET paused = ? WHERE id = ?`, paused, id))
+}
+
+// SetProjectAvatar saves a project's avatar ("" removes it). It does not validate the value: the web handler does.
+func (s *Store) SetProjectAvatar(id int64, value string) error {
+	return mustAffect(s.db.Exec(`UPDATE projects SET avatar = ? WHERE id = ?`, value, id))
 }
 
 // SetFavorite sets or removes a project's star.

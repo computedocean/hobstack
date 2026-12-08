@@ -1,0 +1,1 @@
+ALTER TABLE projects ADD COLUMN avatar TEXT NOT NULL DEFAULT '';

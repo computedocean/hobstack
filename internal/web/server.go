@@ -51,23 +51,25 @@ type Dirs struct {
 }
 
 type Server struct {
-	st       *store.Store
-	team     *team.Team
-	runs     *runner.Manager
-	hub      *events.Hub
-	mcp      http.Handler
-	dirs     Dirs
-	pick     func(context.Context) (string, error) // the native dialog for choosing a folder
-	canPick  bool
-	window   *AppWindow          // the app's own window (SetAppWindow); nil = browser only
-	floating *FloatingButton     // the floating button on the desktop (SetFloating); nil = not supported
-	dlMu     sync.Mutex          // downloads into Downloads pick a free name in turn
-	viewing  viewers             // the pages that are looking at a project (notifications do not come then)
-	opener   Opener              // nil = the "Open" buttons are not available
-	wizard   *wizard.Manager     // nil = the "New project with AI" wizard is not available
-	drafts   *draft.Manager      // nil = "Let AI draft this agent" is not available
-	maps     *cartograph.Manager // nil = the project map cannot be drawn
-	lib      *library.Lib        // nil = the Library routes answer 503
+	st          *store.Store
+	team        *team.Team
+	runs        *runner.Manager
+	hub         *events.Hub
+	mcp         http.Handler
+	dirs        Dirs
+	pick        func(context.Context) (string, error) // the native dialog for choosing a folder
+	canPick     bool
+	window      *AppWindow            // the app's own window (SetAppWindow); nil = browser only
+	floating    *FloatingButton       // the floating button on the desktop (SetFloating); nil = not supported
+	dlMu        sync.Mutex            // downloads into Downloads pick a free name in turn
+	avatarMu    sync.Mutex            // guards avatarLocks
+	avatarLocks map[int64]*sync.Mutex // one lock per project: avatar changes in turn
+	viewing     viewers               // the pages that are looking at a project (notifications do not come then)
+	opener      Opener                // nil = the "Open" buttons are not available
+	wizard      *wizard.Manager       // nil = the "New project with AI" wizard is not available
+	drafts      *draft.Manager        // nil = "Let AI draft this agent" is not available
+	maps        *cartograph.Manager   // nil = the project map cannot be drawn
+	lib         *library.Lib          // nil = the Library routes answer 503
 
 	registry *mcpregistry.Client // the MCP registry (search from Library -> Add MCP server)
 	// catalog: the local copy of the registry (nil = search goes only to the registry); catalogCtx is the app's
@@ -172,6 +174,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/projects/{id}", s.updateProject)
 	mux.HandleFunc("DELETE /api/projects/{id}", s.deleteProject)
 	mux.HandleFunc("PUT /api/projects/{id}/favorite", s.setFavorite)
+	mux.HandleFunc("PUT /api/projects/{id}/avatar", s.setAvatar)
+	mux.HandleFunc("DELETE /api/projects/{id}/avatar", s.deleteAvatar)
+	mux.HandleFunc("GET /api/projects/{id}/avatar/{file}", s.getAvatar)
 	mux.HandleFunc("PUT /api/projects/{id}/notify", s.setProjectNotify)
 	mux.HandleFunc("POST /api/projects/{id}/stop", s.stopProject)
 	mux.HandleFunc("POST /api/projects/{id}/resume", s.resumeProject)

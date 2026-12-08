@@ -50,6 +50,31 @@ func TestProjectUsageAndRunTokens(t *testing.T) {
 	}
 }
 
+func TestSetProjectAvatar(t *testing.T) {
+	s := newStore(t)
+	p, _ := newProject(t, s)
+	if p.Avatar != "" {
+		t.Fatal("a new project has no avatar")
+	}
+	if err := s.SetProjectAvatar(p.ID, "emoji:🦊"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetProject(p.ID)
+	if got.Avatar != "emoji:🦊" {
+		t.Fatalf("avatar = %q", got.Avatar)
+	}
+	// saving the project from the form does not touch it
+	if err := s.UpdateProject(got); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = s.GetProject(p.ID); got.Avatar != "emoji:🦊" {
+		t.Fatal("UpdateProject cleared the avatar")
+	}
+	if err := s.SetProjectAvatar(999, "x"); err != ErrNotFound {
+		t.Fatalf("nonexistent project: %v", err)
+	}
+}
+
 func TestSetFavorite(t *testing.T) {
 	s := newStore(t)
 	p, _ := newProject(t, s)
