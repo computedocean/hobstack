@@ -9,6 +9,7 @@ import { renderMarkdown, changeStats, statBadge } from "./md.js";
 import { decideBox, todoCopy } from "./decide.js";
 import { attachMentions } from "./mentions.js";
 import { onPasteFiles } from "./paste.js";
+import { questionBox } from "./questions.js";
 
 // Labels for task states (the pill in the modal header).
 const STATUS = {
@@ -97,6 +98,10 @@ export function taskModal({ projectId, taskId, project, info = {}, onClose, acti
   const tabFlow = el("button", { type: "button", class: "tab", role: "tab", "aria-controls": flowPane.id, onclick: () => setTab("flow") }, "Flow");
   const tabsSection = el("section", { class: "modal-section", hidden: true },
     el("div", { class: "modal-tabs", role: "tablist" }, tabHist, tabConv, tabCmd, tabFiles, tabFlow), convPane, histPane, cmdPane, filesPane, flowPane);
+  // the agent's open question on this task (from ask_user): answered here, in place of the comments form;
+  // redrawn only when the question changes, so a half-typed answer is not lost
+  const questionSlot = el("div", { class: "modal-question" });
+  let questionKey = null;
   // the comments form: created once, so the typed text is not lost on refresh.
   // When the user decides, it moves into the actions area and its text is also the feedback for Send back.
   const commentInput = el("textarea", { rows: 2, placeholder: "Reply to the agent...", "aria-label": "Comment" });
@@ -270,10 +275,21 @@ export function taskModal({ projectId, taskId, project, info = {}, onClose, acti
     renderSide(t, agent, who, waiting, stuck, queuedInStage);
 
     // first we remove "Loading..." and put in the stable nodes
-    if (!body.contains(tabsSection)) body.replaceChildren(decideSlot, todoBox, topBox, reportBox, filesBox, tabsSection, typingBox, commentForm);
+    if (!body.contains(tabsSection)) body.replaceChildren(decideSlot, todoBox, topBox, reportBox, filesBox, tabsSection, typingBox, questionSlot, commentForm);
+    const openQ = t.status === "archived" ? null : (project.questions || []).find((q) => q.taskId === t.id) || null;
+    if ((openQ ? openQ.id : null) !== questionKey) {
+      questionKey = openQ ? openQ.id : null;
+      const asker = openQ ? project.agents.find((a) => a.id === openQ.agentId) : null;
+      questionSlot.replaceChildren(...(openQ ? [questionBox(openQ, {
+        agentName: asker ? asker.name : "Agent",
+        avatar: asker ? avatar(asker.name, kindOf(asker), 20) : null,
+        onDone: () => load(),
+      })] : []));
+    }
     // deleted task: no comments (the server refuses them, the agent no longer works on it); Restore is in the actions area
-    // when the user decides, the note in the action area replaces the comments (it goes with Accept / Send back)
-    commentForm.style.display = t.status === "archived" || userDecides(t) ? "none" : "";
+    // when the user decides, the note in the action area replaces the comments (it goes with Accept / Send back);
+    // an open question: its answer box replaces the comments
+    commentForm.style.display = t.status === "archived" || userDecides(t) || openQ ? "none" : "";
     syncTyping();
 
     const topNow = JSON.stringify([t.description, t.feedback]);

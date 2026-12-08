@@ -246,3 +246,66 @@ func TestAnswerDuringRunWithAnotherOpen(t *testing.T) {
 	}
 	wantTask(t, f, a.ID, store.StatusQueued)
 }
+
+// A question asked in chat (no task) and answered becomes a Queued task for the agent: the chat request, the
+// question and the answer are on it, the answer note belongs to it, and nothing about it is left in chat.
+func TestChatQuestionAnswerBecomesTask(t *testing.T) {
+	f := setup(t)
+	if _, err := f.tm.UserMessage(f.lead.ID, "Can we send push notifications?", nil); err != nil {
+		t.Fatal(err)
+	}
+	mustReconcile(t, f)
+	spec := f.fs.last(t, f.lead)
+	c := mcp.Caller{ProjectID: f.p.ID, AgentID: f.lead.ID, RunID: spec.ID}
+	if _, err := f.tm.AskUser(c, "Sync or async sending?\nDetails follow.", []string{"Sync", "Async"}); err != nil {
+		t.Fatal(err)
+	}
+	f.fs.finish(spec.ID, runner.Outcome{Status: store.RunDone})
+	qs, _ := f.st.ListOpenQuestions(f.p.ID)
+	if err := f.tm.AnswerQuestion(qs[0].ID, "Sync"); err != nil {
+		t.Fatal(err)
+	}
+	task := f.wantStatus(t, 1, store.StatusQueued)
+	if task.Title != "Sync or async sending?" || task.AssigneeID != f.lead.ID || !task.ByUser || !strings.Contains(task.Description, "- Async") {
+		t.Fatalf("%+v", task)
+	}
+	q, _ := f.st.GetQuestion(qs[0].ID)
+	if q.TaskID == nil || *q.TaskID != task.ID {
+		t.Fatalf("question not tied to the task: %+v", q)
+	}
+	for _, kind := range []string{"requested", "asked", "answered"} {
+		if len(eventsOfKind(t, f, task.ID, kind)) != 1 {
+			t.Fatalf("missing %s", kind)
+		}
+	}
+	if req := eventsOfKind(t, f, task.ID, "requested"); req[0].Body != "Can we send push notifications?" {
+		t.Fatalf("requested: %+v", req[0])
+	}
+	msgs, _ := f.st.ListMessages(f.lead.ID)
+	last := msgs[len(msgs)-1]
+	if last.TaskID == nil || *last.TaskID != task.ID || !last.Reply || !strings.Contains(last.Text, "moved this conversation to T-1") {
+		t.Fatalf("answer note: %+v", last)
+	}
+	mustReconcile(t, f)
+	if run := f.fs.last(t, f.lead); run.ID == spec.ID {
+		t.Fatal("the agent should start on the task")
+	}
+	if got, _ := f.st.GetTask(task.ID); got.Status != store.StatusInProgress {
+		t.Fatalf("task: %s", got.Status)
+	}
+}
+
+// A question on a task leaves no "Asked you" row in chat: it lives on the task and in Needs you.
+func TestTaskQuestionNotInChat(t *testing.T) {
+	f := setup(t)
+	task := f.task(t, "A", f.rook, store.StatusQueued)
+	mustReconcile(t, f)
+	spec := f.fs.last(t, f.rook)
+	c := mcp.Caller{ProjectID: f.p.ID, AgentID: f.rook.ID, RunID: spec.ID, TaskID: task.ID, HasParent: true}
+	if _, err := f.tm.AskUser(c, "Allow Bash?", nil); err != nil {
+		t.Fatal(err)
+	}
+	if f.hasMessage(f.rook.ID, "Asked you") {
+		t.Fatal("a task question must not show in chat")
+	}
+}

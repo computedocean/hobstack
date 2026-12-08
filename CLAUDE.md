@@ -46,6 +46,11 @@ added with store.AddAgents.
 Done ("Needs you", spec in docs/superpowers/specs/2026-09-30-foreman-needs-you-design.md): the MCP tool ask_user;
 open questions appear on the project, on the card, in chat and on the agent; the answer wakes the agent and puts the task back in
 the queue (a task that waits for an answer is not re-queued on Stop team / restart).
+Questions live in Needs you and on their task, not in chat: a task question leaves no chat row, is answered in the task modal (the
+question box replaces the comments form) and its answer note (reply + task_id) is hidden from chat. A question asked in chat
+(no task) leaves only the short "Asked you" row; answering it creates a Queued task for the agent (team/question_task.go
+taskFromQuestion: title = the first line, ByUser, the last chat message as "requested", "asked" + "answered"; the question is tied to
+it), the answer note goes on that task, and POST /api/questions/{id}/answer returns {taskId, taskRef} (toast "continues on T-N").
 Done (chat in the wizard, spec in docs/superpowers/specs/2026-09-30-foreman-wizard-chat-design.md): at step 3, the panel
 "HobStack" resumes the analyst's session (--resume) and changes the proposal on request, with Undo.
 Done (blocked tasks, spec in docs/superpowers/specs/2026-10-01-foreman-stuck-tasks-design.md): a check every 1 min;

@@ -131,3 +131,9 @@ func (s *Store) HasQuestionForRun(runID string) (bool, error) {
 	err := s.db.QueryRow(`SELECT COUNT(*) FROM questions WHERE run_id = ? AND run_id != ''`, runID).Scan(&n)
 	return n > 0, err
 }
+
+// SetQuestionTask ties a question asked in chat to the task created when the user answered it.
+func (s *Store) SetQuestionTask(id, taskID int64) error {
+	_, err := s.db.Exec(`UPDATE questions SET task_id = ? WHERE id = ?`, taskID, id)
+	return err
+}

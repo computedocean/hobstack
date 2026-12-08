@@ -887,6 +887,19 @@ func (t *Team) closeQuestion(id int64, status, answer string) error {
 	if status == store.QuestionDismissed {
 		msg = fmt.Sprintf("The user dismissed your question %q without answering. Decide yourself or ask differently.", short)
 	}
+	// a question asked in chat, answered: the conversation moves to a new task (the question, the answer and
+	// what follows stay together there, not in chat)
+	if q.TaskID == nil && status == store.QuestionAnswered {
+		task, err := t.taskFromQuestion(q, a)
+		if err != nil {
+			t.work.Unlock()
+			return err
+		}
+		q.TaskID = &task.ID
+		msg = fmt.Sprintf("Answer to your question %q: %s\nHobStack moved this conversation to %s (%s): continue the work there. "+
+			"Further questions go with ask_user on the task; replies to the user's comments with mcp__team__comment_task.",
+			short, answer, task.Ref(), task.Title)
+	}
 	// first the task in the queue, then the message: both under lock, before Kick
 	if err := t.requeueAnswered(q, a); err != nil {
 		t.work.Unlock()

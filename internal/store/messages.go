@@ -132,3 +132,20 @@ func (s *Store) MarkDelivered(ids []int64) error {
 	}
 	return tx.Commit()
 }
+
+// LastChatRequest returns the user's last chat message to the agent sent before the given time
+// (not an answer, not on a task): what the agent was answering when it asked a question in chat.
+// The times are compared after parsing (RFC3339Nano strings do not sort as text).
+func (s *Store) LastChatRequest(agentID int64, before time.Time) (Message, bool, error) {
+	list, err := s.queryMessages(`id IN (SELECT id FROM messages WHERE agent_id = ? AND kind = ? AND author = ? AND reply = 0
+		AND task_id IS NULL ORDER BY id DESC LIMIT 20)`, agentID, KindMsg, AuthorUser)
+	if err != nil {
+		return Message{}, false, err
+	}
+	for i := len(list) - 1; i >= 0; i-- {
+		if !list[i].CreatedAt.After(before) {
+			return list[i], true, nil
+		}
+	}
+	return Message{}, false, nil
+}

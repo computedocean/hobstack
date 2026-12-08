@@ -458,9 +458,7 @@ input:disabled, textarea:disabled, select:disabled { opacity: .55; }
 .composer form > .btn, .composer form > .clip { margin-bottom: 2px; }
 .composer .hint:empty { display: none; }
 .empty { color: var(--muted); text-align: center; margin: auto; padding: 20px; }
-.chat-question { border-top: 1px solid var(--line); padding: 12px 20px 0; max-height: 45%; overflow-y: auto; flex-shrink: 0; }
-.chat-question[hidden] { display: none; }
-.chat-question .question { border-color: var(--amber-line); }
+.modal-question .question { border-color: var(--amber-line); }
 .console.on-details .thread-hint { display: none; }
 .agent-editor { display: grid; gap: 16px; }
 .agent-editor .check { font-size: 14px; }

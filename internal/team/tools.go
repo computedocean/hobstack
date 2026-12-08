@@ -1273,7 +1273,11 @@ func (t *Team) AskUser(c mcp.Caller, question string, options []string) (string,
 			}
 		}
 	}
-	t.note(c.ProjectID, c.AgentID, clip("Asked you: "+question), true)
+	// a question on a task lives on the task (the "asked" event) and in Needs you, not in chat; one asked in chat
+	// leaves only a short row there (the answer moves the conversation to a task, see taskFromQuestion)
+	if q.TaskID == nil {
+		t.note(c.ProjectID, c.AgentID, clip("Asked you: "+question), true)
+	}
 	t.emit(c.ProjectID, "question", q)
 	return "Question sent to the user. Stop now; the answer will arrive as a message.", nil
 }

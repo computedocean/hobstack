@@ -10,7 +10,9 @@ export function questionBox(q, { agentName, avatar, taskRef, onDone }) {
     if (!text.trim()) { answer.focus(); return; }
     busy(true);
     try {
-      await api(`/api/questions/${q.id}/answer`, { method: "POST", body: { text } });
+      const res = await api(`/api/questions/${q.id}/answer`, { method: "POST", body: { text } });
+      // a question asked in chat becomes a task when answered: the conversation continues there
+      if (res && res.taskRef) toast(`The conversation continues on ${res.taskRef}`, "ok");
       await onDone?.();
     } catch (err) {
       toast(err.message);

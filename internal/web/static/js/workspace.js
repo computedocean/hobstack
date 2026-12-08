@@ -284,16 +284,13 @@ export async function workspaceView(root, projectId, route) {
   // the right panel: on Team it has two tabs (Details | Chat), otherwise only chat
   const panelTabs = el("div", { class: "panel-tabs", role: "tablist" });
   const detailsBox = el("div", { class: "details" });
-  // the selected agent's open question, above the input field
-  const chatQuestion = el("div", { class: "chat-question", hidden: true });
   const chatShare = el("div", { class: "chat-share", hidden: true }); // the selected agent's Library proposals
   let chatShareKey = null;
-  let chatQuestionKey = null; // the id of the question last drawn in the chat
   const threadHint = el("div", { class: "thread-hint" });
   // paths in the chat become links (code files: the explorer at the line, the rest Show in Finder); the server's answers are remembered per chat
   const paths = pathLinker(projectId, () => state.selected, (ref) => toggleExplorer(ref));
   const quick = el("div", { class: "quick-actions" }); // Ask for status, Give a task, Open T-<nr>
-  const chatBox = el("div", { class: "chat" }, threadHint, thread, chatShare, chatQuestion, el("div", { class: "composer" }, chips, composer, quick, note));
+  const chatBox = el("div", { class: "chat" }, threadHint, thread, chatShare, el("div", { class: "composer" }, chips, composer, quick, note));
   // @ in a message: the project's code files (paths relative to the selected agent's folder)
   attachMentions(input, chatBox.querySelector(".composer"), async (q) => {
     const agent = state.selected ? `&agent=${state.selected}` : "";
@@ -425,7 +422,6 @@ export async function workspaceView(root, projectId, route) {
     renderStrip();
     renderBoard();
     renderConsoleHead();
-    renderChatQuestion();
     renderChatShare();
     renderNeeds();
     renderDetails();
@@ -593,17 +589,6 @@ export async function workspaceView(root, projectId, route) {
       accountKey = acKey;
       accountList.replaceChildren(...(acKey ? [accountNode(state.project)] : []));
     }
-  }
-
-  // renderChatQuestion: the selected agent's question in the chat; same rule:
-  // we redraw only when the question changes
-  function renderChatQuestion() {
-    const q = state.selected ? openQuestionOf(state.selected) : null;
-    const key = q ? String(q.id) : "";
-    if (key === chatQuestionKey) return;
-    chatQuestionKey = key;
-    chatQuestion.hidden = !q;
-    chatQuestion.replaceChildren(...(q ? [questionNode(q)] : []));
   }
 
   // renderChatShare: the selected agent's open Library proposals (the "Share to ... library?" card);
@@ -1825,7 +1810,6 @@ export async function workspaceView(root, projectId, route) {
     renderTeam();
     renderStrip();
     renderConsoleHead();
-    renderChatQuestion();
     renderChatShare();
     renderDetails();
     syncHash();
@@ -1873,6 +1857,8 @@ export async function workspaceView(root, projectId, route) {
   }
 
   function addMessage(m) {
+    // the answers and approvals that belong to a task (reply with a task) stay on the task: its Conversation has them
+    if (m.reply && m.taskId) return;
     // the "delivered" event may arrive over SSE before the POST's answer (free agent): the delivery is not lost
     if (m.delivered) state.delivered.add(m.id);
     else if (state.delivered.has(m.id)) m = { ...m, delivered: true };

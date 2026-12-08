@@ -95,7 +95,8 @@ func TestNoRequestedFromQuestionReply(t *testing.T) {
 	if _, err := f.tm.CreateTask(f.caller(t, run), "Share", "do it", "Rook", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	task := f.wantStatus(t, 1, store.StatusQueued)
+	// T-1 is the task the answered chat question became; the run delivering the answer works on it
+	task := f.wantStatus(t, 2, store.StatusQueued)
 	if req := eventsOfKind(t, f, task.ID, "requested"); len(req) != 0 {
 		t.Fatalf("the answer to a question is not a chat request: %+v", req)
 	}

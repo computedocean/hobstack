@@ -1,6 +1,7 @@
 package web
 
 import (
+	"strings"
 	"encoding/json"
 	"testing"
 
@@ -38,8 +39,9 @@ func TestQuestionsAPI(t *testing.T) {
 	if code, _ := e.do(t, "POST", "/api/questions/"+id+"/answer", map[string]any{"text": "  "}); code != 400 {
 		t.Fatalf("empty answer: %d", code)
 	}
-	if code, _ := e.do(t, "POST", "/api/questions/"+id+"/answer", map[string]any{"text": "Postgres"}); code != 204 {
-		t.Fatalf("answer: %d", code)
+	// asked in chat (no task): the answer turns it into a task, and the response names it
+	if code, raw := e.do(t, "POST", "/api/questions/"+id+"/answer", map[string]any{"text": "Postgres"}); code != 200 || !strings.Contains(string(raw), `"taskRef":"T-1"`) {
+		t.Fatalf("answer: %d %s", code, raw)
 	}
 	if code, _ := e.do(t, "POST", "/api/questions/"+id+"/answer", map[string]any{"text": "MySQL"}); code != 409 {
 		t.Fatalf("second time: %d", code)
