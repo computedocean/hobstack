@@ -1869,6 +1869,8 @@ pre.upd-error, pre.upd-note { font: 12px/1.5 var(--mono); background: var(--deep
 .ap-forced { margin: 0 0 10px; font-size: 13px; color: var(--amber); }
 .ap-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 10px; }
 .ap-head .set-sub { margin: 0; }
+.ap-tabs { margin: 4px 0 6px; }
+.ap-head .hint { margin: 0; }
 .ap-import { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .ap-import .hint { font-size: 12px; }
 /* a theme dragged over Settings > Appearance: the whole section is the drop target */

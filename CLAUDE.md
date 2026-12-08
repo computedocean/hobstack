@@ -714,7 +714,7 @@ agent panel, menus); the defaults are pixel-identical to the look without a them
 index.html), static/layouts.css (every variant and effect, gated by those attributes; under 1100 px nav -> top and chat -> drawer; --nav-w
 and --topbar-h 61px for side / rail; the --sp-* density scale; stars / petals on body::before / ::after at z -1 over the background,
 scanlines / grain on html::after; animations off with prefers-reduced-motion). ?theme=default ignores theme and overrides for that load
-(no cache) with the bar "Reset appearance to Default" (and a note at the top of Settings > Appearance). Settings > Appearance (appearance-settings.js, #/settings/appearance): theme cards
+(no cache) with the bar "Reset appearance to Default" (and a note at the top of Settings > Appearance). Settings > Appearance (appearance-settings.js, #/settings/appearance; the tabs Theme / Layout / Effects, the choice kept only while the page is open): theme cards
 (preview or swatches, Built-in / Uses custom CSS / Current, Export, Remove), one Import theme… button and drag and drop on the section (theme-logic.js importKind tells a .zip, a bare .json and a folder's files apart; a dropped folder is walked, hidden entries skipped; asks before replacing),
 Layout rows with schematic tiles and "From theme", Effects From theme / On / Off, Reset to theme; everything applies live. Built-ins:
 Default; Neon night (the old neon-night.json palette, side / grid / docked / large / projects cards / brand name / menu side, glow + stars, Orbitron OFL woff2 as --display, a night

@@ -98,7 +98,7 @@ const SCHEMATICS = {
 // appearanceSettings: Settings > Appearance
 export function appearanceSettings() {
   const root = el("section", { class: "section set-section ap-section" });
-  const s = { themes: null, state: null, busy: false, failed: "" };
+  const s = { themes: null, state: null, busy: false, failed: "", tab: "theme" };
 
   async function load() {
     try {
@@ -182,6 +182,7 @@ export function appearanceSettings() {
     draw();
     try {
       const t = await upload("/api/themes", form);
+      s.tab = "theme"; // a drop on another tab still shows the imported theme
       toast(same ? `Theme "${t.manifest?.name || t.slug}" replaced` : `Theme "${t.manifest?.name || t.slug}" imported`, "ok");
       // load() below applies the appearance again: a replaced active theme comes with a new rev, so the open
       // page takes its new files at once
@@ -318,6 +319,21 @@ export function appearanceSettings() {
     return Object.keys(ZONES).some((z) => o[z]) || Object.keys(o.fx || {}).length > 0;
   }
 
+  // the page's tabs: Theme | Layout | Effects (the choice stays while the section is open)
+  const TABS = [["theme", "Theme"], ["layout", "Layout"], ["effects", "Effects"]];
+  function tabBar() {
+    return el("div", { class: "modal-tabs ap-tabs", role: "tablist" }, TABS.map(([k, label]) => el("button", {
+      type: "button", class: "tab", role: "tab", "aria-selected": k === s.tab ? "true" : "false",
+      onclick: () => { s.tab = k; draw(); },
+    }, label)));
+  }
+
+  function resetButton() {
+    return el("button", { type: "button", class: "btn small ghost", disabled: s.busy || !hasOverrides(),
+      title: "Clears your layout and effect choices; the theme's own apply",
+      onclick: () => save({ overrides: {} }) }, "Reset to theme");
+  }
+
   function draw() {
     const head = sectionHead("Appearance", "The theme and the layout of HobStack, the same in the app window and in the browser. Changes apply at once.");
     if (!s.themes || !s.state) {
@@ -327,16 +343,17 @@ export function appearanceSettings() {
     root.replaceChildren(...head.filter(Boolean),
       ...(defaultForced() ? [el("p", { class: "ap-forced" },
         "Default is forced by ?theme=default in the address. Your choice is saved and shows after you remove it.")] : []),
-      el("div", { class: "ap-head" }, el("h3", { class: "set-sub" }, "Theme"), importButton()),
-      el("div", { class: "ap-themes" }, s.themes.map(themeCard)),
-      el("div", { class: "ap-head" }, el("h3", { class: "set-sub" }, "Layout"),
-        el("button", { type: "button", class: "btn small ghost", disabled: s.busy || !hasOverrides(),
-          title: "Clears your layout and effect choices; the theme's own apply",
-          onclick: () => save({ overrides: {} }) }, "Reset to theme")),
-      el("div", { class: "set-group" }, Object.keys(ZONES).map(zoneRow)),
-      el("h3", { class: "set-sub" }, "Effects"),
-      el("div", { class: "set-group" }, EFFECTS.map(effectRow)),
-      el("p", { class: "hint" }, "Effects stay still when your system asks for reduced motion."),
+      tabBar(),
+      ...(s.tab === "layout" ? [
+        el("div", { class: "ap-head" }, el("p", { class: "hint" }, "Where the parts of HobStack sit. \"From theme\" follows the theme."), resetButton()),
+        el("div", { class: "set-group" }, Object.keys(ZONES).map(zoneRow)),
+      ] : s.tab === "effects" ? [
+        el("div", { class: "ap-head" }, el("p", { class: "hint" }, "Effects stay still when your system asks for reduced motion."), resetButton()),
+        el("div", { class: "set-group" }, EFFECTS.map(effectRow)),
+      ] : [
+        el("div", { class: "ap-head" }, el("span"), importButton()),
+        el("div", { class: "ap-themes" }, s.themes.map(themeCard)),
+      ]),
       picker);
   }
 

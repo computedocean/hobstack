@@ -127,7 +127,7 @@ Effects (`fx`, any of them): `glow` (primary buttons, focused fields, the hovere
 `--glow`), `stars` (a slow starfield), `petals` (falling petals), `scanlines`, `grain`. They are pure CSS, never catch
 clicks and stop moving under the system's "reduce motion" setting.
 
-The user's overrides (Settings > Appearance > Layout / Effects) win over the theme; **Reset to theme** clears them.
+The user's overrides (the Layout and Effects tabs of Settings > Appearance) win over the theme; **Reset to theme** clears them.
 
 ## theme.css
 
