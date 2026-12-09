@@ -46,3 +46,15 @@ func notifyLoop(ctx context.Context, src *web.Server, base string, open func(url
 		}
 	}
 }
+
+// modNotifier: how a mod's hs.notify reaches the system, like the loop's notifications (a click opens the
+// project, or the UI when the mod gave none; web logs the call). The send runs apart, so the HTTP answer does not wait.
+func modNotifier(base string, open func(url string)) func(title, body string, projectID int64) {
+	return func(title, body string, projectID int64) {
+		u := base
+		if projectID > 0 {
+			u = notifyURL(base, projectID)
+		}
+		go sendNotification(title, body, func() { open(u) })
+	}
+}

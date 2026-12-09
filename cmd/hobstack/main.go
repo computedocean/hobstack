@@ -450,6 +450,7 @@ func start(args []string) error {
 	}
 	// system notifications: project finished / something new in Needs you; click = the project
 	go notifyLoop(ctx, webSrv, url+"/", func(u string) { openUI(paths.Root, u) })
+	webSrv.SetModNotifier(modNotifier(url+"/", func(u string) { openUI(paths.Root, u) }))
 
 	log.Printf("%s %s running at %s", config.AppName, config.Version, url)
 	log.Printf("data: %s", paths.Root)
