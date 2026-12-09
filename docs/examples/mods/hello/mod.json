@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "name": "Hello",
+  "slug": "hello",
+  "version": "1.0.0",
+  "author": "HobStack",
+  "description": "An example mod: a project tab with the last commits of the project's first folder, and a command.",
+  "permissions": ["exec"],
+  "places": ["project-tab", "command"]
+}

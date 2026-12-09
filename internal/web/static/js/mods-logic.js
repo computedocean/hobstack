@@ -29,12 +29,13 @@ export function keyMatches(parsed, event) {
 }
 
 // createRegistry: what mods contribute (panels, commands, ...) by place. An item has an id, unique per
-// slug.id; adding the same one again replaces it and keeps its position. list() is in install order.
+// place and slug.id (a mod may use the same id for a command and a tab); adding the same one again replaces it
+// and keeps its position. list() is in install order.
 export function createRegistry() {
-  const entries = new Map(); // "slug.id" -> {slug, place, item}; a Map keeps insertion order
+  const entries = new Map(); // "place:slug.id" -> {slug, place, item}; a Map keeps insertion order
   return {
     add(slug, place, item) {
-      const k = `${slug}.${item.id}`;
+      const k = `${place}:${slug}.${item.id}`;
       const entry = { slug, place, item };
       entries.set(k, entry);
       // The unregister function only removes this exact entry, not a later replacement.
@@ -81,14 +82,19 @@ export function permissionLabel(p, manifest) {
 }
 
 // runOnce: run fn while holding an exclusive lock called name (navigator.locks), so only one tab runs it at
-// a time. An old browser with no locks runs fn directly.
-export function runOnce(locks, name, fn) {
+// a time. An old browser with no locks runs fn directly. signal (optional) gives up a request still waiting for the lock.
+export function runOnce(locks, name, fn, signal) {
   if (!locks) return Promise.resolve().then(fn);
-  return locks.request(name, { mode: "exclusive" }, () => fn());
+  return locks.request(name, signal ? { mode: "exclusive", signal } : { mode: "exclusive" }, () => fn());
 }
 
 // modRoute: "#/p/<pid>/mod/<slug>.<id>[/rest]" or "#/mod/<slug>.<id>[/rest]" -> {slug, id, rest}, else null.
 export function modRoute(hash) {
   const m = /^#\/(?:p\/[^/]+\/)?mod\/([a-z0-9-]+)\.([^/.]+)(?:\/(.*))?$/.exec(String(hash || ""));
   return m ? { slug: m[1], id: m[2], rest: m[3] || "" } : null;
+}
+
+// withoutModsParam: a query ("?a=1&mods=off") or a hash ("#/p/3?mods=off") without the mods=off parameter.
+export function withoutModsParam(s) {
+  return String(s || "").replace(/([?&])mods=off(?=&|$)&?/, "$1").replace(/[?&]$/, "");
 }

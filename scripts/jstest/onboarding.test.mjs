@@ -29,3 +29,8 @@ test("withSeen adds a key once", () => {
   assert.deepEqual(withSeen(["a"], "a"), ["a"]);
   assert.deepEqual(withSeen(["a"], "b"), ["a", "b"]);
 });
+
+test("a mod's tab or page has no tip", () => {
+  assert.equal(pageKey("#/p/3/mod/hello.log"), null);
+  assert.equal(pageKey("#/mod/hello.page"), null);
+});

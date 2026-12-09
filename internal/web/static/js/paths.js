@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { toast } from "./ui.js";
 import { revealLabel } from "./open-file.js";
 import { isMac, modKey } from "./code-explorer.js";
+import { markModLinks } from "./mods.js";
 
 // Paths in chat messages become clickable: a code file opens in the code explorer at the line in the
 // path (Checkout.tsx:42), Cmd/Ctrl+click shows it in Finder / Explorer; the rest (folders, ignored files) = Finder.
@@ -115,14 +116,18 @@ export function pathLinker(projectId, agentId, onCode) {
     }
   }
 
+  // link(node): looks for paths in a message's node. The mods' link handlers go first (mods.js); a handler that
+  // answers "pass" gives its text back, and it is looked at again without them.
+  function link(node, skipMods = false) {
+    if (!skipMods) markModLinks(node, { projectId, agentId: agentId() }, (text) => { if (text.parentElement) link(text.parentElement, true); });
+    const spans = markPaths(node);
+    if (!spans.length) return;
+    pending.push(...spans);
+    if (!timer) timer = setTimeout(flush, 30);
+  }
+
   return {
-    // link(node): looks for paths in a message's node
-    link(node) {
-      const spans = markPaths(node);
-      if (!spans.length) return;
-      pending.push(...spans);
-      if (!timer) timer = setTimeout(flush, 30);
-    },
+    link: (node) => link(node),
     reset() { known.clear(); },
   };
 }

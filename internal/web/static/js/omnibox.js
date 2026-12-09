@@ -4,6 +4,7 @@ import { cachedProjects, projectsStale, loadProjects } from "./project-cache.js"
 import { readRecent } from "./project-switcher.js";
 import { omniRows, enterAction } from "./omnibox-logic.js";
 import { isMac } from "./code-explorer.js";
+import { commandItems, commandSource, runCommand } from "./mods.js";
 
 // omnibox.js: the shared field in the middle of the top bar's second row. It searches the current project's tasks
 // and the projects; with no match, Enter sends the text to the project's root lead (chat). Cmd/Ctrl+K focuses it
@@ -79,6 +80,7 @@ export function omnibox(getCtx = () => null) {
       recent: readRecent(),
       currentId: pid,
       root: ctx?.root?.() || null,
+      commands: commandItems(), // the mods' commands that fit this page
     });
     active = 0;
     paint();
@@ -108,6 +110,11 @@ export function omnibox(getCtx = () => null) {
         needs ? el("span", { class: "badge-needs-you" }, `${needs} ${needs === 1 ? "needs" : "need"} you`) : null,
         p.id === ctx?.projectId ? el("span", { class: "omni-here" }, "current") : null);
     }
+    if (r.kind === "command") {
+      return el("li", attrs, el("span", { class: "omni-enter", "aria-hidden": "true" }, "\u203a"),
+        el("span", { class: "omni-name" }, r.command.title),
+        el("span", { class: "omni-cat" }, commandSource(r.command)));
+    }
     if (r.kind === "send") {
       return el("li", attrs, el("span", { class: "omni-enter", "aria-hidden": "true" }, "↵"),
         el("span", { class: "omni-name" }, `Send to ${r.root.name}: `, el("q", {}, r.text)));
@@ -119,7 +126,7 @@ export function omnibox(getCtx = () => null) {
     const nodes = [];
     let group = null;
     rows.forEach((r, i) => {
-      const g = r.kind === "task" ? "Tasks" : r.kind === "project" ? (input.value.trim() ? "Projects" : "Recent projects") : null;
+      const g = r.kind === "command" ? "Commands" : r.kind === "task" ? "Tasks" : r.kind === "project" ? (input.value.trim() ? "Projects" : "Recent projects") : null;
       if (g && g !== group) { nodes.push(el("li", { class: "omni-group", role: "presentation" }, g)); group = g; }
       nodes.push(rowNode(r, i));
     });
@@ -154,6 +161,9 @@ export function omnibox(getCtx = () => null) {
       // in the app's own window (a single window) "new tab" stays in the same window
       if (action.newTab && !window.hobstackApp) window.open(location.pathname + location.search + href, "_blank");
       else location.hash = href;
+    } else if (action.type === "command") {
+      close(); input.value = ""; input.blur();
+      runCommand(action.command);
     } else if (action.type === "send") {
       if (sending || !ctx?.onSend) return;
       sending = true;

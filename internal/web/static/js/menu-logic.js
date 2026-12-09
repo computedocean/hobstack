@@ -13,6 +13,7 @@ export function menuSection(hash) {
     case "library": return "library";
     case "gallery": return "gallery";
     case "settings": return "settings";
+    case "mod": return "mods"; // the mods' own pages (#/mod/<slug>.<id>)
     default: return "";
   }
 }

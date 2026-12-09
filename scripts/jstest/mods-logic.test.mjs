@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseKey, keyMatches, createRegistry, matchLinks, permissionLabel, runOnce, modRoute,
+  parseKey, keyMatches, createRegistry, matchLinks, permissionLabel, runOnce, modRoute, withoutModsParam,
 } from "../../internal/web/static/js/mods-logic.js";
 
 test("parseKey maps mod to meta on mac and ctrl elsewhere", () => {
@@ -111,4 +111,34 @@ test("modRoute", () => {
   assert.equal(modRoute("#/p/3/tasks"), null);
   assert.equal(modRoute("#/mod/noid"), null);
   assert.equal(modRoute(""), null);
+});
+
+test("registry: the same id in two places of one mod are two entries", () => {
+  const r = createRegistry();
+  const offTab = r.add("a", "project-tab", { id: "prs", n: 1 });
+  r.add("a", "command", { id: "prs", n: 2 });
+  assert.deepEqual(r.list("project-tab").map((i) => i.n), [1]);
+  assert.deepEqual(r.list("command").map((i) => i.n), [2]);
+  offTab();
+  assert.equal(r.list("project-tab").length, 0);
+  assert.equal(r.list("command").length, 1);
+});
+
+test("runOnce passes the signal to the lock request", async () => {
+  let seen = null;
+  const locks = { request(name, opts, cb) { seen = opts; return Promise.resolve(cb()); } };
+  const ctrl = new AbortController();
+  assert.equal(await runOnce(locks, "m", () => 3, ctrl.signal), 3);
+  assert.equal(seen.signal, ctrl.signal);
+  assert.equal(seen.mode, "exclusive");
+});
+
+test("withoutModsParam drops mods=off from a query or a hash", () => {
+  assert.equal(withoutModsParam("?mods=off"), "");
+  assert.equal(withoutModsParam("?a=1&mods=off"), "?a=1");
+  assert.equal(withoutModsParam("?mods=off&a=1"), "?a=1");
+  assert.equal(withoutModsParam("?a=1&mods=off&b=2"), "?a=1&b=2");
+  assert.equal(withoutModsParam("#/p/3/tasks?mods=off"), "#/p/3/tasks");
+  assert.equal(withoutModsParam("?mods=offline"), "?mods=offline");
+  assert.equal(withoutModsParam(""), "");
 });

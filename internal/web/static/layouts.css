@@ -77,6 +77,13 @@
   html[data-nav="side"] .tb-row1 .team-more .menu-panel, html[data-nav="rail"] .tb-row1 .team-more .menu-panel {
     top: auto; bottom: 0; right: auto; left: calc(100% + 12px); }
 
+  /* the mods' sidebar blocks (mods.js modSidebar): first in the team's box, always open, no "Mods" button */
+  html[data-nav="side"] .mod-side, html[data-nav="rail"] .mod-side { display: block; }
+  html[data-nav="side"] .mod-side[hidden], html[data-nav="rail"] .mod-side[hidden] { display: none; }
+  html[data-nav="side"] .mod-side-toggle, html[data-nav="rail"] .mod-side-toggle { display: none; }
+  html[data-nav="side"] .mod-side-panel, html[data-nav="rail"] .mod-side-panel { display: flex; position: static; width: auto;
+    max-height: none; padding: 0; background: none; border: 0; box-shadow: none; }
+
   html[data-nav="side"] .tb-row1 > .upd-badge, html[data-nav="rail"] .tb-row1 > .upd-badge { grid-column: 1 / -1; grid-row: 4; margin-top: 12px; }
 
   /* rail: one column, initials only (the name is the tab's tooltip), the team as stacked avatars */

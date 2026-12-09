@@ -1,6 +1,7 @@
 import { tabStrip } from "./project-tabs.js";
 import { omnibox, focusOmnibox } from "./omnibox.js";
 import { menuSection } from "./menu-logic.js";
+import { modPages, modSidebar } from "./mods.js";
 // Small utilities for building the DOM without a framework.
 
 // el("div", { class: "x", onclick: fn }, children...) creates an element.
@@ -124,7 +125,7 @@ function barRow1(team) {
     el("button", { type: "button", class: "tb-plus", title: "Open a project or search (" + (/Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318K" : "Ctrl+K") + ")",
       "aria-label": "Open a project or search", onclick: () => focusOmnibox() }, "+"),
     el("span", { class: "grow" }),
-    team,
+    team || el("div", { class: "tb-team" }, modSidebar()),
     topbarExtra && topbarExtra(),
     sideMenu());
 }
@@ -132,11 +133,33 @@ function barRow1(team) {
 // MAIN_NAV: the main menu's links, shared by row 2's nav (topbar) and the side menu (row 1): [id, label, href]
 const MAIN_NAV = [["projects", "Projects", "#/"], ["library", "Library", "#/library/tools"], ["gallery", "Gallery", "#/gallery"], ["settings", "Settings", "#/settings"]];
 
+// mainNav: MAIN_NAV plus "Mods" before Settings while a mod has a page (it opens the first one)
+function mainNav() {
+  const page = modPages()[0];
+  if (!page) return MAIN_NAV;
+  return [...MAIN_NAV.slice(0, -1), ["mods", "Mods", `#/mod/${page.slug}.${page.id}`], MAIN_NAV[MAIN_NAV.length - 1]];
+}
+
+// mainNavLinks: row 2's links, with the active one
+function mainNavLinks(active) {
+  return mainNav().map(([id, label, href]) =>
+    el("a", { class: "navlink" + (id === active ? " active" : ""), href, "data-id": id, "aria-current": id === active ? "page" : null }, label));
+}
+
+// refreshMainNav: the mods' pages changed (mods.js): the menus already on the page get or lose "Mods"
+export function refreshMainNav() {
+  for (const nav of document.querySelectorAll("nav.mainnav")) {
+    nav.replaceChildren(...mainNavLinks(nav.querySelector(".navlink.active")?.dataset.id ?? menuSection(location.hash)));
+  }
+  for (const nav of document.querySelectorAll("nav.side-menu")) nav.replaceWith(sideMenu());
+}
+
 // the side menu's 16 px icons (stroked with currentColor in a 16 x 16 box): the path data of each link
 const MENU_ICONS = {
   projects: ["M2.5 2.5h4.5v4.5h-4.5z", "M9 2.5h4.5v4.5h-4.5z", "M2.5 9h4.5v4.5h-4.5z", "M9 9h4.5v4.5h-4.5z"],
   library: ["M2.5 2.5h3v11h-3z", "M5.5 2.5h3v11h-3z", "M9.2 3.2l2.9-.8 2.4 10.6-2.9.8z"],
   gallery: ["M8 1.8l5.7 3.1v6.2L8 14.2l-5.7-3.1V4.9z", "M2.3 4.9L8 8l5.7-3.1", "M8 8v6.2"],
+  mods: ["M2.5 2.5h4.5v4.5h-4.5z", "M9 2.5h4.5v4.5h-4.5z", "M2.5 9h4.5v4.5h-4.5z", "M11.25 9.2v4.1M9.2 11.25h4.1"],
   settings: ["M8 5.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8z",
     "M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3"],
 };
@@ -147,7 +170,7 @@ const MENU_ICONS = {
 function sideMenu() {
   const current = menuSection(location.hash);
   return el("nav", { class: "side-menu", "aria-label": "Main" },
-    MAIN_NAV.map(([id, label, href]) => el("a", { class: "side-link" + (id === current ? " active" : ""), href, title: label,
+    mainNav().map(([id, label, href]) => el("a", { class: "side-link" + (id === current ? " active" : ""), href, title: label,
       "aria-current": id === current ? "page" : null },
       svg("svg", { class: "side-icon", width: 16, height: 16, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor",
         "stroke-width": 1.4, "stroke-linejoin": "round", "stroke-linecap": "round", "aria-hidden": "true" },
@@ -170,9 +193,7 @@ export function topbar(crumbs, ...right) {
   const page = crumbs;
   if (crumbs === "gallery-item") crumbs = "gallery";
   if (typeof crumbs === "string") {
-    nav = el("nav", { class: "mainnav", "aria-label": "Main" },
-      MAIN_NAV.map(([id, label, href]) =>
-        el("a", { class: "navlink" + (id === crumbs ? " active" : ""), href, "aria-current": id === crumbs ? "page" : null }, label)));
+    nav = el("nav", { class: "mainnav", "aria-label": "Main" }, mainNavLinks(crumbs));
   } else {
     const parts = [];
     crumbs.forEach(([text, href], i) => {
@@ -189,7 +210,7 @@ export function topbar(crumbs, ...right) {
 // row 1, right; right = the buttons on row 2, right; omni = the shared field's context getter (omnibox.js).
 export function projectTopbar({ sections, team, teamActions, right, omni }) {
   return el("header", { class: "topbar" },
-    barRow1(el("div", { class: "tb-team" }, team, teamActions)),
+    barRow1(el("div", { class: "tb-team" }, modSidebar(), team, teamActions)),
     barRow2(sections, right, true, omni));
 }
 

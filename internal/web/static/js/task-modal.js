@@ -3,6 +3,7 @@ import { el, avatar, clock, kindOf, toast, contextChip } from "./ui.js";
 import { commandsView } from "./changes.js";
 import { openFileView, shellTag, commitTag } from "./file-view.js";
 import { flowView } from "./flow.js";
+import { modTaskTabs } from "./mods.js";
 import { agentPicker } from "./agent-picker.js";
 import { taskFilesView } from "./task-files.js";
 import { renderMarkdown, changeStats, statBadge } from "./md.js";
@@ -96,8 +97,11 @@ export function taskModal({ projectId, taskId, project, info = {}, onClose, acti
   const tabFiles = el("button", { type: "button", class: "tab", role: "tab", "aria-controls": filesPane.id, onclick: () => setTab("files") }, "Files");
   const flowPane = el("div", { id: `flow-${taskId}`, role: "tabpanel", hidden: true }, flow.el);
   const tabFlow = el("button", { type: "button", class: "tab", role: "tab", "aria-controls": flowPane.id, onclick: () => setTab("flow") }, "Flow");
+  // the mods' tabs (mods.js) after Flow; their tab names are "mod:<slug>.<id>"
+  const modTabs = modTaskTabs((name) => setTab(name));
   const tabsSection = el("section", { class: "modal-section", hidden: true },
-    el("div", { class: "modal-tabs", role: "tablist" }, tabHist, tabConv, tabCmd, tabFiles, tabFlow), convPane, histPane, cmdPane, filesPane, flowPane);
+    el("div", { class: "modal-tabs", role: "tablist" }, tabHist, tabConv, tabCmd, tabFiles, tabFlow, modTabs.buttons),
+    convPane, histPane, cmdPane, filesPane, flowPane, modTabs.panes);
   // the agent's open question on this task (from ask_user): answered here, in place of the comments form;
   // redrawn only when the question changes, so a half-typed answer is not lost
   const questionSlot = el("div", { class: "modal-question" });
@@ -310,6 +314,7 @@ export function taskModal({ projectId, taskId, project, info = {}, onClose, acti
     commentInput.placeholder = `Reply to ${replyTo || "the agent"}...`;
     renderTodos();
     if (tab === null) tab = (data.conversation || []).length ? "conversation" : "history";
+    modTabs.sync(data.task);
     tabConv.replaceChildren(...["Conversation", (data.conversation || []).length ? el("span", { class: "count" }, data.conversation.length) : null].filter(Boolean));
     renderHistory(data.events || []);
     renderConversation();
@@ -481,6 +486,7 @@ export function taskModal({ projectId, taskId, project, info = {}, onClose, acti
       tabs[i].tabIndex = on ? 0 : -1;
       panes[i].hidden = !on;
     });
+    if (!modTabs.show(tab)) { setTab("history"); return; } // a mod's tab that is gone
     syncChanges();
     syncModified();
     syncFiles();
@@ -829,6 +835,7 @@ export function taskModal({ projectId, taskId, project, info = {}, onClose, acti
       sideLater = null;
       picker.close(); // also removes the click listener from document
       liveES?.close();
+      modTabs.destroy();
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
       overlay.remove();
