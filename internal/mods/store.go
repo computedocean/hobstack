@@ -78,6 +78,9 @@ func ignoredEntry(name string) bool {
 	return false
 }
 
+// Ignored tells a reader of a mod folder (an agent's proposal) what Stage would skip anyway, so it is not read.
+func Ignored(name string) bool { return ignoredEntry(name) }
+
 // cleanName checks a relative file name: plain "a" or "dir/a", no "..", no absolute path, no backslash.
 func cleanName(name string) bool {
 	if name == "" || strings.ContainsAny(name, "\\\x00") || strings.HasPrefix(name, "/") {

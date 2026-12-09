@@ -196,6 +196,13 @@ func (s *Server) notifySnapshot(p store.Project) (notify.Snapshot, error) {
 	for _, r := range mcps {
 		add(fmt.Sprintf("m:%d", r.ID), name(r.AgentID)+" wants the MCP server "+r.Name)
 	}
+	modReqs, err := s.st.OpenModRequests(p.ID)
+	if err != nil {
+		return snap, err
+	}
+	for _, r := range modReqs {
+		add(fmt.Sprintf("mod:%d", r.ID), name(r.AgentID)+" proposed the mod "+r.Name)
+	}
 	proposals, err := s.st.ListOpenProposals(p.ID)
 	if err != nil {
 		return snap, err

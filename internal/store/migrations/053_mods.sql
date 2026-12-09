@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS mod_requests (
 	name       TEXT NOT NULL,
 	version    TEXT NOT NULL,
 	token      TEXT NOT NULL,
+	path       TEXT NOT NULL DEFAULT '',        -- the mod's folder, relative to the agent's folder
 	note       TEXT NOT NULL DEFAULT '',
 	is_update  INTEGER NOT NULL DEFAULT 0,
 	status     TEXT NOT NULL DEFAULT 'open',    -- open | installed | declined

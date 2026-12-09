@@ -133,7 +133,9 @@ const (
 	ModRequestDeclined  = "declined"
 )
 
-// ModRequest: an agent proposes a mod (a staged preview, identified by Token); only the user installs it.
+// ModRequest: an agent proposes a mod (a folder in its own folder, Path); only the user installs it. The folder is
+// staged again when the user opens the request, so the request survives restarts and the user sees the current files.
+// Token is kept for older rows only (a staged preview expires after 30 minutes).
 type ModRequest struct {
 	ID        int64     `json:"id"`
 	ProjectID int64     `json:"projectId"`
@@ -143,18 +145,19 @@ type ModRequest struct {
 	Name      string    `json:"name"`
 	Version   string    `json:"version"`
 	Token     string    `json:"token"`
+	Path      string    `json:"path"` // relative to the agent's folder
 	Note      string    `json:"note"`
 	Update    bool      `json:"update"` // replaces an installed mod of the same slug
 	Status    string    `json:"status"` // open | installed | declined
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-const modRequestCols = `id, project_id, agent_id, task_id, slug, name, version, token, note, is_update, status, created_at`
+const modRequestCols = `id, project_id, agent_id, task_id, slug, name, version, token, path, note, is_update, status, created_at`
 
 func scanModRequest(sc scanner) (ModRequest, error) {
 	var r ModRequest
 	var created string
-	err := sc.Scan(&r.ID, &r.ProjectID, &r.AgentID, &r.TaskID, &r.Slug, &r.Name, &r.Version, &r.Token, &r.Note, &r.Update,
+	err := sc.Scan(&r.ID, &r.ProjectID, &r.AgentID, &r.TaskID, &r.Slug, &r.Name, &r.Version, &r.Token, &r.Path, &r.Note, &r.Update,
 		&r.Status, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ModRequest{}, ErrNotFound
@@ -168,9 +171,9 @@ func scanModRequest(sc scanner) (ModRequest, error) {
 
 // AddModRequest saves an open request and returns its id.
 func (s *Store) AddModRequest(r ModRequest) (int64, error) {
-	res, err := s.db.Exec(`INSERT INTO mod_requests (project_id, agent_id, task_id, slug, name, version, token, note, is_update, status, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
-		r.ProjectID, r.AgentID, nullPtr(r.TaskID), r.Slug, r.Name, r.Version, r.Token, r.Note, r.Update, now())
+	res, err := s.db.Exec(`INSERT INTO mod_requests (project_id, agent_id, task_id, slug, name, version, token, path, note, is_update, status, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
+		r.ProjectID, r.AgentID, nullPtr(r.TaskID), r.Slug, r.Name, r.Version, r.Token, r.Path, r.Note, r.Update, now())
 	if err != nil {
 		return 0, err
 	}

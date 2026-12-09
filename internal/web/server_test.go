@@ -36,6 +36,7 @@ type env struct {
 	pickPath string // what the fake picker returns
 	pickErr  error
 	srv      *Server
+	modsDir  string // the mods store's folder, when a test sets one
 }
 
 func setup(t *testing.T) *env {

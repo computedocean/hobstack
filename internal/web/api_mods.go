@@ -33,8 +33,13 @@ const maxDiffText = 200 << 10
 // maxModError caps the stored error report (message + stack).
 const maxModError = 8000
 
-// SetMods enables mods (Settings > Mods and the /mods/ files).
-func (s *Server) SetMods(m *mods.Store) { s.mods = m }
+// SetMods enables mods (Settings > Mods and the /mods/ files) and the agents' propose_mod.
+func (s *Server) SetMods(m *mods.Store) {
+	s.mods = m
+	if s.team != nil && m != nil {
+		s.team.SetModStager(s.proposeModCheck)
+	}
+}
 
 func (s *Server) modRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /mods/{slug}/{rev}/{file...}", s.modFile)
@@ -53,6 +58,10 @@ func (s *Server) modRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/mods/{slug}/settings", s.putModSettings)
 	mux.HandleFunc("POST /api/mods/{slug}/error", s.modError)
 	mux.HandleFunc("POST /api/mods/{slug}/ok", s.modOK)
+	// the agents' propose_mod requests (api_mod_requests.go)
+	mux.HandleFunc("GET /api/mod-requests/{id}", s.getModRequest)
+	mux.HandleFunc("POST /api/mod-requests/{id}/install", s.installModRequest)
+	mux.HandleFunc("POST /api/mod-requests/{id}/decline", s.declineModRequest)
 }
 
 // --- staged previews (in memory only) ---

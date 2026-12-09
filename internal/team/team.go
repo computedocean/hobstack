@@ -50,6 +50,8 @@ type Team struct {
 	lib *library.Lib
 	// installMCP: direct install of an MCP server by a lead (web); nil = install_mcp always makes a request.
 	installMCP MCPInstaller
+	// stageMod: checks an agent's mod folder for propose_mod (web); nil = no mods, propose_mod fails.
+	stageMod ModStager
 
 	// now gives the current time (time.Now); the stuck-task detector's ticker
 	// and the web use it through Now.
@@ -298,6 +300,9 @@ func (t *Team) statusOf(a store.Agent, tasks []store.Task, pending bool) string 
 	}
 	return StatusIdle
 }
+
+// SetModStager: how propose_mod checks the agent's mod folder (web, through the mods store).
+func (t *Team) SetModStager(f ModStager) { t.stageMod = f }
 
 func (t *Team) emit(projectID int64, typ string, data any) {
 	if t.hub != nil {

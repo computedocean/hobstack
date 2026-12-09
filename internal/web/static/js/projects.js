@@ -182,7 +182,7 @@ function setupCard(s, refresh) {
 // requests for new agents, work requests, things to fill in, proposals for Library, the Claude account down
 export function needsCount(p) {
   return (p.openQuestions || 0) + (p.stuckTasks || 0) + (p.accessRequests || 0) + (p.agentRequests || 0) + (p.workRequests || 0)
-    + (p.fillIns || 0) + (p.libraryProposals || 0) + (p.mcpRequests || 0) + (p.accountError ? 1 : 0);
+    + (p.fillIns || 0) + (p.libraryProposals || 0) + (p.mcpRequests || 0) + (p.modRequests || 0) + (p.accountError ? 1 : 0);
 }
 
 // The pieces of a project shown on the Projects page, shared by the table row, the card and the list row.

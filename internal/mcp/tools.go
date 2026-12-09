@@ -286,6 +286,18 @@ var installMCPTool = Tool{
 	}),
 }
 
+var proposeModTool = Tool{
+	Name: "propose_mod",
+	Description: "Asks the user to install a HobStack mod you built: a folder in your folder with mod.json and main.js " +
+		"that adds a feature to the HobStack page. The folder is checked now; the request appears in the user's Needs you " +
+		"list, where they see the files and install or decline it (always the user, even with Full autonomy). " +
+		"To update a mod you made before, change its folder and propose it again with the same slug.",
+	InputSchema: schema([]string{"path"}, map[string]any{
+		"path": str("The mod's folder, relative to your folder, e.g. mods/open-prs"),
+		"note": str("Optional: what the mod does or what changed, for the user (max 300 characters)"),
+	}),
+}
+
 var attachFilesTool = Tool{
 	Name: "attach_files",
 	Description: "Shows the user files you made, so they can open and check them: screenshots, images, SVGs, PDFs, " +
@@ -584,7 +596,7 @@ func toolsFor(c Caller) []Tool {
 	if c.TaskID == 0 {
 		out = append(out, startTaskTool)
 	}
-	out = append(out, askUserTool, attachFilesTool, installMCPTool)
+	out = append(out, askUserTool, attachFilesTool, installMCPTool, proposeModTool)
 	out = append(out, memoryTools...)
 	return out
 }
