@@ -60,3 +60,19 @@ test("enterAction", () => {
   assert.equal(enterAction([{ kind: "none" }], 0), null);
   assert.equal(enterAction([], 0), null);
 });
+
+test("commands: matched with fold on the title and words, first, max 5; none with an empty text", () => {
+  const commands = [
+    { slug: "hello", id: "hi", title: "Say Héllo" },
+    { slug: "deploy", id: "stg", title: "Deploy staging", words: ["release", "ship"] },
+    ...[1, 2, 3, 4, 5].map((n) => ({ slug: "m", id: "c" + n, title: "hello " + n })),
+  ];
+  const rows = omniRows({ q: "hello", tasks: [{ id: 1, number: 1, title: "hello task", status: "queued" }], projects: [], recent: [], currentId: 1, root: null, commands });
+  assert.deepEqual(rows.filter((r) => r.kind === "command").map((r) => r.command.id), ["hi", "c1", "c2", "c3", "c4"]);
+  assert.equal(rows[0].kind, "command");
+  assert.ok(rows.some((r) => r.kind === "task"));
+  const ship = omniRows({ q: "SHIP", projects: [], commands });
+  assert.deepEqual(ship.map((r) => r.command?.id), ["stg"]);
+  assert.equal(omniRows({ q: "", projects: [], commands }).length, 0);
+  assert.deepEqual(enterAction(ship, 0), { type: "command", command: commands[1] });
+});

@@ -32,6 +32,7 @@ import (
 	"hobstack/internal/mcp"
 	"hobstack/internal/mcpauth"
 	"hobstack/internal/mcpregistry"
+	"hobstack/internal/mods"
 	"hobstack/internal/opener"
 	"hobstack/internal/picker"
 	"hobstack/internal/pkgs"
@@ -356,6 +357,12 @@ func start(args []string) error {
 	pkgFetcher := &pkgs.Fetcher{Remote: skillsrc.NewRemote()}
 	webSrv.SetPackages(paths.Root, pkgFetcher)
 	go pkgs.SyncUpdates(ctx, st, pkgFetcher)
+	// mods: folders of trusted JS that add features to the UI (<data>/mods); the linked ones reload live
+	modsDir := filepath.Join(paths.Root, "mods")
+	webSrv.SetMods(mods.New(modsDir, config.Version))
+	go webSrv.WatchMods(ctx)
+	go purgeModStaging(ctx, modsDir)
+	go syncModUpdates(ctx, webSrv)
 	// the "Open" buttons: Finder, editor, browser (the editors are detected now)
 	webSrv.SetOpener(opener.New())
 
@@ -444,6 +451,7 @@ func start(args []string) error {
 	}
 	// system notifications: project finished / something new in Needs you; click = the project
 	go notifyLoop(ctx, webSrv, url+"/", func(u string) { openUI(paths.Root, u) })
+	webSrv.SetModNotifier(modNotifier(url+"/", func(u string) { openUI(paths.Root, u) }))
 
 	log.Printf("%s %s running at %s", config.AppName, config.Version, url)
 	log.Printf("data: %s", paths.Root)
@@ -639,5 +647,30 @@ func openBrowser(url string) {
 	}
 	if err := cmd.Start(); err != nil {
 		log.Printf("open manually: %s", url)
+	}
+}
+
+// syncModUpdates checks the mods installed from GitHub for newer versions, at startup and then every hour
+// (CheckModUpdates skips those checked in the last 24 h and stops at the GitHub limit).
+func syncModUpdates(ctx context.Context, srv *web.Server) {
+	for {
+		srv.CheckModUpdates(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
+	}
+}
+
+// purgeModStaging removes the mod previews nobody installed (older than 30 min), at startup and every hour.
+func purgeModStaging(ctx context.Context, dir string) {
+	for {
+		mods.PurgeStaging(dir, 30*time.Minute)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
 	}
 }

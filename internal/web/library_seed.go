@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -22,13 +23,18 @@ var atlassianItem = mcpInstall{
 	OAuth:       true,
 }
 
-// SeedLibrary adds the startup data that is not there yet (today: the Atlassian MCP server). Each seed runs once:
-// an item the user deletes afterwards is not added again. An existing server on the same host (any name or state)
-// counts as done. On error nothing is marked, so the next start tries again.
+// SeedLibrary adds the startup data that is not there yet (the Atlassian MCP server and the hobstack-mods skill).
+// Each seed runs once: an item the user deletes afterwards is not added again. On error nothing is marked, so the
+// next start tries again. The seeds are independent: one failing does not stop the other; the errors are joined.
 func (s *Server) SeedLibrary() error {
 	if s.lib == nil {
 		return nil
 	}
+	return errors.Join(s.seedAtlassian(), s.seedModsSkill())
+}
+
+// seedAtlassian: an existing server on the same host (any name or state) counts as done.
+func (s *Server) seedAtlassian() error {
 	if done, err := s.st.SeedDone(atlassianSeed); err != nil || done {
 		return err
 	}

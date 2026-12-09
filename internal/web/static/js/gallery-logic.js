@@ -8,6 +8,9 @@ export function packageKey(e) {
   return "local:" + (e.path || "");
 }
 
+// entryType: "mod" or "package"; an index entry without a kind (an index from before mods) is a package.
+export const entryType = (e) => (e && e.kind === "mod" ? "mod" : "package");
+
 // kindsOf: the kinds of a manifest, like pkgs.Manifest.Kinds: "team" when it has agents, "workflow" when it has one.
 function kindsOf(m) {
   const out = [];
@@ -32,6 +35,7 @@ export function galleryEntries(index, installed) {
   const out = [];
   const seen = new Set();
   for (const e of index || []) {
+    if (entryType(e) !== "package") continue; // mods have their own tab (modCards)
     const key = packageKey(e);
     seen.add(key);
     const list = byKey.get(key) || [];
@@ -51,16 +55,28 @@ export function galleryEntries(index, installed) {
   return out;
 }
 
+// modCards: the mod cards of the Gallery: the index's mod entries, each with `installed` = the installed mod (from
+// GET /api/mods) that came from the same GitHub repo and folder, or null.
+export function modCards(index, installedMods) {
+  const mine = (installedMods || []).filter((m) => m.source === "github" && m.repo);
+  return (index || []).filter((e) => entryType(e) === "mod").map((e) => ({
+    ...e,
+    installed: mine.find((m) => m.repo === e.repo && (m.path || "") === (e.path || "")) || null,
+  }));
+}
+
 // filterPackages: the entries matching the search (name, description, tags, author; no case or diacritics), the
-// kind ("all" | "team" | "workflow") and, with onlyInstalled, only those whose packageKey is in installedIds.
-export function filterPackages(entries, { q = "", kind = "all", installedIds = null, onlyInstalled = false } = {}) {
+// type ("package", the default, or "mod": entries of the other type are dropped), the kind ("all" | "team" |
+// "workflow", packages only) and, with onlyInstalled, only those whose packageKey is in installedIds.
+export function filterPackages(entries, { q = "", kind = "all", type = "package", installedIds = null, onlyInstalled = false } = {}) {
   const query = fold(String(q || "").trim());
   const ids = installedIds instanceof Set ? installedIds : new Set(installedIds || []);
   return (entries || []).filter((e) => {
+    if (entryType(e) !== type) return false;
     if (kind && kind !== "all" && !(e.kinds || []).includes(kind)) return false;
     if (onlyInstalled && !ids.has(packageKey(e))) return false;
     if (!query) return true;
-    const text = [e.name, e.description, e.author, ...(e.tags || [])].map(fold).join("\n");
+    const text = [e.name, e.description, e.author, ...(e.tags || []), ...(e.places || [])].map(fold).join("\n");
     return text.includes(query);
   });
 }

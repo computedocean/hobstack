@@ -5,6 +5,7 @@ import { openButtons } from "./open-file.js";
 import { openImage, closeImage } from "./image-viewer.js";
 import { pathLinker } from "./paths.js";
 import { mcpRequestBox } from "./mcp-requests.js";
+import { modRequestBox } from "./mods-install.js";
 import { el, svg, avatar, toast, clock, kindOf, agentBody, field, projectTopbar, contextChip, effortLabel } from "./ui.js";
 import { teamCanvas } from "./canvas.js";
 import { agentEditor, editableKey } from "./agent.js";
@@ -31,6 +32,9 @@ import { deletedPanel } from "./deleted.js";
 import { taskMatcher } from "./omnibox-logic.js";
 import { onPasteFiles, fileThumb, releaseThumb } from "./paste.js";
 import { loadAppearance } from "./theme.js";
+import { openStream } from "./sse.js";
+import { modsEvent, projectTabLinks, projectTabView, needsSlot, onPlacesChange } from "./mods.js";
+import { modRoute } from "./mods-logic.js";
 
 // long chat messages are shown collapsed: the visible lines (user message / agent code block)
 const USER_LINES = 10;
@@ -65,7 +69,7 @@ function saveDrawer(on) {
   try { localStorage.setItem("hobstack-drawer", on ? "1" : "0"); } catch {}
 }
 
-// The tabs of the project page; the first is the default.
+// The tabs of the project page; the first is the default. The mods' tabs come after them (tab "mod", see mods.js).
 const TABS = [
   { id: "tasks", label: "Tasks" },
   { id: "team", label: "Team" },
@@ -85,6 +89,9 @@ export function parseWorkspaceRoute(rest) {
   // the old addresses (in Romanian) lead to the new tabs
   const legacy = { "task-uri": "tasks", "echipa": "team", "fisiere": "files" };
   if (parts[0] in legacy) parts[0] = legacy[parts[0]];
+  // a mod's tab: #/p/3/mod/<slug>.<id>[/rest]
+  const mod = parts[0] === "mod" ? modRoute("#/mod/" + parts.slice(1).join("/")) : null;
+  if (mod) return { tab: "mod", mod, agentId: null, taskId: null, recurringId: null, topicId: null, memoryId: null, mapKey: null };
   if (parts[0] === "agent") {
     return { tab: "team", agentId: /^\d+$/.test(parts[1] || "") ? Number(parts[1]) : null, taskId: null, recurringId: null, topicId: null };
   }
@@ -104,6 +111,7 @@ export async function workspaceView(root, projectId, route) {
   const state = {
     project: await api(`/api/projects/${projectId}`),
     tab: route.tab,
+    mod: route.mod || null, // {slug, id, rest} on a mod's tab
     panel: route.tab === "team" ? "details" : "chat", // the right panel: "details" or "chat"
     selected: null,   // the selected agent (chat and details)
     seen: new Set(),  // the ids of the messages shown in the thread
@@ -184,11 +192,15 @@ export async function workspaceView(root, projectId, route) {
   const agentReqList = el("div", { class: "needs-agent-requests" });
   const mcpReqList = el("div", { class: "needs-mcp-requests" });
   let mcpReqKey = null;
+  const modReqList = el("div", { class: "needs-mod-requests" });
+  let modReqKey = null;     // the ids of the agents' mod requests last drawn
   const workReqList = el("div", { class: "needs-work-requests" });
   const libraryList = el("div", { class: "needs-library" });
   const accountList = el("div", { class: "needs-account" });
+  // the mods' blocks at the end (mods.js): they show the column even with nothing else, but do not count
+  const modNeeds = needsSlot(() => state.project, () => { if (!gone()) renderNeeds(); });
   const needsBox = el("section", { class: "needs-you", "aria-live": "polite", hidden: true },
-    needsTitle, accountList, questionsBox, fillList, stuckList, accessList, agentReqList, mcpReqList, workReqList, libraryList);
+    needsTitle, accountList, questionsBox, fillList, stuckList, accessList, agentReqList, mcpReqList, modReqList, workReqList, libraryList, modNeeds.el);
   // the ages of the blocked tasks ("N min") update every minute,
   // without redrawing the boxes
   const agesTimer = setInterval(() => refreshStuckAges(needsBox), 60000);
@@ -329,6 +341,8 @@ export async function workspaceView(root, projectId, route) {
   const memory = memoryView(projectId);
   // the Map tab: the project map's diagrams; a node with a file opens the code explorer (toggleExplorer is hoisted)
   const map = mapView(projectId, { onCode: (start) => toggleExplorer(start) });
+  // a mod's project tab (mods.js): drawn while it is the open tab
+  const modTab = projectTabView(projectId, () => state.project);
   const bodies = {
     "team": el("div", { class: "tab-body team-body" }, canvas.el),
     "tasks": el("section", { class: "tab-body tasks-body" },
@@ -341,6 +355,7 @@ export async function workspaceView(root, projectId, route) {
     "map": map.el,
     "brainstorm": brainstorm.el,
     "stats": stats.el,
+    "mod": modTab.el,
   };
   const ws = el("div", { class: "ws" },
     header,
@@ -542,9 +557,10 @@ export async function workspaceView(root, projectId, route) {
     const fills = state.project.fillIns || [];
     const proposals = state.project.libraryProposals || [];
     const mcpReqs = state.project.mcpRequests || [];
-    const total = mcpReqs.length + proposals.length + questions.length + fills.length + stuck.length + access.length + agentReqs.length + workReqs.length + (state.project.accountError ? 1 : 0);
+    const modReqs = state.project.modRequests || [];
+    const total = modReqs.length + mcpReqs.length + proposals.length + questions.length + fills.length + stuck.length + access.length + agentReqs.length + workReqs.length + (state.project.accountError ? 1 : 0);
     needsTitle.replaceChildren(el("span", {}, "Needs you"), el("span", { class: "col-count" }, total));
-    needsBox.hidden = !total;
+    needsBox.hidden = !total && !modNeeds.has();
     const qKey = questions.map((q) => q.id).join(",");
     if (qKey !== questionsKey) {
       questionsKey = qKey;
@@ -574,6 +590,11 @@ export async function workspaceView(root, projectId, route) {
     if (mKey !== mcpReqKey) {
       mcpReqKey = mKey;
       mcpReqList.replaceChildren(...mcpReqs.map((r) => mcpRequestBox(r, { agent: state.project.agents.find((a) => a.id === r.agentId), onDone: reload })));
+    }
+    const dKey = modReqs.map((r) => `${r.id}:${r.version}`).join(",");
+    if (dKey !== modReqKey) {
+      modReqKey = dKey;
+      modReqList.replaceChildren(...modReqs.map((r) => modRequestBox(r, { agent: state.project.agents.find((a) => a.id === r.agentId), onDone: reload })));
     }
     const wKey = workReqs.map((r) => r.id).join(",");
     if (wKey !== workReqKey) {
@@ -612,7 +633,8 @@ export async function workspaceView(root, projectId, route) {
       class: "tab", href: `#/p/${projectId}/${t.id}`,
       "aria-current": t.id === state.tab ? "page" : null,
     }, t.label, t.id === "brainstorm" && bsBadge
-      ? el("span", { class: "tab-badge", title: `${bsBadge} open ${bsBadge === 1 ? "question" : "questions"}` }, bsBadge) : null)));
+      ? el("span", { class: "tab-badge", title: `${bsBadge} open ${bsBadge === 1 ? "question" : "questions"}` }, bsBadge) : null)),
+      ...projectTabLinks(projectId, state.project, state.tab === "mod" ? `${state.mod.slug}.${state.mod.id}` : null));
     for (const [id, body] of Object.entries(bodies)) body.hidden = id !== state.tab;
     const panel = state.panel;
     panelTabs.replaceChildren(...[["details", "Details"], ["chat", "Chat"]].map(([id, label]) =>
@@ -732,6 +754,7 @@ export async function workspaceView(root, projectId, route) {
     if (r.tab !== "team" && state.tab === "team") state.panel = "chat"; // leaving Team: back to chat
     const enteringStats = r.tab === "stats" && state.tab !== "stats";
     state.tab = r.tab;
+    state.mod = r.mod || null;
     renderNeeds(); // the "N need you" label in the top bar appears only outside the board
     if (r.tab === "team" && r.agentId && r.agentId !== state.selected) {
       if (!state.project.agents.some((a) => a.id === r.agentId)) { renderTabs(); return; }
@@ -745,6 +768,7 @@ export async function workspaceView(root, projectId, route) {
     if (enteringStats) stats.load();
     if (r.tab === "memory") memory.enter(r.memoryId); else memory.destroy(); // the modal does not stay over another tab
     if (r.tab === "map") map.enter(r.mapKey); else map.destroy();
+    if (r.tab === "mod") modTab.show(r.mod); else modTab.hide();
     if (r.tab === "brainstorm") brainstorm.open(r.topicId);
     syncHash();
     if (!chatBox.hidden) scrollDown(true);
@@ -2240,6 +2264,8 @@ export async function workspaceView(root, projectId, route) {
     brainstorm.destroy();
     memory.destroy();
     map.destroy();
+    modTab.destroy();
+    modNeeds.destroy();
     window.removeEventListener("dragover", guardOver);
     window.removeEventListener("drop", guardDrop);
     window.removeEventListener("dragend", guardEnd);
@@ -2249,12 +2275,8 @@ export async function workspaceView(root, projectId, route) {
     explorer?.close();
     return () => {};
   }
-  // The project's stream. The server sends a ping every 15 s; if nothing comes for 45 s (a connection dead in silence:
-  // sleep, frozen tab, changed network) we reopen it and reload everything, otherwise the chat stays with "queued".
-  const STALE_MS = 45000;
-  let events = null;
-  let hadError = false;
-  let lastEvent = Date.now();
+  // The project's stream (sse.js: a ping every 15 s; silent for 45 s = reopened and everything reloaded, otherwise
+  // the chat stays with "queued").
   // resync: after a reconnect we may have lost events, we reload everything
   async function resync() {
     await reload();
@@ -2263,15 +2285,11 @@ export async function workspaceView(root, projectId, route) {
     await loadThread();
     syncLive();
   }
-  function connect() {
-    events?.close();
-    lastEvent = Date.now();
-    events = new EventSource(`/api/projects/${projectId}/events`);
-    events.onmessage = (msg) => {
-      lastEvent = Date.now();
-      let ev;
-      try { ev = JSON.parse(msg.data); } catch { return; }
-      if (ev.type === "ping") return;
+  const events = openStream(`/api/projects/${projectId}/events`, {
+    onResync: resync,
+    onEvent: (ev) => {
+      // the mods get the project's events too (hs.on); "appearance" reaches them from the app stream
+      if (ev.type !== "appearance") modsEvent(ev.type, ev.data);
       if (ev.type === "message" && ev.data.agentId === state.selected) addMessage(ev.data);
       if (ev.type === "files") loadFiles();
       // Brainstorm: the open topic reloads, for the others only the list (badge); it does not touch the rest of the page
@@ -2285,31 +2303,17 @@ export async function workspaceView(root, projectId, route) {
       // Run history: only on task changes (a new run, a status, attached files), not on every message
       if (ev.type === "task") runHistory?.refresh();
       scheduleReload();
-    };
-    events.onerror = () => { hadError = true; };
-    events.onopen = () => {
-      lastEvent = Date.now();
-      // after a reconnect (e.g. server restart, subscriber removed by the server) we reload everything
-      if (!hadError) return;
-      hadError = false;
-      resync();
-    };
-  }
-  // checkStream: a stream silent for too long = dead; we reopen it (onopen does the resync)
-  function checkStream() {
-    if (disposed || Date.now() - lastEvent < STALE_MS) return;
-    hadError = true;
-    connect();
-  }
-  connect();
-  const streamTimer = setInterval(checkStream, 10000);
-  // timers run rarely in hidden tabs: we also check when the tab comes back to the front / the network returns
-  const onVisible = () => { if (document.visibilityState === "visible") checkStream(); };
-  document.addEventListener("visibilitychange", onVisible);
-  window.addEventListener("online", checkStream);
+    },
+  });
+
+  // a mod loaded / reloaded / unloaded: its tabs come and go
+  const offMods = onPlacesChange(() => { if (!gone()) renderTabs(); });
 
   const cleanup = () => {
     disposed = true;
+    offMods();
+    modTab.destroy();
+    modNeeds.destroy();
     editor?.destroy();
     modal?.destroy();
     runHistory?.destroy();
@@ -2320,9 +2324,6 @@ export async function workspaceView(root, projectId, route) {
     window.removeEventListener("drop", guardDrop);
     window.removeEventListener("dragend", guardEnd);
     events.close();
-    clearInterval(streamTimer);
-    document.removeEventListener("visibilitychange", onVisible);
-    window.removeEventListener("online", checkStream);
     document.removeEventListener("pointerdown", closeMenus);
     document.removeEventListener("keydown", onShortcut);
     if (teamOutside) document.removeEventListener("click", teamOutside);
@@ -2337,6 +2338,7 @@ export async function workspaceView(root, projectId, route) {
   else brainstorm.refresh(0); // only for the badge
   if (state.tab === "memory") memory.enter(route.memoryId); // or directly on #/p/3/memory/5
   if (state.tab === "map") map.enter(route.mapKey); // or directly on #/p/3/map/overview
+  if (state.tab === "mod") modTab.show(route.mod); // or directly on a mod's tab
   return { cleanup, update };
 }
 

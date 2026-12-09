@@ -1,7 +1,7 @@
 // Tests for the pure logic of the Gallery (gallery-logic.js). Run: node --test scripts/jstest/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterPackages, sortPackages, describeSchedule, packageKey, galleryEntries, applySummary, nextVersion, warningLabel } from "../../internal/web/static/js/gallery-logic.js";
+import { filterPackages, sortPackages, describeSchedule, packageKey, galleryEntries, modCards, applySummary, nextVersion, warningLabel } from "../../internal/web/static/js/gallery-logic.js";
 
 const entries = [
   { repo: "ana/laravel-team", path: "", name: "Laravel API team", description: "A lead and two devs", author: "ana",
@@ -180,4 +180,35 @@ test("warningLabel names the field a share warning points at", () => {
   // an index the manifest does not have, or an unknown field: the raw field
   assert.equal(warningLabel("agents[5].background", m), "Agent 6 · background");
   assert.equal(warningLabel("something.else", null), "something.else");
+});
+
+const mods = [
+  { kind: "mod", repo: "zed/clock", path: "", name: "Clock", description: "A clock", author: "zed", slug: "clock",
+    places: ["sidebar"], permissions: ["data"], stars: 5 },
+  { kind: "mod", repo: "zed/tools", path: "mods/dice", name: "Dice", description: "Roll", author: "zed", slug: "dice",
+    places: ["command"], permissions: [], stars: 9 },
+];
+
+test("filterPackages keeps one type: packages by default, mods on request; no kind = package", () => {
+  const all = [...entries, ...mods];
+  assert.deepEqual(names(filterPackages(all, {})), names(entries));
+  assert.deepEqual(names(filterPackages(all, { type: "mod" })), ["Clock", "Dice"]);
+  assert.deepEqual(names(filterPackages(all, { type: "mod", q: "roll" })), ["Dice"]);
+  assert.deepEqual(names(filterPackages(all, { type: "mod", q: "sidebar" })), ["Clock"]);
+});
+
+test("galleryEntries leaves the mods out", () => {
+  assert.deepEqual(names(galleryEntries([...entries, ...mods], [])), names(entries));
+});
+
+test("modCards marks the mods installed from the same repo and folder", () => {
+  const installed = [
+    { slug: "clock", source: "github", repo: "zed/clock", path: "" },
+    { slug: "dice", source: "github", repo: "zed/tools", path: "other" }, // another folder of the repo
+    { slug: "x", source: "folder", repo: "", path: "" },
+  ];
+  const cards = modCards([...entries, ...mods], installed);
+  assert.deepEqual(names(cards), ["Clock", "Dice"]);
+  assert.equal(cards[0].installed.slug, "clock");
+  assert.equal(cards[1].installed, null);
 });

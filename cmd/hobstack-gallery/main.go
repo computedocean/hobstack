@@ -26,6 +26,13 @@ func main() {
 		HTTP:   &http.Client{Timeout: 30 * time.Second},
 		Log:    log.Printf,
 	}
+	// The last index: its mods are kept if the mod search fails this time.
+	var old pkgs.Index
+	haveOld := false
+	if data, err := os.ReadFile(*out); err == nil && json.Unmarshal(data, &old) == nil {
+		haveOld = true
+		b.PrevMods = old.Mods
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
 	idx, err := b.Build(ctx)
@@ -35,12 +42,9 @@ func main() {
 	}
 
 	// Write only when the packages changed (or there is no file yet), so the Action has nothing to commit otherwise.
-	var old pkgs.Index
-	if data, err := os.ReadFile(*out); err == nil {
-		if json.Unmarshal(data, &old) == nil && !pkgs.IndexChanged(old, idx) {
-			fmt.Printf("%d packages, unchanged\n", len(idx.Packages))
-			return
-		}
+	if haveOld && !pkgs.IndexChanged(old, idx) {
+		fmt.Printf("%d packages, %d mods, unchanged\n", len(idx.Packages), len(idx.Mods))
+		return
 	}
 	data, err := json.MarshalIndent(idx, "", "  ")
 	if err != nil {
@@ -49,5 +53,5 @@ func main() {
 	if err := os.WriteFile(*out, append(data, '\n'), 0o644); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("%d packages, written to %s\n", len(idx.Packages), *out)
+	fmt.Printf("%d packages, %d mods, written to %s\n", len(idx.Packages), len(idx.Mods), *out)
 }

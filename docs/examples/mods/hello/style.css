@@ -1,0 +1,7 @@
+/* the example mod's own CSS, added with hs.css("style.css") and removed when the mod unloads */
+.hello-tab { padding: 20px 24px; max-width: 900px; }
+.hello-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.hello-head h2 { margin: 0; font-size: 16px; }
+.hello-head .hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hello-log { margin: 0; padding: 12px 14px; border: var(--border-w, 1px) solid var(--line); border-radius: var(--radius-sm, 8px);
+  background: var(--deep); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; }

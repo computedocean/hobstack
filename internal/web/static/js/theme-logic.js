@@ -174,30 +174,36 @@ export function themeSlug(name) {
 }
 
 // themeJSONPath: which of an upload's relative paths is its theme.json: at the top, or under the one folder
-// that holds everything (the server strips that folder the same way); "" when there is none
-export function themeJSONPath(paths) {
+// that holds everything (the server strips that folder the same way); "" when there is none.
+// marker: the manifest's file name (mods use "mod.json").
+export function themeJSONPath(paths, marker = "theme.json") {
   const list = (paths || []).map((p) => String(p).replace(/\\/g, "/"));
-  if (list.includes("theme.json")) return "theme.json";
+  if (list.includes(marker)) return marker;
   const tops = new Set(list.map((p) => (p.indexOf("/") > 0 ? p.slice(0, p.indexOf("/")) : "")));
   if (tops.size !== 1 || tops.has("")) return "";
-  const p = [...tops][0] + "/theme.json";
+  const p = [...tops][0] + "/" + marker;
   return list.includes(p) ? p : "";
 }
 
 // importKind: what a picked or dropped set of files is, by its relative paths: one .zip = "zip", one bare .json =
 // "json" (a theme with colors only), several files holding a theme.json (picked inside the theme's folder, or a
 // dropped folder) = "files". Anything else is { kind: "", error } with the reason for the user.
-export function importKind(paths) {
+// marker "mod.json" reads the same for a mod (Settings > Mods): no "json" kind there, a mod is always a folder or a zip.
+export function importKind(paths, marker = "theme.json") {
+  const theme = marker === "theme.json";
+  const what = theme ? "theme" : marker.replace(/\.json$/, "");
   const list = (paths || []).map((p) => String(p).replace(/\\/g, "/"));
   if (!list.length) return { kind: "", error: "Nothing to import." };
   const zips = list.filter((p) => /\.zip$/i.test(p));
   if (zips.length) {
-    return list.length === 1 ? { kind: "zip" } : { kind: "", error: "Import one theme at a time: pick only its .zip." };
+    return list.length === 1 ? { kind: "zip" } : { kind: "", error: `Import one ${what} at a time: pick only its .zip.` };
   }
-  if (list.length === 1 && !list[0].includes("/") && /\.json$/i.test(list[0])) return { kind: "json" };
-  if (themeJSONPath(list)) return { kind: "files" };
-  if (list.filter((p) => /(^|\/)theme\.json$/.test(p)).length > 1) {
-    return { kind: "", error: "Import one theme at a time: these files hold more than one theme.json." };
+  if (theme && list.length === 1 && !list[0].includes("/") && /\.json$/i.test(list[0])) return { kind: "json" };
+  if (themeJSONPath(list, marker)) return { kind: "files" };
+  const re = new RegExp("(^|/)" + marker.replace(/\./g, "\\.") + "$");
+  if (list.filter((p) => re.test(p)).length > 1) {
+    return { kind: "", error: `Import one ${what} at a time: these files hold more than one ${marker}.` };
   }
-  return { kind: "", error: "That is not a theme: pick its .zip, its theme.json or the files of its folder (with theme.json)." };
+  if (theme) return { kind: "", error: "That is not a theme: pick its .zip, its theme.json or the files of its folder (with theme.json)." };
+  return { kind: "", error: `That is not a ${what}: pick its .zip or the files of its folder (with ${marker}), or drop the folder.` };
 }

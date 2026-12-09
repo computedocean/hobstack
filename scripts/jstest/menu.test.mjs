@@ -24,3 +24,9 @@ test("project pages and unknown routes light nothing", () => {
   assert.equal(menuSection("#/libraryx"), "");
   assert.equal(menuSection("#/newer"), "");
 });
+
+test("mod pages are the Mods section", () => {
+  assert.equal(menuSection("#/mod/hello.page"), "mods");
+  assert.equal(menuSection("#/mod/hello.page/x/y"), "mods");
+  assert.equal(menuSection("#/p/3/mod/hello.log"), "");
+});

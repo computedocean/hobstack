@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"hobstack/internal/events"
 	"hobstack/internal/mcp"
@@ -34,6 +36,7 @@ type env struct {
 	pickPath string // what the fake picker returns
 	pickErr  error
 	srv      *Server
+	modsDir  string // the mods store's folder, when a test sets one
 }
 
 func setup(t *testing.T) *env {
@@ -486,5 +489,45 @@ func TestProjectNotRunningForUnclaimableTasks(t *testing.T) {
 	e.st.CreateTask(&ready)
 	if d := e.detail(t, p.ID); d.Status != "Running" {
 		t.Fatalf("with a ready task, status %q", d.Status)
+	}
+}
+
+func TestAppEventsStream(t *testing.T) {
+	e := setup(t)
+	res, err := http.Get(e.ts.URL + "/api/events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if ct := res.Header.Get("Content-Type"); ct != "text/event-stream" {
+		t.Fatalf("content type = %q", ct)
+	}
+	// the stream sends ": connected" first, so the subscription is in place after it
+	rd := bufio.NewReader(res.Body)
+	if line, err := rd.ReadString('\n'); err != nil || !strings.HasPrefix(line, ": connected") {
+		t.Fatalf("first line = %q (%v)", line, err)
+	}
+	e.srv.hub.PublishApp("mods", map[string]int{"n": 1})
+
+	found := make(chan string, 1)
+	go func() {
+		for {
+			line, err := rd.ReadString('\n')
+			if err != nil {
+				return
+			}
+			if strings.HasPrefix(line, "data: ") {
+				found <- line
+				return
+			}
+		}
+	}()
+	select {
+	case line := <-found:
+		if !strings.Contains(line, `"type":"mods"`) {
+			t.Fatalf("event = %s", line)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no mods event on /api/events")
 	}
 }

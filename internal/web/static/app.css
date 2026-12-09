@@ -1198,6 +1198,7 @@ input.np-name { font-size: 20px; font-weight: 650; padding: 13px 16px; }
 .lib-head-main { min-width: 0; }
 .lib-titles { display: flex; gap: 24px; flex-wrap: wrap; }
 .lib-title { font-size: 38px; font-weight: 700; letter-spacing: -.02em; color: var(--dim); text-decoration: none; line-height: 1.15; }
+button.lib-title { background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; }
 .lib-title:hover { color: var(--muted); }
 .lib-title.active { color: var(--text); }
 .lib-sub { margin: 6px 0 0; color: var(--muted); font-size: 16px; }
@@ -2434,6 +2435,9 @@ body.has-rail .page, body.has-rail .ws-main { padding-left: 64px; }
 .gal-link { color: inherit; text-decoration: none; outline: none; }
 .gal-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .gal-card button { position: relative; z-index: 1; }
+.gal-mod { cursor: default; }
+.gal-mod-shot { width: 100%; max-height: 160px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.label-tag.risky { background: rgba(255, 190, 90, .14); color: var(--amber); }
 .gal-card-top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .gal-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
 .gal-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -2601,3 +2605,70 @@ textarea.sh-readme { font: 12.5px/1.55 var(--mono); min-height: 360px; }
 .fb-text { width: 100%; min-height: 140px; resize: vertical; font: inherit; }
 .fb-actions { align-items: center; }
 .fb-gap { flex: 1; }
+
+/* ---------- mods (mods.js) ----------
+   A mod draws into a .mod-place / .mod-block box with plain DOM; a render that throws leaves a .mod-error with Reload. */
+.mod-error { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 12px; padding: 10px 12px;
+  border: var(--border-w) solid var(--red); border-radius: var(--radius-sm);
+  background: var(--red-bg); color: var(--soft); font-size: 13px; }
+.mod-error strong { color: var(--text); }
+.mod-error span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mod-block { min-width: 0; }
+.mod-place { min-width: 0; }
+.mod-tab-body .empty, .mod-page .empty { margin: 40px auto; }
+.mod-task-tabs { display: contents; } /* its buttons are tabs of .modal-tabs */
+.mod-needs { display: grid; gap: 10px; }
+.mod-needs:not(:has(> :not([hidden]))) { display: none; } /* empty, or every card says it has nothing */
+.mod-task-panes:not(:has(> :not([hidden]))) { display: none; } /* no extra gap in the modal grid while no mod tab is open */
+.mod-link { color: var(--teal); text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
+.mod-subnav { display: flex; gap: 2px; margin-bottom: 16px; }
+.mod-subnav[hidden] { display: none; }
+.mod-subnav .tab { padding: 7px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 500; font-size: 14px; }
+.mod-subnav .tab:hover, .mod-subnav .tab[aria-current="page"] { color: var(--text); background: var(--card); }
+/* a top bar with no team (outside a project) whose only content is the hidden Mods slot takes no room */
+.tb-team:not(:has(> :not([hidden]))) { display: none; }
+/* the "Mods" button with nav top: the blocks open in a panel under it */
+.mod-side { position: relative; display: flex; align-items: center; }
+.mod-side[hidden] { display: none; }
+.mod-side-panel { display: none; position: absolute; right: 0; top: calc(100% + 8px); z-index: 25; width: 320px; max-height: 70vh;
+  overflow: auto; flex-direction: column; gap: 12px; padding: 12px; background: var(--col); border: 1px solid var(--line-2);
+  border-radius: calc(var(--radius) + 2px); box-shadow: var(--shadow, 0 12px 34px rgba(0, 0, 0, .45)); }
+.mod-side.open .mod-side-panel { display: flex; }
+/* ?mods=off: the bar sits above the ?theme=default one when both show */
+.theme-default-bar + .mods-off-bar { bottom: 68px; }
+.mods-off-bar a { color: var(--amber); font-weight: 600; }
+
+/* Settings > Mods (mods-settings.js) and the install screen (mods-install.js) */
+.mods-section.ap-dropping { outline: 2px dashed var(--amber); outline-offset: 4px; background-color: var(--amber-bg); }
+.mods-url { width: 300px; max-width: 100%; }
+.mod-row { display: flex; align-items: flex-start; gap: 14px; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); min-width: 0; }
+.mod-row:first-child { border-top: 0; }
+.mod-row.off .mod-row-title strong { color: var(--muted); }
+.mod-preview { flex: none; width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: var(--deep); border: 1px solid var(--line); }
+.mod-initial { display: grid; place-items: center; font-weight: 700; font-size: 20px; color: var(--soft); }
+.mod-row-main { flex: 1 1 auto; display: grid; gap: 4px; min-width: 0; }
+.mod-row-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.mod-row-title strong { font-weight: 600; }
+.mod-row-main > .hint { overflow-wrap: anywhere; }
+.mod-row-desc { font-size: 13.5px; color: var(--soft); overflow-wrap: anywhere; }
+.mod-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.mod-row-error { margin: 2px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--red-bg); color: var(--red); font-size: 13px; overflow-wrap: anywhere; }
+.mod-row-error pre { margin: 4px 0 0; max-height: 140px; overflow: auto; white-space: pre-wrap; font: 12px var(--mono); color: var(--text); }
+.mod-row-warn { color: var(--amber); }
+.mod-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.mod-row-switch { flex: none; padding-top: 4px; }
+.mod-settings { display: grid; gap: 10px; margin-top: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--deep); }
+.mod-set-row { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); align-items: center; gap: 12px; }
+.mod-set-row label { display: flex; align-items: center; gap: 6px; font-size: 13.5px; overflow-wrap: anywhere; }
+.mod-set-row input[type="text"], .mod-set-row input[type="password"], .mod-set-row input[type="number"], .mod-set-row select { flex: 1; min-width: 0; }
+.mods-install .mi-meta, .mods-install .mi-desc { margin: -8px 0 0; }
+.mods-install .mi-desc { margin: 0; color: var(--soft); overflow-wrap: anywhere; }
+.mi-perms { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.skill-file.mi-main .skill-file-path { font-weight: 600; }
+.mi-readme { border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; background: var(--deep); }
+.mi-readme summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--soft); }
+.mi-readme .mdoc { max-height: 320px; overflow: auto; margin-top: 8px; }
+@media (max-width: 760px) {
+  .mod-set-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .mod-row { flex-wrap: wrap; }
+}

@@ -4,7 +4,9 @@ import { run } from "./library.js";
 import { renderDoc } from "./md-doc.js";
 import { cachedProjects, loadProjects, projectsStale } from "./project-cache.js";
 import { fold } from "./omnibox-logic.js";
-import { galleryEntries, filterPackages, sortPackages, describeSchedule, packageKey } from "./gallery-logic.js";
+import { galleryEntries, modCards, filterPackages, sortPackages, describeSchedule, packageKey } from "./gallery-logic.js";
+import { permissionLabel, permissionShort, riskyPermission } from "./mods-logic.js";
+import { openInstallScreen, placesText } from "./mods-install.js";
 
 // The Gallery: community packages (teams and workflows) from the gallery index, plus the packages installed here.
 // #/gallery lists them; #/gallery/<owner>/<repo>[/<path>] is a package of the index (browsing installs nothing);
@@ -17,7 +19,7 @@ const RISKY = ["packages", "web"]; // tools the apply page flags (pkgs.flaggedTo
 const ALWAYS_TOOLS = ["write", "shell"]; // every agent has them (store.AlwaysTools): not shown as tags
 
 // view state kept while the app runs (back from a package keeps the filter and the search)
-const state = { filter: "all", sort: "popular", q: "" };
+const state = { tab: "packages", filter: "all", sort: "popular", q: "" };
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -41,20 +43,36 @@ function ago(iso) {
 
 // ---------- the list ----------
 
-export async function galleryView(root) {
-  const [gallery, installed, info] = await Promise.all([
+export async function galleryView(root, tab) {
+  state.tab = tab === "mods" ? "mods" : "packages"; // the address decides: #/gallery?tab=mods
+  const [gallery, installed, info, installedMods] = await Promise.all([
     api("/api/gallery").catch((err) => ({ failed: err.message })),
     api("/api/packages").catch(() => []),
     api("/api/info").catch(() => ({})),
+    api("/api/mods").then((r) => r.mods || []).catch(() => []),
   ]);
   let entries = galleryEntries(gallery.index?.packages || [], installed);
   const body = el("div", { class: "page lib-page gal-page" });
 
   const search = el("input", {
-    type: "search", class: "search", placeholder: "Search packages…", "aria-label": "Search packages", value: state.q,
+    type: "search", class: "search", "aria-label": "Search the gallery", value: state.q,
     oninput: () => { state.q = search.value; draw(); },
   });
   root.append(topbar("gallery", el("span", { class: "grow" }), search), body);
+
+  // the tab is kept in the address (replaceState, like the tabs of Instructions)
+  function setTab(id) {
+    state.tab = id;
+    history.replaceState(null, "", id === "mods" ? "#/gallery?tab=mods" : "#/gallery");
+    draw();
+  }
+
+  async function reloadMods() {
+    const fresh = await api("/api/mods").then((r) => r.mods || []).catch(() => null);
+    if (!fresh) return;
+    installedMods.splice(0, installedMods.length, ...fresh);
+    draw();
+  }
 
   async function reload() {
     const fresh = await api("/api/packages").catch(() => null);
@@ -74,7 +92,37 @@ export async function galleryView(root) {
     return null;
   }
 
+  function tabs() {
+    return el("div", { class: "lib-titles", role: "tablist", "aria-label": "Gallery" },
+      [["packages", "Packages"], ["mods", "Mods"]].map(([id, label]) => el("button", {
+        type: "button", role: "tab", class: "lib-title" + (id === state.tab ? " active" : ""),
+        "aria-selected": id === state.tab ? "true" : "false", onclick: () => setTab(id),
+      }, label)));
+  }
+
+  function drawMods() {
+    search.placeholder = "Search mods…";
+    const cards = modCards(gallery.index?.mods || [], installedMods);
+    const shown = sortPackages(filterPackages(cards, { q: state.q, type: "mod" }), state.sort);
+    const sortSel = el("select", { class: "gal-sort", "aria-label": "Sort", value: state.sort,
+      onchange: () => { state.sort = sortSel.value; draw(); } },
+    SORTS.map(([id, label]) => el("option", { value: id }, label)));
+    const head = el("div", { class: "lib-head" },
+      el("div", { class: "lib-head-main" }, tabs(),
+        el("p", { class: "lib-sub" }, `Mods add features to HobStack's own pages. ${plural(cards.length, "mod", "mods")}. ` +
+          "You review what a mod does and asks for before it is installed.")),
+      el("div", { class: "gal-controls" }, sortSel));
+    body.replaceChildren(...[head, statusLine(),
+      shown.length ? el("div", { class: "gal-grid" }, shown.map((e) => modCard(e, reloadMods)))
+        : el("div", { class: "empty-state" },
+          el("h2", {}, cards.length ? "No mod matches" : "No mods in the gallery yet"),
+          el("p", {}, cards.length ? "Try another search." : "Mods installed from a link or a folder are in Settings > Mods."))]
+      .filter(Boolean));
+  }
+
   function draw() {
+    if (state.tab === "mods") return drawMods();
+    search.placeholder = "Search packages…";
     const ids = new Set(entries.filter((e) => e.installed.length).map(packageKey));
     const shown = sortPackages(filterPackages(entries, {
       q: state.q, kind: state.filter === "mine" ? "all" : state.filter, installedIds: ids, onlyInstalled: state.filter === "mine",
@@ -86,7 +134,7 @@ export async function galleryView(root) {
 
     const head = el("div", { class: "lib-head" },
       el("div", { class: "lib-head-main" },
-        el("div", { class: "lib-titles" }, el("span", { class: "lib-title active" }, "Gallery")),
+        tabs(),
         el("p", { class: "lib-sub" }, `Teams and workflows shared by the community. ${plural(total, "package", "packages")}` +
           (ids.size ? ` · ${ids.size} installed` : ""))),
       el("div", { class: "gal-controls" },
@@ -192,6 +240,46 @@ function card(e, withRemove, onRemoved) {
       counts ? el("span", { class: "muted" }, counts) : null,
       e.commit ? el("span", { class: "gal-stars", title: "GitHub stars" }, "★ " + (e.stars || 0)) : null,
       remove));
+}
+
+// modCard: one mod of the index. The card is not a link (no mod page in v1: the install screen is the detail view).
+// Everything comes from a stranger: only through el() / textContent.
+function modCard(e, onInstalled) {
+  let action;
+  if (e.installed) {
+    action = el("span", { class: "label-tag default" }, "Installed");
+  } else {
+    action = el("button", { type: "button", class: "btn small primary" }, "Install");
+    action.addEventListener("click", async () => {
+      let staged;
+      // the address of the repo (and folder): the server pins it to the newest commit of that folder
+      const url = e.repo + (e.path ? "/" + e.path : "");
+      if (!(await run(action, "Loading…", async () => { staged = await api("/api/mods", { method: "POST", body: { url } }); }))) return;
+      openInstallScreen(staged, {
+        onInstall: async (token) => {
+          const v = await api("/api/mods/install", { method: "POST", body: { token } });
+          toast(`${v.name} installed`, "ok");
+          onInstalled();
+        },
+      });
+    });
+  }
+  const perms = e.permissions || [];
+  return el("div", { class: "gal-card gal-mod" },
+    e.preview ? el("img", { class: "gal-mod-shot", src: e.preview, alt: `${e.name} preview`, loading: "lazy", referrerpolicy: "no-referrer" }) : null,
+    el("span", { class: "gal-card-top" },
+      el("span", { class: "gal-name" }, e.name),
+      el("span", { class: "lib-ver" }, e.version ? "v" + e.version : "")),
+    el("span", { class: "gal-tags", "aria-label": "Where it appears" },
+      (e.places || []).map((p) => el("span", { class: "label-tag" }, placesText([p])))),
+    perms.length ? el("span", { class: "gal-tags", "aria-label": "Permissions" },
+      perms.map((p) => el("span", { class: "label-tag" + (riskyPermission(p) ? " risky" : ""), title: permissionLabel(p, e) }, permissionShort(p)))) : null,
+    e.description ? el("span", { class: "gal-desc" }, e.description) : null,
+    el("span", { class: "gal-foot" },
+      e.author ? el("span", { class: "lib-by" }, avatar(e.author, "worker", 22), el("span", {}, e.author)) : null,
+      el("span", { class: "grow" }),
+      el("span", { class: "gal-stars", title: "GitHub stars" }, "★ " + (e.stars || 0)),
+      action));
 }
 
 // removePackages deletes installed packages (all the versions of one source); projects keep what was applied.

@@ -25,6 +25,8 @@ import { placeTip, maybeShowIntro } from "./onboarding.js";
 import { maybeAskFeedback } from "./feedback.js";
 import { applyCached, loadAppearance, migrateLocalThemes, defaultForced, setAppearance, clearCache } from "./theme.js";
 import { withoutThemeParam } from "./theme-logic.js";
+import { startMods, modsEvent, modsResync, modPageView, modTitle, onPlacesChange } from "./mods.js";
+import { openStream } from "./sse.js";
 
 // The appearance (theme + layout): the cached copy at once (index.html already put its attributes on <html>), then
 // the server's. ?theme=default shows the Default look for this load; in the hash it would break the routes, so
@@ -112,10 +114,12 @@ const routes = [
   { pattern: /^#\/library\/(tools|skills|mcp)$/, view: (root, m) => libraryView(root, m[1]) },
   { pattern: /^#\/library\/item\/(\d+)(?:\?tab=(\w+))?$/, view: (root, m) => libraryItemView(root, Number(m[1]), m[2]) },
   { pattern: /^#\/library\/?$/, view: () => { location.hash = "#/library/tools"; } },
-  { pattern: /^#\/gallery\/?$/, view: (root) => galleryView(root) },
+  { pattern: /^#\/gallery\/?(?:\?tab=(\w+))?$/, view: (root, m) => galleryView(root, m[1]) },
   { pattern: /^#\/gallery\/installed\/(\d+)$/, view: (root, m) => installedPackageView(root, Number(m[1])) },
   // a package of the gallery index, by its source: #/gallery/<owner>/<repo>[/<folder>]
   { pattern: /^#\/gallery\/([\w.-]+)\/([\w.-]+)(?:\/(.+))?$/, view: (root, m) => galleryPackageView(root, `${m[1]}/${m[2]}`, m[3] ? safeDecode(m[3]) : "") },
+  // a mod's own page: #/mod/<slug>.<id>[/rest] (mods.js)
+  { pattern: /^#\/mod\/([a-z0-9-]+)\.([^/.]+)(?:\/(.*))?$/, view: (root, m) => modPageView(root, { slug: m[1], id: m[2], rest: m[3] || "" }) },
   { pattern: /^#\/settings(?:\/(\w+))?\/?$/, view: (root, m) => settingsView(root, m[1]) },
   { pattern: /^#\/new$/, view: (root) => newProjectView(root) },
   { pattern: /^#\/p\/(\d+)\/edit(?:\?tab=(\w+))?$/, view: (root, m) => projectFormView(root, Number(m[1]), m[2]) },
@@ -151,6 +155,7 @@ async function route() {
   if (key && current && current.key === key && current.update) {
     current.update(m);
     placeTip(document.getElementById("view").lastElementChild, hash); // the section's tip (a project's sections share the box)
+    modsEvent("route", { route: hash });
     return;
   }
 
@@ -187,6 +192,8 @@ async function route() {
     const res = await r.view(box, m);
     reveal();
     if (my === seq) { placeTip(box, hash); claudeChecked.then(() => { maybeShowIntro(); maybeAskFeedback(); }); } // the page's first-visit tip; the intro on the first start; the weekly feedback popup
+    if (my === seq) modsEvent("route", { route: hash });
+    firstRouteDone();
     const cleanup = typeof res === "function" ? res : res?.cleanup;
     if (my !== seq) {
       if (cleanup) cleanup(); // the route changed in the meantime: we clean up immediately
@@ -200,7 +207,25 @@ async function route() {
   } catch (err) {
     reveal();
     toast(err.message);
+    firstRouteDone();
   }
+}
+
+// firstRouteDone: after the first page is drawn, the app-level stream opens and the mods load (they never hold up
+// the first page). The app stream carries the changes of the mods, the appearance and the project list.
+let booted = false;
+function firstRouteDone() {
+  if (booted) return;
+  booted = true;
+  openStream("/api/events", {
+    onEvent: (ev) => {
+      if (ev.type === "appearance") loadAppearance();
+      modsEvent(ev.type, ev.data);
+    },
+    onResync: () => { loadAppearance(); modsResync(); },
+  });
+  startMods();
+  onPlacesChange(() => updateTitle(location.hash || "#/")); // a mod's tab / page gets its title once the mod loads
 }
 
 // routeLoading: the thin progress bar on top, only if the new page is late by more than 120 ms
@@ -241,6 +266,8 @@ function sectionOf(hash) {
   if (hash.startsWith("#/library")) return "Library";
   if (hash.startsWith("#/gallery")) return "Gallery";
   if (hash.startsWith("#/settings")) return "Settings";
+  const page = hash.match(/^#\/mod\/([a-z0-9-]+)\.([^/.]+)/);
+  if (page) return modTitle("page", page[1], page[2]) || "Mods";
   if (hash === "#/new") return "New project";
   const m = hash.match(/^#\/p\/\d+(\/.*)?$/);
   if (!m) return "";
@@ -248,7 +275,9 @@ function sectionOf(hash) {
   if (/^\/agents\/new/.test(m[1] || "")) return "New agent";
   if (/^\/apply\//.test(m[1] || "")) return "Use a package";
   if (/^\/share$/.test(m[1] || "")) return "Share as template";
-  const tab = parseWorkspaceRoute(m[1]).tab;
+  const wr = parseWorkspaceRoute(m[1]);
+  if (wr.tab === "mod") return modTitle("project-tab", wr.mod.slug, wr.mod.id) || "Mod";
+  const tab = wr.tab;
   return tab.charAt(0).toUpperCase() + tab.slice(1);
 }
 

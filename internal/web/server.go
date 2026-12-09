@@ -31,6 +31,7 @@ import (
 	"hobstack/internal/mcpauth"
 	"hobstack/internal/mcpregistry"
 	"hobstack/internal/models"
+	"hobstack/internal/mods"
 	"hobstack/internal/pkgs"
 	"hobstack/internal/runner"
 	wizard "hobstack/internal/setup" // alias: in package web, "setup" is the helper from the tests
@@ -109,6 +110,14 @@ type Server struct {
 	findGH   func() string  // tests: where gh is ("" = not installed); nil = pkgs.FindGH
 	newGH    func() pkgs.GH // tests inject a fake gh; nil = the real one (pkgs.NewGH(pkgs.FindGH()))
 	homeWarn sync.Once      // the share scan logs once that the home folder is unknown
+
+	// mods (SetMods); nil = the mods routes answer 503 and /mods/ serves nothing
+	mods      *mods.Store
+	modStages modStages // where each staged mod came from (in memory, 30 min)
+	// modLookup resolves a host name for a mod's fetch (tests give a fake one); modNotifier sends a mod's
+	// notification (SetModNotifier; nil = 503)
+	modLookup   func(ctx context.Context, host string) ([]string, error)
+	modNotifier func(title, body string, projectID int64)
 }
 
 func New(st *store.Store, tm *team.Team, runs *runner.Manager, hub *events.Hub, mcpHandler http.Handler,
@@ -116,7 +125,8 @@ func New(st *store.Store, tm *team.Team, runs *runner.Manager, hub *events.Hub, 
 	s := &Server{st: st, team: tm, runs: runs, hub: hub, mcp: mcpHandler, dirs: dirs, pick: pick, canPick: canPick,
 		codeCache: codefiles.NewCache(30 * time.Second),
 		registry:  mcpregistry.NewClient(), home: os.UserHomeDir,
-		skills: skillsrc.NewRemote(), preps: newPreparations(), now: time.Now, clip: clipfiles.Paths}
+		skills: skillsrc.NewRemote(), preps: newPreparations(), now: time.Now, clip: clipfiles.Paths,
+		modLookup: net.DefaultResolver.LookupHost}
 	if tm != nil {
 		// a leader's install_mcp at the user's request from chat: the same path as Library > MCP > Add server
 		tm.SetMCPInstaller(s.installForAgent)
@@ -145,6 +155,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /", http.FileServerFS(static))
 	mux.HandleFunc("GET /themes/{slug}/{file...}", s.themeFile) // wins over the static files: built-in themes are served by the store
 	s.themeRoutes(mux)
+	s.modRoutes(mux) // also GET /mods/{slug}/{rev}/{file...}, which wins over the static files
+	s.modHostRoutes(mux)
 	mux.HandleFunc("GET /api/info", s.info)
 	mux.HandleFunc("GET /api/update", s.getUpdate)
 	mux.HandleFunc("POST /api/update/check", s.checkUpdate)
@@ -183,6 +195,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/projects/{id}/stop", s.stopProject)
 	mux.HandleFunc("POST /api/projects/{id}/resume", s.resumeProject)
 	mux.HandleFunc("GET /api/projects/{id}/events", s.projectEvents)
+	mux.HandleFunc("GET /api/events", s.appEvents)
 	mux.HandleFunc("POST /api/projects/{id}/open", s.openProject)
 	mux.HandleFunc("GET /api/projects/{id}/stats", s.getProjectStats)
 	mux.HandleFunc("GET /api/projects/{id}/memory", s.listMemory)

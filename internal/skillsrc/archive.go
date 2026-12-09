@@ -68,7 +68,7 @@ func (r *Remote) Fetch(ctx context.Context, repo, sha, skillID, destDir string) 
 	if !ValidSkillID(skillID) {
 		return "", fmt.Errorf("invalid skill id %q", skillID)
 	}
-	return r.fetch(ctx, repo, sha, skillID, destDir, func(skillMDs map[string][]byte) (string, error) {
+	return r.fetch(ctx, repo, sha, skillID, destDir, skillMarker, func(skillMDs map[string][]byte) (string, error) {
 		dir, ok := pickFolder(skillMDs, repo, skillID)
 		if !ok {
 			return "", errorf(ErrNotFound, "Couldn't find the skill %s in %s.", skillID, repo)
@@ -88,9 +88,35 @@ func (r *Remote) FetchPath(ctx context.Context, repo, sha, dir, destDir string) 
 	if dir == "" {
 		_, name, _ = strings.Cut(repo, "/")
 	}
-	_, err := r.fetch(ctx, repo, sha, name, destDir, func(skillMDs map[string][]byte) (string, error) {
+	_, err := r.fetch(ctx, repo, sha, name, destDir, skillMarker, func(skillMDs map[string][]byte) (string, error) {
 		if _, ok := skillMDs[dir]; !ok {
 			return "", errorf(ErrNotFound, "The skill moved or was removed in %s.", repo)
+		}
+		return dir, nil
+	})
+	return err
+}
+
+// skillMarker is the file that makes a folder a skill; a mod folder has mod.json instead.
+const skillMarker = "SKILL.md"
+
+// FetchFolder downloads tar.gz/<sha> and writes the files of the folder dir (its path in the repo, "" = root)
+// into destDir. The folder must contain the marker file (SKILL.md for skills, mod.json for mods); without it:
+// ErrNotFound. The limits are the Library's (200 files / 10 MB), the caller applies its own too.
+func (r *Remote) FetchFolder(ctx context.Context, repo, sha, dir, marker, destDir string) error {
+	if !ValidRepoPath(dir) {
+		return fmt.Errorf("invalid path %q", dir)
+	}
+	if marker == "" || strings.ContainsAny(marker, "/\\") {
+		return fmt.Errorf("invalid marker %q", marker)
+	}
+	name := path.Base(dir)
+	if dir == "" {
+		_, name, _ = strings.Cut(repo, "/")
+	}
+	_, err := r.fetch(ctx, repo, sha, name, destDir, marker, func(markers map[string][]byte) (string, error) {
+		if _, ok := markers[dir]; !ok {
+			return "", errorf(ErrNotFound, "Couldn't find %s in %s of %s.", marker, dir, repo)
 		}
 		return dir, nil
 	})
@@ -113,9 +139,9 @@ func ValidRepoPath(p string) bool {
 	return true
 }
 
-// fetch downloads the archive and writes into destDir the files of the folder chosen by pick (from the folders with SKILL.md);
-// name appears in the messages about limits.
-func (r *Remote) fetch(ctx context.Context, repo, sha, name, destDir string, pick func(map[string][]byte) (string, error)) (string, error) {
+// fetch downloads the archive and writes into destDir the files of the folder chosen by pick (from the folders with
+// the marker file); name appears in the messages about limits.
+func (r *Remote) fetch(ctx context.Context, repo, sha, name, destDir, marker string, pick func(map[string][]byte) (string, error)) (string, error) {
 	if !ValidRepo(repo) {
 		return "", fmt.Errorf("invalid repository %q", repo)
 	}
@@ -137,12 +163,16 @@ func (r *Remote) fetch(ctx context.Context, repo, sha, name, destDir string, pic
 		os.Remove(spool.Name())
 	}()
 
-	// pass 1: the files (sizes only) and the contents of the SKILL.md files
+	// pass 1: the files (sizes only) and the contents of the marker files
+	noun := "skill"
+	if marker != skillMarker {
+		noun = "folder"
+	}
 	files := map[string]archiveFile{}
-	skillMDs := map[string][]byte{} // folder -> SKILL.md
+	skillMDs := map[string][]byte{} // folder -> marker file
 	err = walkArchive(ctx, spool, func(rel string, h *tar.Header, body io.Reader) error {
 		files[rel] = archiveFile{size: h.Size, exec: h.Mode&0o111 != 0}
-		if path.Base(rel) == "SKILL.md" {
+		if path.Base(rel) == marker {
 			// the start of the file is enough for the frontmatter
 			data, err := io.ReadAll(io.LimitReader(body, maxSkillMD))
 			if err != nil {
@@ -175,10 +205,10 @@ func (r *Remote) fetch(ctx context.Context, repo, sha, name, destDir string, pic
 		}
 	}
 	if n > maxFiles {
-		return "", errorf(ErrTooLarge, "The skill %s has more than %d files.", name, maxFiles)
+		return "", errorf(ErrTooLarge, "The %s %s has more than %d files.", noun, name, maxFiles)
 	}
 	if total > maxBytes {
-		return "", errorf(ErrTooLarge, "The skill %s is larger than %d MB.", name, maxBytes>>20)
+		return "", errorf(ErrTooLarge, "The %s %s is larger than %d MB.", noun, name, maxBytes>>20)
 	}
 
 	// pass 2: only the chosen folder's files, directly into destDir
