@@ -1,4 +1,5 @@
-// Funny names proposed for new agents (source: docs/ideas/agent-names.csv).
+// Funny names proposed for new agents (source: docs/ideas/agent-names.csv). The same list is in
+// internal/agentnames/names.txt (the wizard's analyst picks from it); a Go test keeps the two equal.
 // All have at most 40 characters (the agent name limit) and none is "You".
 export const AGENT_NAMES = [
   "Sir Commits-a-Lot",

@@ -542,7 +542,9 @@ container queries: below 1080 px of width, e.g. with the agent drawer open, the 
 full" and the label "Not in turn" on the entries left out. Verified with claude
 2.1.332: the lead saved a decision from chat by itself, and a new session answered from the index.
 Done (funny names for new agents): static/js/agent-names.js (AGENT_NAMES, 159 names from docs/ideas/agent-names.csv,
-max 40 characters, no "You"; randomAgentName(taken, avoid) picks a free one, otherwise "New agent N"). The New agent page comes with the
+max 40 characters, no "You"; randomAgentName(taken, avoid) picks a free one, otherwise "New agent N"). The wizard (new project and per folder) offers the analyst
+20 random free names from the same list (internal/agentnames, names.txt kept equal to agent-names.js by a test; Session.names, the line
+"Names to use for the new agents" in the turn) and its rule says to use them as written. The New agent page comes with the
 proposed name and the 🎲 dice in the field (another name; it does not count as touched, so the AI draft can replace it); the new agent on the canvas also takes a name from the list.
 Done (agents' context, spec in docs/superpowers/specs/2026-11-28-hobstack-agent-context-design.md): migration 044,
 projects.task_sessions + context_limit (Instructions > General "Agent sessions": a new Claude session per task, auto-clear over N

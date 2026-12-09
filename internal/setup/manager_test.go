@@ -518,3 +518,26 @@ func TestPackageChatColdStart(t *testing.T) {
 		t.Fatalf("second chat should resume: %v\n%s", next.Args, next.Prompt)
 	}
 }
+
+// the analyst gets funny names to pick from; in folder mode none of the existing names
+func TestTurnOffersNames(t *testing.T) {
+	m, f := newTest(t)
+	m.Start(nil, "a notes app", "sonnet")
+	_, list, ok := strings.Cut(f.specs[0].Prompt, "Names to use for the new agents: ")
+	if !ok || len(strings.Split(list, "; ")) != offeredNames {
+		t.Fatalf("turn: %q", f.specs[0].Prompt)
+	}
+	in, _, _ := folderInput(t)
+	m.StartFolder(in, "", "sonnet")
+	_, list, ok = strings.Cut(f.specs[1].Prompt, "Names to use for the new agents: ")
+	if !ok {
+		t.Fatalf("folder turn: %q", f.specs[1].Prompt)
+	}
+	for _, n := range strings.Split(list, "; ") {
+		for _, a := range in.Team {
+			if strings.EqualFold(n, a.Name) {
+				t.Fatalf("offered an existing name: %s", n)
+			}
+		}
+	}
+}

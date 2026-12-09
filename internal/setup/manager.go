@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"hobstack/internal/agentnames"
 	"hobstack/internal/mcp"
 	"hobstack/internal/models"
 	"hobstack/internal/prompt"
@@ -97,6 +98,7 @@ type Session struct {
 	hidden  bool     // hidden from the list (Dismiss or project created from it)
 
 	existing    []string // folder mode: the names of the agents that already exist
+	names       []string // funny names offered to the analyst (agentnames.Pick), fixed for the session
 	brief       string   // folder mode: the project and the team, for the analyst's message
 	projectName string   // folder mode: fills in the missing name from the proposal
 }
@@ -169,7 +171,8 @@ func (m *Manager) StartAs(acct Account, workdirs []string, description, model st
 	m.cleanupOld()
 	s := &Session{ID: randomHex(8), RunID: runner.NewID(), Title: titleFor(dirs, description),
 		Workdirs: dirs, Description: description, Model: model, AccountID: acct.ID,
-		Status: StatusRunning, CreatedAt: time.Now(), token: randomHex(16), Chat: []ChatMessage{}, env: acct.Env}
+		Status: StatusRunning, CreatedAt: time.Now(), token: randomHex(16), Chat: []ChatMessage{}, env: acct.Env,
+		names: agentnames.Pick(offeredNames, nil)}
 	if err := m.placeIn(s, dirs); err != nil {
 		return Session{}, err
 	}
@@ -309,7 +312,8 @@ func (m *Manager) StartFolder(in FolderInput, description, model string) (Sessio
 		Workdirs: []string{dir}, Description: description, Model: model,
 		ProjectID: in.Project.ID, FolderID: in.Folder.ID,
 		Status: StatusRunning, CreatedAt: time.Now(), token: randomHex(16), Chat: []ChatMessage{},
-		existing: existing, brief: folderBrief(in), projectName: in.Project.Name, cwd: dir, env: in.Env}
+		existing: existing, brief: folderBrief(in), projectName: in.Project.Name, cwd: dir, env: in.Env,
+		names: agentnames.Pick(offeredNames, existing)}
 	for _, f := range in.Project.Folders {
 		if filepath.Clean(f.Path) != dir {
 			s.addDirs = append(s.addDirs, f.Path) // the other folders: read-only

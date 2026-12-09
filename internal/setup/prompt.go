@@ -23,7 +23,8 @@ Rules:
 - If a folder has a CLAUDE.md, read it first and base that folder's context on it (and the shared context, if there is a single folder).
 - Tools: you may propose only write (writes files), shell (runs commands: tests, builds, scripts) and git. Give write and shell to agents that write or test code, so they can run the tests and the build; leave shell off for agents that only plan, coordinate, write documents or review without running anything. The user adds web themselves if they want.
 - Effort (optional): leave it empty for most agents. Use high only for a lead or reviewer that plans or judges hard work, and low for agents that do simple, mechanical work.
-- Write everything (names, context, prompts) in the language of the user's description; with no description, in English.
+- Names: give each new agent one of the names offered in the message, exactly as written and each only once (they are playful on purpose; the role says what the agent does). Only if the list runs out, make up a similar playful name.
+- Write everything else (roles, context, prompts) in the language of the user's description; with no description, in English. The offered names stay as they are.
 - The shared context describes the actual project in the folder (what you read), not assumed technologies.
 - At the end, call propose_setup once with the whole proposal. If you get an error, fix it and call it again; otherwise stop.`
 
@@ -75,20 +76,27 @@ func folderBrief(in FolderInput) string {
 	return b.String()
 }
 
+// offeredNames: how many funny names the analyst gets to choose from (a team has at most 6 agents).
+const offeredNames = 20
+
 func turnPrompt(s *Session) string {
+	names := ""
+	if len(s.names) > 0 {
+		names = "\nNames to use for the new agents: " + strings.Join(s.names, "; ")
+	}
 	if s.ProjectID != 0 {
 		want := "The user did not describe what these agents should do; infer it from the folder."
 		if s.Description != "" {
 			want = "What the new agents should do: " + s.Description
 		}
-		return s.brief + "\n" + want
+		return s.brief + "\n" + want + names
 	}
 	folder := folderLine(s.Workdirs)
 	want := "The user did not describe anything; infer it from the code."
 	if s.Description != "" {
 		want = "What the user wants: " + s.Description
 	}
-	return folder + "\n" + want
+	return folder + "\n" + want + names
 }
 
 // folderLine: the chosen folders, for the analyst's message.
