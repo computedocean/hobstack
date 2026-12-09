@@ -384,6 +384,9 @@ type stagedView struct {
 	Token    string         `json:"token"`
 	Manifest *mods.Manifest `json:"manifest"`
 	Source   string         `json:"source"`
+	Repo     string         `json:"repo,omitempty"` // github: owner/repo, the folder and the pinned commit
+	Path     string         `json:"path,omitempty"` // (an agent's proposal: the folder inside the agent's folder)
+	Ref      string         `json:"ref,omitempty"`
 	Files    []stagedFile   `json:"files"`
 	MainJS   string         `json:"mainJs"`
 	Readme   string         `json:"readme,omitempty"`
@@ -436,7 +439,7 @@ func (s *Server) stagedViewOf(token string, st modStage) (stagedView, error) {
 	if err != nil {
 		return stagedView{}, err
 	}
-	v := stagedView{Token: token, Manifest: m, Source: st.source, Files: []stagedFile{}}
+	v := stagedView{Token: token, Manifest: m, Source: st.source, Repo: st.repo, Path: st.path, Ref: st.ref, Files: []stagedFile{}}
 	for p, data := range files {
 		v.Files = append(v.Files, stagedFile{Path: p, Size: len(data)})
 		if p == "main.js" {

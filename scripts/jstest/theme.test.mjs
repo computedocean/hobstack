@@ -223,3 +223,18 @@ test("mergeAppearance: the brand and menu zones follow the theme, an override wi
   assert.equal(mergeAppearance(t, { menu: "top", brand: "icon" }, false).attrs["data-menu"], "top");
   assert.equal(mergeAppearance(t, { menu: "left" }, false).attrs["data-menu"], "side");
 });
+
+test("importKind for mods: mod.json is the marker, a bare .json is not a mod", () => {
+  assert.deepEqual(importKind(["hello.zip"], "mod.json"), { kind: "zip" });
+  assert.deepEqual(importKind(["mod.json", "main.js"], "mod.json"), { kind: "files" });
+  assert.deepEqual(importKind(["hello/mod.json", "hello/main.js"], "mod.json"), { kind: "files" });
+  // a single mod.json is a folder with only its manifest (the server reports what is missing), never "json"
+  assert.deepEqual(importKind(["mod.json"], "mod.json"), { kind: "files" });
+  assert.match(importKind(["colors.json"], "mod.json").error, /not a mod/);
+  assert.match(importKind(["main.js", "style.css"], "mod.json").error, /mod\.json/);
+  assert.match(importKind(["a.zip", "b.zip"], "mod.json").error, /one mod/);
+  assert.match(importKind(["a/mod.json", "b/mod.json"], "mod.json").error, /one mod/);
+  // a theme folder is not a mod
+  assert.equal(importKind(["t/theme.json", "t/theme.css"], "mod.json").kind, "");
+  assert.equal(themeJSONPath(["hello/mod.json", "hello/main.js"], "mod.json"), "hello/mod.json");
+});

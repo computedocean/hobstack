@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   parseKey, keyMatches, createRegistry, matchLinks, permissionLabel, runOnce, modRoute, withoutModsParam,
+  modSourceLabel, modDiffForView,
 } from "../../internal/web/static/js/mods-logic.js";
 
 test("parseKey maps mod to meta on mac and ctrl elsewhere", () => {
@@ -141,4 +142,35 @@ test("withoutModsParam drops mods=off from a query or a hash", () => {
   assert.equal(withoutModsParam("#/p/3/tasks?mods=off"), "#/p/3/tasks");
   assert.equal(withoutModsParam("?mods=offline"), "?mods=offline");
   assert.equal(withoutModsParam(""), "");
+});
+
+test("modSourceLabel: where a mod comes from, in words", () => {
+  assert.equal(modSourceLabel({ source: "github", repo: "o/mods", path: "mods/hello", ref: "1ed29a0ffeedbeef" }), "o/mods/mods/hello @ 1ed29a0");
+  assert.equal(modSourceLabel({ source: "github", repo: "o/hello", path: "", ref: "" }), "o/hello");
+  assert.equal(modSourceLabel({ source: "zip" }), "A .zip file");
+  assert.equal(modSourceLabel({ source: "folder" }), "A folder");
+  assert.equal(modSourceLabel({ source: "link", path: "/Users/me/hello" }), "Linked folder /Users/me/hello");
+  assert.equal(modSourceLabel({ source: "agent", path: "mods/x" }, "Ada"), "Made by Ada (mods/x)");
+  assert.equal(modSourceLabel({ source: "agent" }), "Made by an agent");
+  assert.equal(modSourceLabel({ source: "github", repo: "o/m", path: "", ref: "abc" }, "Ada"), "o/m @ abc · made by Ada");
+});
+
+test("modDiffForView: the server's diff in the skill diff view's shape", () => {
+  const out = modDiffForView([
+    { path: "a.js", status: "added", after: "x" },
+    { path: "b.js", status: "changed", before: "1", after: "2" },
+    { path: "c.png", status: "changed" },
+    { path: "big.js", status: "changed" },
+    { path: "d.js", status: "removed", before: "y" },
+    { path: "e.woff2", status: "added" },
+  ]);
+  assert.deepEqual(out, [
+    { path: "a.js", change: "added", before: "", after: "x" },
+    { path: "b.js", change: "modified", before: "1", after: "2" },
+    { path: "c.png", change: "modified", binary: true },
+    { path: "big.js", change: "modified", tooLarge: true },
+    { path: "d.js", change: "removed", before: "y", after: "" },
+    { path: "e.woff2", change: "added", binary: true },
+  ]);
+  assert.deepEqual(modDiffForView(null), []);
 });

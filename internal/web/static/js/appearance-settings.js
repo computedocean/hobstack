@@ -341,12 +341,14 @@ export function appearanceSettings() {
   return root;
 }
 
-// at most this many files are read from a drop (a theme has at most 50; this stops a big folder dropped by mistake)
+// at most this many files are read from a drop (a theme has at most 50, a mod 200; this stops a big folder dropped
+// by mistake)
 const MAX_DROPPED = 200;
 
 // droppedEntries: the files of a drop as { file, path }, folders walked (the paths start with the folder's name).
-// Hidden entries (.git, .DS_Store) and __MACOSX are skipped, as the server skips them.
-async function droppedEntries(dt) {
+// Hidden entries (.git, .DS_Store) and __MACOSX are skipped, as the server skips them. Shared with Settings > Mods
+// (what = "mod" names it in the error).
+export async function droppedEntries(dt, what = "theme") {
   // the entries must be taken before the first await: the drop's data is gone once the event is over
   const roots = [...(dt.items || [])].filter((i) => i.kind === "file").map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
   if (!roots.length) return [...(dt.files || [])].map((file) => ({ file, path: file.name }));
@@ -354,7 +356,7 @@ async function droppedEntries(dt) {
   async function walk(entry, prefix) {
     if (entry.name.startsWith(".") || entry.name === "__MACOSX") return;
     if (entry.isFile) {
-      if (out.length >= MAX_DROPPED) throw new Error("That folder has too many files to be a theme.");
+      if (out.length >= MAX_DROPPED) throw new Error(`That folder has too many files to be a ${what}.`);
       out.push({ file: await new Promise((res, rej) => entry.file(res, rej)), path: prefix + entry.name });
       return;
     }

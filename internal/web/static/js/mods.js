@@ -232,7 +232,7 @@ function needsOf(p) {
   return {
     questions: p.questions || [], stuck: p.stuck || [], access: p.access || [], agentRequests: p.agentRequests || [],
     workRequests: p.workRequests || [], fillIns: p.fillIns || [], libraryProposals: p.libraryProposals || [],
-    mcpRequests: p.mcpRequests || [], accountError: p.accountError || "",
+    mcpRequests: p.mcpRequests || [], modRequests: p.modRequests || [], accountError: p.accountError || "",
   };
 }
 

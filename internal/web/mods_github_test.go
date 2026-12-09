@@ -111,6 +111,10 @@ func TestModFromGitHubPinned(t *testing.T) {
 	if staged.Source != "github" || staged.Manifest == nil || staged.Manifest.Slug != "hello" || len(staged.Files) != 2 {
 		t.Fatalf("staged %+v", staged)
 	}
+	// the install screen shows where it comes from: repo, folder and the pinned commit
+	if staged.Repo != "o/mods" || staged.Path != "mods/hello" || staged.Ref != modSHA1 {
+		t.Fatalf("staged source %q %q %q", staged.Repo, staged.Path, staged.Ref)
+	}
 	if code, raw := e.do(t, "POST", "/api/mods/install", map[string]string{"token": staged.Token}); code != http.StatusOK {
 		t.Fatalf("install: %d %s", code, raw)
 	}

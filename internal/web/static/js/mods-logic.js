@@ -98,3 +98,36 @@ export function modRoute(hash) {
 export function withoutModsParam(s) {
   return String(s || "").replace(/([?&])mods=off(?=&|$)&?/, "$1").replace(/[?&]$/, "");
 }
+
+// modSourceLabel: where a mod (installed or staged) comes from, in words, for Settings > Mods and the install screen.
+// src has source (github | zip | folder | link | agent) and repo / path / ref; agentName = the agent that made it.
+export function modSourceLabel(src, agentName = "") {
+  const s = src || {};
+  const by = agentName ? "Made by " + agentName : "Made by an agent";
+  switch (s.source) {
+    case "github": {
+      const where = (s.repo || "") + (s.path ? "/" + s.path : "") + (s.ref ? " @ " + String(s.ref).slice(0, 7) : "");
+      return agentName ? where + " · made by " + agentName : where;
+    }
+    case "zip": return "A .zip file";
+    case "folder": return "A folder";
+    case "link": return "Linked folder " + (s.path || "");
+    case "agent": return s.path ? `${by} (${s.path})` : by;
+    default: return agentName ? by : String(s.source || "");
+  }
+}
+
+// the extensions the install screen never shows as text (the server sends no text for them)
+const BINARY_EXT = /\.(png|jpe?g|gif|webp|woff2?|ico|bmp|avif|zip)$/i;
+
+// modDiffForView: the server's diff of an update ({path, status: added | changed | removed, before?, after?}) in the
+// shape of the skill update view (skill-source.js diffList: {path, change, before, after, binary?, tooLarge?}).
+// A side without text is binary (by its extension) or too large to show.
+export function modDiffForView(diff) {
+  return (diff || []).map((d) => {
+    const change = d.status === "changed" ? "modified" : d.status;
+    const text = change === "added" ? d.after : change === "removed" ? d.before : d.before != null && d.after != null ? d.after : null;
+    if (text == null) return BINARY_EXT.test(d.path) ? { path: d.path, change, binary: true } : { path: d.path, change, tooLarge: true };
+    return { path: d.path, change, before: d.before ?? "", after: d.after ?? "" };
+  });
+}
