@@ -37,6 +37,7 @@ type Mod struct {
 	Manifest *Manifest
 	Rev      string // cache-buster for the page; changes when the files change
 	Linked   string // absolute folder of a linked mod, "" = a copy in the store
+	Missing  string // set (and Manifest nil) when a linked folder is gone or unreadable; the UI shows it and Delete removes the link
 }
 
 // Store keeps copied mods in dir/<slug>/, linked ones as dir/<slug>.link (the file holds the folder),
@@ -464,6 +465,10 @@ func (s *Store) Get(slug string) (*Mod, error) {
 	}
 	m, err := s.readManifest(folder)
 	if err != nil {
+		if linked != "" {
+			// Keep a dangling link visible, so it can be shown and removed.
+			return &Mod{Slug: slug, Linked: linked, Missing: "The linked folder is missing or unreadable: " + linked + " (" + err.Error() + ")"}, nil
+		}
 		return nil, err
 	}
 	if m.Slug != slug {
@@ -510,9 +515,13 @@ func (s *Store) List() ([]Mod, error) {
 		}
 		out = append(out, *mod)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		return strings.ToLower(out[i].Manifest.Name) < strings.ToLower(out[j].Manifest.Name)
-	})
+	label := func(m Mod) string {
+		if m.Manifest == nil {
+			return strings.ToLower(m.Slug)
+		}
+		return strings.ToLower(m.Manifest.Name)
+	}
+	sort.Slice(out, func(i, j int) bool { return label(out[i]) < label(out[j]) })
 	return out, nil
 }
 
@@ -655,13 +664,23 @@ func (s *Store) Export(slug string, w io.Writer) error {
 	return zw.Close()
 }
 
-// DataDir is the folder of a mod's settings and data (also the default working folder of its commands).
-// It is created on demand.
+// DataDir is the folder of a mod's settings.json and data.json. It is created on demand.
 func (s *Store) DataDir(slug string) string {
 	dir := filepath.Join(s.dataDir, slug)
 	os.MkdirAll(dir, 0o700)
 	return dir
 }
+
+// FilesDir is the default working folder of a mod's commands: <data>/mods-data/<slug>/files, apart from
+// settings.json (which may hold secrets). Created on demand.
+func (s *Store) FilesDir(slug string) string {
+	dir := filepath.Join(s.DataDir(slug), "files")
+	os.MkdirAll(dir, 0o700)
+	return dir
+}
+
+// MaxSettingsSize caps settings.json.
+const MaxSettingsSize = 64 << 10
 
 // writePrivate writes a file with mode 0600 through a temporary file, so a crash leaves the old one.
 func writePrivate(file string, data []byte) error {
@@ -708,6 +727,9 @@ func (s *Store) SetSettings(slug string, vals map[string]any) error {
 	raw, err := json.Marshal(vals)
 	if err != nil {
 		return err
+	}
+	if len(raw) > MaxSettingsSize {
+		return refuse("The settings are larger than %d KB.", MaxSettingsSize>>10)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

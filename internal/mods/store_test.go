@@ -293,3 +293,39 @@ func TestPurgeStaging(t *testing.T) {
 		t.Fatalf("old staging must go: %v", err)
 	}
 }
+
+func TestDanglingLink(t *testing.T) {
+	s := newStore(t)
+	folder, _ := linkedMod(t, s)
+	os.RemoveAll(folder)
+	list, err := s.List()
+	if err != nil || len(list) != 1 || list[0].Missing == "" || list[0].Manifest != nil || list[0].Slug != "demo" {
+		t.Fatalf("list %+v %v", list, err)
+	}
+	if m, err := s.Get("demo"); err != nil || m.Missing == "" {
+		t.Fatalf("get %+v %v", m, err)
+	}
+	if err := s.Delete("demo", false); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.List(); len(list) != 0 {
+		t.Fatalf("still listed: %+v", list)
+	}
+}
+
+func TestFilesDirAndSettingsCap(t *testing.T) {
+	s := newStore(t)
+	s.SetSettings("demo", map[string]any{"k": "v"})
+	files := s.FilesDir("demo")
+	if files == s.DataDir("demo") || filepath.Dir(files) != s.DataDir("demo") {
+		t.Fatalf("files dir %q", files)
+	}
+	if _, err := os.Stat(filepath.Join(files, "settings.json")); err == nil {
+		t.Error("settings.json must not be in the files dir")
+	}
+	var ie *ImportError
+	big := map[string]any{"k": strings.Repeat("a", 65<<10)}
+	if err := s.SetSettings("demo", big); !errors.As(err, &ie) {
+		t.Fatalf("want ImportError, got %v", err)
+	}
+}
