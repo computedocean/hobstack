@@ -38,7 +38,7 @@ func main() {
 	var old pkgs.Index
 	if data, err := os.ReadFile(*out); err == nil {
 		if json.Unmarshal(data, &old) == nil && !pkgs.IndexChanged(old, idx) {
-			fmt.Printf("%d packages, unchanged\n", len(idx.Packages))
+			fmt.Printf("%d packages, %d mods, unchanged\n", len(idx.Packages), len(idx.Mods))
 			return
 		}
 	}
@@ -49,5 +49,5 @@ func main() {
 	if err := os.WriteFile(*out, append(data, '\n'), 0o644); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("%d packages, written to %s\n", len(idx.Packages), *out)
+	fmt.Printf("%d packages, %d mods, written to %s\n", len(idx.Packages), len(idx.Mods), *out)
 }

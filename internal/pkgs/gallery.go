@@ -50,11 +50,12 @@ type IndexEntry struct {
 	Preview     string   `json:"preview,omitempty"` // raw GitHub URL of mod.json's preview image at Commit
 }
 
-// Index is the gallery's index.json. Packages holds the mods too (see IndexEntry.Kind).
+// Index is the gallery's index.json. Mods is a separate list so that released versions, which only read Packages, never see mod entries.
 type Index struct {
 	Schema    int          `json:"schema"`
 	Generated time.Time    `json:"generated"`
 	Packages  []IndexEntry `json:"packages"`
+	Mods      []IndexEntry `json:"mods"`
 }
 
 // GalleryStatus says how fresh the index is: Offline = the network failed and the last good copy
@@ -163,14 +164,20 @@ func parseIndex(data []byte) (Index, error) {
 	if idx.Schema > gallerySchema {
 		return Index{}, errors.New("The gallery needs a newer HobStack")
 	}
-	kept := idx.Packages[:0]
-	for _, e := range idx.Packages {
+	idx.Packages = validEntries(idx.Packages)
+	idx.Mods = validEntries(idx.Mods)
+	return idx, nil
+}
+
+// validEntries keeps the entries whose repo and path are valid (never nil, so the JSON has [] not null).
+func validEntries(list []IndexEntry) []IndexEntry {
+	kept := []IndexEntry{}
+	for _, e := range list {
 		if skillsrc.ValidRepo(e.Repo) && skillsrc.ValidRepoPath(e.Path) && e.Name != "" {
 			kept = append(kept, e)
 		}
 	}
-	idx.Packages = kept
-	return idx, nil
+	return kept
 }
 
 // save keeps the last good index on disk (best effort), written through a root in the packages folder.

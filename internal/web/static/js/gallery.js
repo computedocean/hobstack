@@ -102,7 +102,7 @@ export async function galleryView(root, tab) {
 
   function drawMods() {
     search.placeholder = "Search mods…";
-    const cards = modCards(gallery.index?.packages || [], installedMods);
+    const cards = modCards(gallery.index?.mods || [], installedMods);
     const shown = sortPackages(filterPackages(cards, { q: state.q, type: "mod" }), state.sort);
     const sortSel = el("select", { class: "gal-sort", "aria-label": "Sort", value: state.sort,
       onchange: () => { state.sort = sortSel.value; draw(); } },

@@ -45,25 +45,31 @@ type searchResult struct {
 // Build searches the repos and reads each hobstack.json. A problem with one repo is logged and the repo
 // skipped; a failure of the search itself (rate limit included) is an error, so the caller keeps the old index.
 func (b *Builder) Build(ctx context.Context) (Index, error) {
-	idx := Index{Schema: gallerySchema, Generated: time.Now().UTC(), Packages: []IndexEntry{}}
+	idx := Index{Schema: gallerySchema, Generated: time.Now().UTC(), Packages: []IndexEntry{}, Mods: []IndexEntry{}}
 	// Packages and mods are searched by their own topic. A repo is kept once per kind (it may hold both).
 	for _, kind := range []string{"package", "mod"} {
-		if err := b.collect(ctx, &idx, kind); err != nil {
+		into := &idx.Packages
+		if kind == "mod" {
+			into = &idx.Mods
+		}
+		if err := b.collect(ctx, into, kind); err != nil {
 			return Index{}, err
 		}
 	}
-	sort.SliceStable(idx.Packages, func(i, j int) bool {
-		a, c := idx.Packages[i], idx.Packages[j]
-		if a.Stars != c.Stars {
-			return a.Stars > c.Stars
-		}
-		return strings.ToLower(a.Name) < strings.ToLower(c.Name)
-	})
+	for _, list := range [][]IndexEntry{idx.Packages, idx.Mods} {
+		sort.SliceStable(list, func(i, j int) bool {
+			a, c := list[i], list[j]
+			if a.Stars != c.Stars {
+				return a.Stars > c.Stars
+			}
+			return strings.ToLower(a.Name) < strings.ToLower(c.Name)
+		})
+	}
 	return idx, nil
 }
 
 // collect adds the entries of one kind ("package" or "mod") found by the topic search.
-func (b *Builder) collect(ctx context.Context, idx *Index, kind string) error {
+func (b *Builder) collect(ctx context.Context, into *[]IndexEntry, kind string) error {
 	seen := map[string]bool{} // the search can repeat a repo between pages; keep the first
 	for page := 1; page <= searchPages; page++ {
 		var res searchResult
@@ -96,7 +102,7 @@ func (b *Builder) collect(ctx context.Context, idx *Index, kind string) error {
 			e.Stars = it.Stars
 			e.UpdatedAt = it.PushedAt
 			e.CreatedAt = it.CreatedAt
-			idx.Packages = append(idx.Packages, e)
+			*into = append(*into, e)
 		}
 	}
 	return nil
@@ -202,8 +208,8 @@ func (b *Builder) logf(format string, args ...any) {
 	}
 }
 
-// IndexChanged says whether the packages differ; Generated is ignored so the file is not
+// IndexChanged says whether the packages or mods differ; Generated is ignored so the file is not
 // rewritten (and committed) every 30 minutes for nothing.
 func IndexChanged(old, next Index) bool {
-	return old.Schema != next.Schema || !reflect.DeepEqual(old.Packages, next.Packages)
+	return old.Schema != next.Schema || !reflect.DeepEqual(old.Packages, next.Packages) || !reflect.DeepEqual(old.Mods, next.Mods)
 }

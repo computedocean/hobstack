@@ -150,24 +150,37 @@ func TestIndexIncludesMods(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(idx.Packages) != 2 {
-		t.Fatalf("want a package and a mod, got %+v", idx.Packages)
+	// released clients read only "packages": it must hold no mod
+	if len(idx.Packages) != 1 || idx.Packages[0].Kind != "package" || idx.Packages[0].Repo != "o/good" {
+		t.Fatalf("packages must be only the package, got %+v", idx.Packages)
 	}
-	var mod, pkg IndexEntry
-	for _, e := range idx.Packages {
-		if e.Kind == "mod" {
-			mod = e
-		} else {
-			pkg = e
-		}
+	if len(idx.Mods) != 1 {
+		t.Fatalf("want one mod, got %+v", idx.Mods)
 	}
-	if pkg.Kind != "package" || pkg.Repo != "o/good" {
-		t.Fatalf("bad package entry %+v", pkg)
-	}
-	if mod.Repo != "o/clock" || mod.Slug != "clock" || mod.Name != "Clock" || mod.Version != "0.2.0" || mod.Author != "zed" ||
+	mod := idx.Mods[0]
+	if mod.Kind != "mod" || mod.Repo != "o/clock" || mod.Slug != "clock" || mod.Name != "Clock" || mod.Version != "0.2.0" || mod.Author != "zed" ||
 		mod.Stars != 5 || mod.Commit != "c0ffee1234567" || mod.Path != "" ||
 		strings.Join(mod.Places, ",") != "sidebar,command" || strings.Join(mod.Permissions, ",") != "data,notify" ||
 		mod.Preview != b.RawURL+"/o/clock/c0ffee1234567/shot.png" {
 		t.Fatalf("bad mod entry %+v", mod)
+	}
+}
+
+// An index written before mods existed (no "mods" key) still loads, with an empty mod list.
+func TestParseIndexWithoutMods(t *testing.T) {
+	idx, err := parseIndex([]byte(`{"schema":1,"packages":[{"repo":"o/a","path":"","name":"A"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Packages) != 1 || idx.Mods == nil || len(idx.Mods) != 0 {
+		t.Fatalf("bad index %+v", idx)
+	}
+}
+
+func TestIndexChangedMods(t *testing.T) {
+	a := Index{Schema: 1, Mods: []IndexEntry{{Repo: "o/m", Stars: 1}}}
+	b := Index{Schema: 1, Mods: []IndexEntry{{Repo: "o/m", Stars: 2}}}
+	if !IndexChanged(a, b) {
+		t.Fatal("a mod changed: changed")
 	}
 }

@@ -110,6 +110,9 @@ func (s *Server) getGallery(w http.ResponseWriter, r *http.Request) {
 	if idx.Packages == nil {
 		idx.Packages = []pkgs.IndexEntry{}
 	}
+	if idx.Mods == nil {
+		idx.Mods = []pkgs.IndexEntry{}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"index": idx, "status": status, "installed": installed})
 }
 
