@@ -183,6 +183,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/projects/{id}/stop", s.stopProject)
 	mux.HandleFunc("POST /api/projects/{id}/resume", s.resumeProject)
 	mux.HandleFunc("GET /api/projects/{id}/events", s.projectEvents)
+	mux.HandleFunc("GET /api/events", s.appEvents)
 	mux.HandleFunc("POST /api/projects/{id}/open", s.openProject)
 	mux.HandleFunc("GET /api/projects/{id}/stats", s.getProjectStats)
 	mux.HandleFunc("GET /api/projects/{id}/memory", s.listMemory)

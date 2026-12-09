@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"hobstack/internal/events"
 )
 
 func sseHeaders(w http.ResponseWriter) {
@@ -75,6 +77,26 @@ func (s *Server) projectEvents(w http.ResponseWriter, r *http.Request) {
 	sseHeaders(w)
 	ch, cancel := s.hub.Subscribe(id)
 	defer cancel()
+	s.streamLoop(w, r, flusher, ch)
+}
+
+// appEvents is the app-level stream (not tied to a project): changes of the project list,
+// appearance, mods. Like projectEvents, the page reloads its state on reconnect.
+func (s *Server) appEvents(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeErr(w, http.StatusInternalServerError, "streaming not supported")
+		return
+	}
+	sseHeaders(w)
+	ch, cancel := s.hub.Subscribe(events.AppStream)
+	defer cancel()
+	s.streamLoop(w, r, flusher, ch)
+}
+
+// streamLoop writes ": connected", then the hub's events and a ping every 15 s until the client leaves
+// or the hub closes the channel (a subscriber that did not read).
+func (s *Server) streamLoop(w http.ResponseWriter, r *http.Request, flusher http.Flusher, ch <-chan []byte) {
 	fmt.Fprint(w, ": connected\n\n")
 	flusher.Flush()
 

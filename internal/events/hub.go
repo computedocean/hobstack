@@ -5,18 +5,66 @@ package events
 import (
 	"encoding/json"
 	"sync"
+	"time"
 )
 
 // buffer: how many events a subscriber may have waiting before we lose any.
 const buffer = 64
 
+// AppStream is the stream id of the app-level stream (GET /api/events): events that
+// are not about one project. Project ids start at 1, so 0 is free.
+const AppStream int64 = 0
+
+// projectsDelay is how long changes of one project are gathered into a single "projects" event.
+const projectsDelay = time.Second
+
+// projectChanges are the event types that change what the project list shows
+// (status, counters, "needs you"); each one also feeds the coalesced "projects" event.
+var projectChanges = map[string]bool{
+	"project": true, "task": true, "agent": true, "access": true,
+	"question": true, "mcp_request": true, "agent_request": true,
+}
+
 type Hub struct {
 	mu   sync.Mutex
 	subs map[int64]map[chan []byte]struct{}
+
+	// pending holds the projects that already have a "projects" event scheduled.
+	pending       map[int64]bool
+	projectsDelay time.Duration // a field so tests can shorten it
 }
 
 func NewHub() *Hub {
-	return &Hub{subs: map[int64]map[chan []byte]struct{}{}}
+	return &Hub{
+		subs:          map[int64]map[chan []byte]struct{}{},
+		pending:       map[int64]bool{},
+		projectsDelay: projectsDelay,
+	}
+}
+
+// PublishApp sends an event to the app-level stream only.
+func (h *Hub) PublishApp(typ string, data any) {
+	h.Publish(AppStream, typ, data)
+}
+
+// scheduleProjects makes sure one {"projects", projectId} event reaches the app stream within
+// projectsDelay. Many changes of the same project in that time give a single event.
+func (h *Hub) scheduleProjects(projectID int64) {
+	h.mu.Lock()
+	if h.pending[projectID] {
+		h.mu.Unlock()
+		return
+	}
+	h.pending[projectID] = true
+	delay := h.projectsDelay
+	h.mu.Unlock()
+	// The timer runs without h.mu: PublishApp takes the lock itself.
+	time.AfterFunc(delay, func() {
+		h.mu.Lock()
+		delete(h.pending, projectID)
+		h.mu.Unlock()
+		h.PublishApp("projects", map[string]int64{"projectId": projectID})
+	})
 }
 
 // Publish sends {type, data} to the project's subscribers. It never blocks:
@@ -29,13 +77,16 @@ func (h *Hub) Publish(projectID int64, typ string, data any) {
 		return
 	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	for ch := range h.subs[projectID] {
 		select {
 		case ch <- payload:
 		default:
 			h.remove(projectID, ch)
 		}
+	}
+	h.mu.Unlock()
+	if projectID > AppStream && projectChanges[typ] {
+		h.scheduleProjects(projectID)
 	}
 }
 
