@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"hobstack/internal/agentnames"
 	"hobstack/internal/mcp"
 	"hobstack/internal/models"
 	"hobstack/internal/prompt"
@@ -129,6 +130,25 @@ func agentFrom(s store.AgentSpec, lead store.Agent) store.Agent {
 	}
 }
 
+// freeAgentName picks a playful name (agentnames) not used by the project's agents or its open agent requests.
+func (t *Team) freeAgentName(projectID int64, agents []store.Agent) (string, error) {
+	taken := make([]string, 0, len(agents))
+	for _, a := range agents {
+		taken = append(taken, a.Name)
+	}
+	reqs, err := t.st.ListOpenAgentRequests(projectID)
+	if err != nil {
+		return "", err
+	}
+	for _, r := range reqs {
+		taken = append(taken, r.Spec.Name)
+	}
+	if names := agentnames.Pick(1, taken); len(names) == 1 {
+		return names[0], nil
+	}
+	return "", errors.New("name is required: every name from HobStack's list is taken")
+}
+
 // checkAvailable checks the name and the lead's limit. On approval, the request
 // itself is still open: it holds the name and a slot of the limit, so it is not counted.
 func (t *Team) checkAvailable(projectID, leadID int64, name string, approving bool) error {
@@ -207,6 +227,12 @@ func (t *Team) addAgent(c mcp.Caller, in mcp.AddAgentInput) (string, bool, error
 	if !canAddAgents(lead, agents) {
 		return "", false, errors.New("only a lead or an agent that reports to the user can add agents")
 	}
+	if strings.TrimSpace(in.Name) == "" {
+		// no name: HobStack gives one from its list of playful names, free in the team and in the open requests
+		if in.Name, err = t.freeAgentName(c.ProjectID, agents); err != nil {
+			return "", false, err
+		}
+	}
 	spec, reason, err := newAgentSpec(in, lead)
 	if err != nil {
 		return "", false, err
@@ -241,7 +267,7 @@ func (t *Team) addAgent(c mcp.Caller, in mcp.AddAgentInput) (string, bool, error
 		t.taskEvent(*task, "agent_requested", lead.Name, fmt.Sprintf("Requested agent %q", spec.Name))
 	}
 	t.emit(c.ProjectID, "agent_request", r)
-	return "Request sent to the user. You will get a message when it is approved or dismissed; continue with your current work meanwhile.", false, nil
+	return fmt.Sprintf("Request for %q sent to the user. You will get a message", spec.Name) + " when it is approved or dismissed; continue with your current work meanwhile.", false, nil
 }
 
 // RemoveAgent is the remove_agent tool: detaches an agent added by the lead, with no open tasks.

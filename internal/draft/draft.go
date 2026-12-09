@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"hobstack/internal/agentnames"
 	"hobstack/internal/mcp"
 	"hobstack/internal/models"
 	"hobstack/internal/prompt"
@@ -132,7 +133,7 @@ func (m *Manager) Start(in Input) (Draft, error) {
 		d.tempDir = dir // under lock: finish() reads it from another thread
 		m.mu.Unlock()
 	}
-	turn := turnPrompt(in.Brief, ask)
+	turn := turnPrompt(in.Brief, ask, agentnames.Pick(offeredNames, in.Names))
 	spec := runner.Spec{ID: d.runID, Key: "draft-" + d.ID, Dir: dir, Args: m.args(d, in.Model, turn), Prompt: turn, Env: in.Env}
 	if _, err := m.starter.Start(spec, func(o runner.Outcome) { m.finish(d.ID, o) }); err != nil {
 		m.fail(d.ID, err.Error())
@@ -321,11 +322,19 @@ func firstNonEmpty(s ...string) string {
 
 const systemPrompt = `You design one new agent for an existing team of Claude Code agents. Read the project briefly ` +
 	`(README, CLAUDE.md, the main folders) only if it helps; do not change anything. Then call ` +
-	`mcp__team__propose_agent once. Rules: the name is short and not used by anyone in the team; the ` +
+	`mcp__team__propose_agent once. Rules: the name is one of the names offered in the message, exactly as written (they are playful on purpose; ` +
+	`the role says what the agent does); the ` +
 	`responsibilities do not overlap with other agents and say what the agent does not take; reportsTo is the lead ` +
 	`whose area it fits (empty only if it should report to the user); tools: only what the work needs ` +
 	`(write for code, shell for commands and tests, git for commits, web for research).`
 
-func turnPrompt(brief, ask string) string {
-	return brief + "\n\nWhat the user says the team is missing:\n" + ask
+// offeredNames: how many playful names (agentnames) the draft run gets to choose from.
+const offeredNames = 10
+
+func turnPrompt(brief, ask string, names []string) string {
+	turn := brief + "\n\nWhat the user says the team is missing:\n" + ask
+	if len(names) > 0 {
+		turn += "\n\nNames to choose from: " + strings.Join(names, "; ")
+	}
+	return turn
 }

@@ -116,7 +116,8 @@ func TestRecentLibraryUsesOrderAndLimit(t *testing.T) {
 	if err != nil || len(got) != 2 {
 		t.Fatalf("%+v %v", got, err)
 	}
-	if got[0].Title != "c" || got[1].Title != "b" || got[0].Agent != lead.Name || got[0].Number != 3 || got[0].TaskID != ids[2] {
+	if got[0].Title != "c" || got[1].Title != "b" || got[0].Agent != lead.Name || got[0].Number != 3 || got[0].TaskID != ids[2] ||
+		got[0].ProjectID != p.ID || got[0].Project != p.Name {
 		t.Fatalf("%+v", got)
 	}
 	if none, err := s.RecentLibraryUses(9999, 5); err != nil || len(none) != 0 {

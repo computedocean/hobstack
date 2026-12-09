@@ -69,13 +69,15 @@ type LibraryInstall struct {
 	FromDefault bool `json:"fromDefault"`
 }
 
-// LibraryUse: one use of the item in a task.
+// LibraryUse: one use of the item in a task (an item is shared between projects, so the use names its project).
 type LibraryUse struct {
-	TaskID int64     `json:"taskId"`
-	Number int       `json:"number"`
-	Title  string    `json:"title"`
-	Agent  string    `json:"agent"`
-	At     time.Time `json:"at"`
+	TaskID    int64     `json:"taskId"`
+	ProjectID int64     `json:"projectId"`
+	Project   string    `json:"project"`
+	Number    int       `json:"number"`
+	Title     string    `json:"title"`
+	Agent     string    `json:"agent"`
+	At        time.Time `json:"at"`
 }
 
 const libraryItemCols = `id, kind, name, description, status, source_project_id, source_task_id, made_by_agent_id, made_by,
@@ -357,10 +359,11 @@ func (s *Store) AddLibraryUse(itemID, taskID, agentID int64) error {
 	return err
 }
 
-// RecentLibraryUses returns the last n uses (the task number and title, the agent name), newest first.
+// RecentLibraryUses returns the last n uses (the task number and title, its project, the agent name), newest first.
 func (s *Store) RecentLibraryUses(itemID int64, n int) ([]LibraryUse, error) {
-	rows, err := s.db.Query(`SELECT t.id, t.number, t.title, COALESCE(a.name, ''), u.at
-		FROM library_uses u JOIN tasks t ON t.id = u.task_id LEFT JOIN agents a ON a.id = u.agent_id
+	rows, err := s.db.Query(`SELECT t.id, t.project_id, COALESCE(p.name, ''), t.number, t.title, COALESCE(a.name, ''), u.at
+		FROM library_uses u JOIN tasks t ON t.id = u.task_id LEFT JOIN projects p ON p.id = t.project_id
+		LEFT JOIN agents a ON a.id = u.agent_id
 		WHERE u.item_id = ? ORDER BY u.at DESC, u.id DESC LIMIT ?`, itemID, n)
 	if err != nil {
 		return nil, err
@@ -370,7 +373,7 @@ func (s *Store) RecentLibraryUses(itemID int64, n int) ([]LibraryUse, error) {
 	for rows.Next() {
 		var u LibraryUse
 		var at string
-		if err := rows.Scan(&u.TaskID, &u.Number, &u.Title, &u.Agent, &at); err != nil {
+		if err := rows.Scan(&u.TaskID, &u.ProjectID, &u.Project, &u.Number, &u.Title, &u.Agent, &at); err != nil {
 			return nil, err
 		}
 		u.At = parseTime(at)

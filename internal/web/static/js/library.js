@@ -400,8 +400,11 @@ export async function libraryItemView(root, id, tab) {
     }
     box.append(el("h3", { class: "lib-h spaced" }, "Recent use"),
       d.recentUses.length
-        ? el("ul", { class: "lib-uses" }, d.recentUses.map((u) => el("li", {},
-          el("span", { class: "mono muted" }, `T-${u.number}`), el("span", { class: "lib-use-title" }, u.title), el("span", { class: "muted" }, u.agent))))
+        ? el("ul", { class: "lib-uses recent" }, d.recentUses.map((u) => el("li", {},
+          el("a", { class: "mono muted", href: `#/p/${u.projectId}/tasks/${u.taskId}` }, `T-${u.number}`),
+          el("span", { class: "lib-use-title" }, u.title),
+          el("a", { class: "lib-use-project", href: `#/p/${u.projectId}` }, u.project || `Project ${u.projectId}`),
+          el("span", { class: "muted" }, u.agent))))
         : el("p", { class: "hint" }, "Not used yet."));
     if (d.installedIn.length) {
       box.append(el("h3", { class: "lib-h spaced" }, "Installed in"),

@@ -2,11 +2,13 @@ package draft
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"hobstack/internal/agentnames"
 	"hobstack/internal/mcp"
 	"hobstack/internal/runner"
 )
@@ -131,5 +133,28 @@ func TestDraftCarriesEnv(t *testing.T) {
 	}
 	if got := f.specs[0].Env; len(got) != 1 || got[0] != env[0] {
 		t.Fatalf("Env = %v", got)
+	}
+}
+
+// the draft run gets playful names to choose from, none of them taken in the team
+func TestDraftOffersNames(t *testing.T) {
+	m, f := newTest(t)
+	in := input(t.TempDir())
+	in.Names = append(in.Names, agentnames.All()[:150]...)
+	if _, err := m.Start(in); err != nil {
+		t.Fatal(err)
+	}
+	_, list, ok := strings.Cut(f.specs[0].Prompt, "Names to choose from: ")
+	if !ok {
+		t.Fatalf("turn: %q", f.specs[0].Prompt)
+	}
+	names := strings.Split(list, "; ")
+	if len(names) != min(offeredNames, len(agentnames.All())-150) {
+		t.Fatalf("names: %v", names)
+	}
+	for _, n := range names {
+		if slices.Contains(in.Names, n) {
+			t.Fatalf("offered a taken name: %s", n)
+		}
 	}
 }

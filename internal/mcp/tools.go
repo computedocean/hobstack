@@ -153,7 +153,7 @@ var proposeAgentTool = Tool{
 	Name:        "propose_agent",
 	Description: "Submits the proposed agent. Call it once, at the end. If you get an error, fix the proposal and call it again.",
 	InputSchema: schema([]string{"name", "role", "responsibilities"}, map[string]any{
-		"name":             str("Short, unique name, e.g. Herald"),
+		"name":             str("One of the names offered in the message, exactly as written"),
 		"role":             str("The role, e.g. E-mail & Notifications Developer"),
 		"responsibilities": str("Takes: what it is responsible for, and what it does not take"),
 		"model":            map[string]any{"type": "string", "enum": []string{"opus", "sonnet", "haiku"}, "description": "The Claude model"},
@@ -371,8 +371,8 @@ var addAgentTools = []Tool{
 		Description: "Adds a new agent to your direct team. Use it only when no current member fits part of the work, or to run " +
 			"independent sub-tasks in parallel. Depending on the project, the agent is added at once or the user approves it first; " +
 			"the result tells you which. A new agent starts working when you give it a task with create_task.",
-		InputSchema: schema([]string{"name", "role", "instructions", "reason"}, map[string]any{
-			"name":            str("Short, unique name, e.g. Quinn"),
+		InputSchema: schema([]string{"role", "instructions", "reason"}, map[string]any{
+			"name":            str("Optional: leave it out and HobStack gives the agent a playful name from its list (the result says which); set it only if the user asked for a specific name"),
 			"role":            str("The role, e.g. QA Engineer"),
 			"instructions":    str("How it works and what it never does"),
 			"background":      str("Optional: what it knows about this project"),

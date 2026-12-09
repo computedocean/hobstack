@@ -1273,6 +1273,10 @@ input.np-name { font-size: 20px; font-weight: 650; padding: 13px 16px; }
 .lib-uses { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .lib-uses li { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 14px; font-size: 15px; align-items: baseline; }
 .lib-uses.versions li { grid-template-columns: 70px minmax(0, 1fr) auto; }
+.lib-uses.recent li { grid-template-columns: 90px minmax(0, 1fr) minmax(0, max-content) auto; }
+.lib-uses.recent a { text-decoration: none; }
+.lib-uses.recent a:hover { text-decoration: underline; }
+.lib-use-project { color: var(--soft); overflow-wrap: anywhere; }
 .lib-use-title { overflow-wrap: anywhere; }
 .lib-text { margin: 0; color: var(--soft); line-height: 1.6; }
 .lib-files { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1315,6 +1319,10 @@ input.np-name { font-size: 20px; font-weight: 650; padding: 13px 16px; }
   .lib-table th:nth-child(2), .lib-table td:nth-child(2) { display: none; }
   .lib-uses li { grid-template-columns: 60px minmax(0, 1fr); }
   .lib-uses li > :last-child { grid-column: 2; }
+  .lib-uses.recent li { grid-template-columns: 60px max-content minmax(0, 1fr); row-gap: 4px; }
+  .lib-uses.recent li > .lib-use-title { grid-column: 2 / -1; }
+  .lib-uses.recent li > .lib-use-project { grid-column: 2; font-size: 13px; }
+  .lib-uses.recent li > :last-child { grid-column: 3; font-size: 13px; }
   .topbar input.search { width: 100%; }
   .navlink { padding: 7px 10px; }
 }

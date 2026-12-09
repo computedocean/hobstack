@@ -3,9 +3,11 @@ package team
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	"hobstack/internal/agentnames"
 	"hobstack/internal/mcp"
 	"hobstack/internal/runner"
 	"hobstack/internal/store"
@@ -28,7 +30,7 @@ func TestAddAgentRequestWithoutAutonomy(t *testing.T) {
 	f := setup(t)
 	withTools(t, f, "write")
 	text, err := f.tm.AddAgent(f.leadCaller(), quinn())
-	if err != nil || !strings.Contains(text, "Request sent to the user") {
+	if err != nil || !strings.Contains(text, "sent to the user") {
 		t.Fatalf("%q %v", text, err)
 	}
 	if _, err := f.st.FindAgentByName(f.p.ID, "Quinn"); !errors.Is(err, store.ErrNotFound) {
@@ -351,7 +353,7 @@ func TestAddAgentAfterQuestionReplyNeedsApproval(t *testing.T) {
 		withTools(t, f, "write")
 		run := replyRun(t, f, answer)
 		text, err := f.tm.AddAgent(f.caller(t, run), quinn())
-		if err != nil || !strings.Contains(text, "Request sent to the user") {
+		if err != nil || !strings.Contains(text, "sent to the user") {
 			t.Fatalf("answer=%v: %q %v", answer, text, err)
 		}
 		if _, err := f.st.FindAgentByName(f.p.ID, "Quinn"); !errors.Is(err, store.ErrNotFound) {
@@ -392,5 +394,31 @@ func TestAddAgentEffort(t *testing.T) {
 	}
 	if a, err := f.st.FindAgentByName(f.p.ID, "Quinn"); err != nil || a.Effort != "low" {
 		t.Fatalf("%+v %v", a, err)
+	}
+}
+
+// without a name, add_agent gives a playful name from agentnames, free in the team and in the open requests
+func TestAddAgentPicksPlayfulName(t *testing.T) {
+	f := setup(t)
+	withTools(t, f, "write")
+	in := quinn()
+	in.Name = " "
+	text, err := f.tm.AddAgent(f.leadCaller(), in) // no autonomy: a request
+	if err != nil {
+		t.Fatal(err)
+	}
+	reqs, _ := f.st.ListOpenAgentRequests(f.p.ID)
+	if len(reqs) != 1 || !slices.Contains(agentnames.All(), reqs[0].Spec.Name) || !strings.Contains(text, `"`+reqs[0].Spec.Name+`"`) {
+		t.Fatalf("%q %+v", text, reqs)
+	}
+	autonomous(t, f)
+	text, err = f.tm.AddAgent(f.leadCaller(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agents, _ := f.st.ListAgents(f.p.ID)
+	a := agents[len(agents)-1]
+	if a.Name == reqs[0].Spec.Name || !slices.Contains(agentnames.All(), a.Name) || !strings.Contains(text, a.Name) {
+		t.Fatalf("%q %+v", text, a)
 	}
 }

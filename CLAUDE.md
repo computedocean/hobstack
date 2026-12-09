@@ -126,7 +126,7 @@ reused between projects. The library_* tables (migration 022); package internal/
 read-only versions, a plugin per project by hash (--plugin-dir), MCP servers through --mcp-config (a 0600 file with
 secrets), probes at Publish (30 s; no probes for user-made items; "Publish without test" after confirmation).
 The MCP tool propose_library_item (local MCP only with Shell). API + UI #/library,
-Instructions > Library with secrets per project, "Recent use" on the item's page (tool anchored on <build>/<pid>-<hash>/bin/<name>/ in the
+Instructions > Library with secrets per project, "Recent use" on the item's page (with the task's project, linked; tool anchored on <build>/<pid>-<hash>/bin/<name>/ in the
 Bash commands, MCP by mcp__<name>__*, only runs on a task).
 Done (command rules, spec in docs/superpowers/specs/2026-10-08-foreman-command-rules-design.md): command_rules
 (global + per-project override, migration 023), Allow / Ask / Block on prefixes for agents with Shell, the Settings page;
@@ -544,7 +544,9 @@ full" and the label "Not in turn" on the entries left out. Verified with claude
 Done (funny names for new agents): static/js/agent-names.js (AGENT_NAMES, 159 names from docs/ideas/agent-names.csv,
 max 40 characters, no "You"; randomAgentName(taken, avoid) picks a free one, otherwise "New agent N"). The wizard (new project and per folder) offers the analyst
 20 random free names from the same list (internal/agentnames, names.txt kept equal to agent-names.js by a test; Session.names, the line
-"Names to use for the new agents" in the turn) and its rule says to use them as written. The New agent page comes with the
+"Names to use for the new agents" in the turn) and its rule says to use them as written. The AI draft gets 10 free names the same way ("Names to choose from"), and add_agent's
+name is optional: without one, team.freeAgentName picks a free name (not in the team nor in open agent requests) and the result
+says it. The New agent page comes with the
 proposed name and the 🎲 dice in the field (another name; it does not count as touched, so the AI draft can replace it); the new agent on the canvas also takes a name from the list.
 Done (agents' context, spec in docs/superpowers/specs/2026-11-28-hobstack-agent-context-design.md): migration 044,
 projects.task_sessions + context_limit (Instructions > General "Agent sessions": a new Claude session per task, auto-clear over N
