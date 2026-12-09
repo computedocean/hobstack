@@ -36,7 +36,7 @@ func TestModRowsRoundTrip(t *testing.T) {
 	if err := s.SetModEnabled("clock", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetModLatest("clock", "abc", "2.0.0"); err != nil {
+	if err := s.SetModLatest("clock", "abc", "2.0.0", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = s.GetMod("clock")

@@ -46,6 +46,8 @@ func (s *Server) modRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/mods/link", s.linkMod)
 	mux.HandleFunc("PUT /api/mods/{slug}", s.setModEnabled)
 	mux.HandleFunc("DELETE /api/mods/{slug}", s.deleteMod)
+	mux.HandleFunc("POST /api/mods/{slug}/update/check", s.checkModUpdateAPI)
+	mux.HandleFunc("POST /api/mods/{slug}/update/prepare", s.prepareModUpdate)
 	mux.HandleFunc("GET /api/mods/{slug}/export", s.exportMod)
 	mux.HandleFunc("GET /api/mods/{slug}/settings", s.getModSettings)
 	mux.HandleFunc("PUT /api/mods/{slug}/settings", s.putModSettings)
@@ -496,11 +498,6 @@ func (s *Server) stageMod(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, v)
-}
-
-// stageModURL: POST /api/mods {url} (a mod on GitHub). Not available yet.
-func (s *Server) stageModURL(w http.ResponseWriter, r *http.Request) {
-	writeErr(w, http.StatusNotImplemented, "Installing a mod from a URL is not available yet.")
 }
 
 // stagedModFile: GET /api/mods/staged/{token}/file?path= -> {path, size, text?, binary}, for the install screen's viewer.

@@ -362,6 +362,7 @@ func start(args []string) error {
 	webSrv.SetMods(mods.New(modsDir, config.Version))
 	go webSrv.WatchMods(ctx)
 	go purgeModStaging(ctx, modsDir)
+	go syncModUpdates(ctx, webSrv)
 	// the "Open" buttons: Finder, editor, browser (the editors are detected now)
 	webSrv.SetOpener(opener.New())
 
@@ -646,6 +647,19 @@ func openBrowser(url string) {
 	}
 	if err := cmd.Start(); err != nil {
 		log.Printf("open manually: %s", url)
+	}
+}
+
+// syncModUpdates checks the mods installed from GitHub for newer versions, at startup and then every hour
+// (CheckModUpdates skips those checked in the last 24 h and stops at the GitHub limit).
+func syncModUpdates(ctx context.Context, srv *web.Server) {
+	for {
+		srv.CheckModUpdates(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
 	}
 }
 

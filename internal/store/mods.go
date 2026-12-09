@@ -121,8 +121,9 @@ func (s *Store) ClearModError(slug, rev string) error {
 }
 
 // SetModLatest saves what the last update check found and when it ran.
-func (s *Store) SetModLatest(slug, latest, latestVersion string) error {
-	return s.modExec(`UPDATE mods SET latest = ?, latest_version = ?, checked_at = ? WHERE slug = ?`, latest, latestVersion, now(), slug)
+func (s *Store) SetModLatest(slug, latest, latestVersion string, at time.Time) error {
+	return s.modExec(`UPDATE mods SET latest = ?, latest_version = ?, checked_at = ? WHERE slug = ?`,
+		latest, latestVersion, at.UTC().Format(time.RFC3339Nano), slug)
 }
 
 // The states of a mod request.

@@ -321,6 +321,13 @@ func (s *Store) StagedFiles(token string) (map[string][]byte, *Manifest, error) 
 	return files, m, nil
 }
 
+// DropStaged deletes a staged upload that will not be installed.
+func (s *Store) DropStaged(token string) {
+	if validToken(token) {
+		os.RemoveAll(filepath.Join(s.dir, ".staging-"+token))
+	}
+}
+
 // contentRev is the Rev of a copied mod: a hash of its file names and contents.
 func contentRev(files map[string][]byte) string {
 	names := make([]string, 0, len(files))
