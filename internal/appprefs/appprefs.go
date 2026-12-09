@@ -48,6 +48,9 @@ type Prefs struct {
 	// appearance (Settings > Appearance): the active theme's slug ("" = Default) and the user's overrides on top of it
 	Theme      string      `json:"theme,omitempty"`
 	Appearance *Appearance `json:"appearance,omitempty"`
+
+	// mods (Settings > Mods): the global "Load mods" switch; nil = on
+	ModsOff *bool `json:"modsOff,omitempty"`
 }
 
 // Appearance: the user's layout choices; an empty value = what the theme says.

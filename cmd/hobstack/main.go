@@ -32,6 +32,7 @@ import (
 	"hobstack/internal/mcp"
 	"hobstack/internal/mcpauth"
 	"hobstack/internal/mcpregistry"
+	"hobstack/internal/mods"
 	"hobstack/internal/opener"
 	"hobstack/internal/picker"
 	"hobstack/internal/pkgs"
@@ -356,6 +357,11 @@ func start(args []string) error {
 	pkgFetcher := &pkgs.Fetcher{Remote: skillsrc.NewRemote()}
 	webSrv.SetPackages(paths.Root, pkgFetcher)
 	go pkgs.SyncUpdates(ctx, st, pkgFetcher)
+	// mods: folders of trusted JS that add features to the UI (<data>/mods); the linked ones reload live
+	modsDir := filepath.Join(paths.Root, "mods")
+	webSrv.SetMods(mods.New(modsDir, config.Version))
+	go webSrv.WatchMods(ctx)
+	go purgeModStaging(ctx, modsDir)
 	// the "Open" buttons: Finder, editor, browser (the editors are detected now)
 	webSrv.SetOpener(opener.New())
 
@@ -639,5 +645,17 @@ func openBrowser(url string) {
 	}
 	if err := cmd.Start(); err != nil {
 		log.Printf("open manually: %s", url)
+	}
+}
+
+// purgeModStaging removes the mod previews nobody installed (older than 30 min), at startup and every hour.
+func purgeModStaging(ctx context.Context, dir string) {
+	for {
+		mods.PurgeStaging(dir, 30*time.Minute)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
 	}
 }

@@ -31,6 +31,7 @@ import (
 	"hobstack/internal/mcpauth"
 	"hobstack/internal/mcpregistry"
 	"hobstack/internal/models"
+	"hobstack/internal/mods"
 	"hobstack/internal/pkgs"
 	"hobstack/internal/runner"
 	wizard "hobstack/internal/setup" // alias: in package web, "setup" is the helper from the tests
@@ -109,6 +110,10 @@ type Server struct {
 	findGH   func() string  // tests: where gh is ("" = not installed); nil = pkgs.FindGH
 	newGH    func() pkgs.GH // tests inject a fake gh; nil = the real one (pkgs.NewGH(pkgs.FindGH()))
 	homeWarn sync.Once      // the share scan logs once that the home folder is unknown
+
+	// mods (SetMods); nil = the mods routes answer 503 and /mods/ serves nothing
+	mods      *mods.Store
+	modStages modStages // where each staged mod came from (in memory, 30 min)
 }
 
 func New(st *store.Store, tm *team.Team, runs *runner.Manager, hub *events.Hub, mcpHandler http.Handler,
@@ -145,6 +150,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /", http.FileServerFS(static))
 	mux.HandleFunc("GET /themes/{slug}/{file...}", s.themeFile) // wins over the static files: built-in themes are served by the store
 	s.themeRoutes(mux)
+	s.modRoutes(mux) // also GET /mods/{slug}/{rev}/{file...}, which wins over the static files
 	mux.HandleFunc("GET /api/info", s.info)
 	mux.HandleFunc("GET /api/update", s.getUpdate)
 	mux.HandleFunc("POST /api/update/check", s.checkUpdate)

@@ -636,6 +636,15 @@ func (s *Store) Delete(slug string, keepData bool) error {
 	return nil
 }
 
+// Files returns the files of an installed mod (the linked folder for a linked mod), e.g. to compare with an update.
+func (s *Store) Files(slug string) (map[string][]byte, error) {
+	folder, _, err := s.source(slug)
+	if err != nil {
+		return nil, err
+	}
+	return readFiles(folder)
+}
+
 // Export writes the mod's files as a zip (the linked folder for a linked mod).
 func (s *Store) Export(slug string, w io.Writer) error {
 	folder, _, err := s.source(slug)
