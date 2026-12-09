@@ -2612,7 +2612,8 @@ textarea.sh-readme { font: 12.5px/1.55 var(--mono); min-height: 360px; }
 .mod-tab-body .empty, .mod-page .empty { margin: 40px auto; }
 .mod-task-tabs { display: contents; } /* its buttons are tabs of .modal-tabs */
 .mod-needs { display: grid; gap: 10px; }
-.mod-needs:empty { display: none; }
+.mod-needs:not(:has(> :not([hidden]))) { display: none; } /* empty, or every card says it has nothing */
+.mod-task-panes:not(:has(> :not([hidden]))) { display: none; } /* no extra gap in the modal grid while no mod tab is open */
 .mod-link { color: var(--teal); text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
 .mod-subnav { display: flex; gap: 2px; margin-bottom: 16px; }
 .mod-subnav[hidden] { display: none; }

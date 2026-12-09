@@ -154,6 +154,7 @@ function discard(inst) {
   inst.controller.abort();
   for (const link of inst.links) link.remove();
   for (const set of listeners.values()) for (const l of [...set]) if (l.inst === inst) set.delete(l);
+  for (let i = keyClashes.length - 1; i >= 0; i--) if (keyClashes[i].inst === inst) keyClashes.splice(i, 1);
 }
 
 // unload: the mod's cleanup, then everything it registered goes
@@ -163,7 +164,6 @@ function unload(inst) {
   // each unregister only removes its own entry: one the new version replaced stays
   for (const rec of inst.recs) rec.off?.();
   if (instances.get(inst.slug) === inst) instances.delete(inst.slug);
-  for (let i = keyClashes.length - 1; i >= 0; i--) if (keyClashes[i].inst === inst) keyClashes.splice(i, 1);
 }
 
 // report: an error of a mod: in the console, once per (slug, rev, message) to the server (Settings > Mods shows it),
@@ -538,7 +538,8 @@ export function needsSlot(getProject, onChange) {
   const box = el("div", { class: "mod-needs" });
   const drawn = new Map(); // "slug.id" -> {item, node, has, teardown}
   const ctx = { get project() { return getProject(); } };
-  const changed = () => onChange?.();
+  let ready = false; // the first draw happens while the caller is still being built: it is not told
+  const changed = () => { if (ready) onChange?.(); };
   function draw() {
     const items = placeItems("needs");
     for (const [k, d] of drawn) {
@@ -567,6 +568,7 @@ export function needsSlot(getProject, onChange) {
   }
   const off = onPlacesChange(draw);
   draw();
+  ready = true;
   return {
     el: box,
     has: () => [...drawn.values()].some((d) => d.has),
@@ -579,7 +581,8 @@ export function needsSlot(getProject, onChange) {
 const slots = new Set(); // the sidebar slots of the top bars built so far: {wrap, draw, destroy}
 
 // pruneSlots: the slots whose top bar left the page are torn down (called on route changes and redraws). A slot
-// counts as shown once it was seen on the page (a top bar is built before it is put in the page).
+// counts as shown once it was seen on the page (a top bar is built before it is put in the page; modSidebar also
+// checks right after mount, so a top bar rebuilt inside a route is counted too).
 function pruneSlots() {
   for (const s of slots) {
     if (s.wrap.isConnected) s.shown = true;
@@ -632,6 +635,8 @@ export function modSidebar() {
   const off = onPlacesChange(() => { pruneSlots(); if (slots.has(slot)) slot.draw(); });
   slots.add(slot);
   slot.draw();
+  // the next frame: the top bar is on the page by then (or never will be, if its route was abandoned)
+  requestAnimationFrame(() => { if (wrap.isConnected) slot.shown = true; });
   return wrap;
 }
 
