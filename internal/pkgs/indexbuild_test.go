@@ -106,3 +106,68 @@ func TestIndexBuildChanged(t *testing.T) {
 		t.Fatal("stars differ: changed")
 	}
 }
+
+const goodMod = `{"schema":1,"name":"Clock","slug":"clock","version":"0.2.0","author":"zed","description":"A clock",
+ "permissions":["data","notify"],"places":["sidebar","command"],"preview":"shot.png"}`
+
+// modsFake serves a mod repo found by topic:hobstack-mod, a package repo found by topic:hobstack-package
+// and a mod repo whose mod.json is invalid (skipped).
+func modsFake(t *testing.T) *Builder {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/search/repositories", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") != "1" {
+			fmt.Fprint(w, `{"items":[]}`)
+			return
+		}
+		switch r.URL.Query().Get("q") {
+		case "topic:hobstack-mod":
+			fmt.Fprint(w, `{"items":[
+			 {"full_name":"o/clock","default_branch":"main","stargazers_count":5,"pushed_at":"2026-12-03T10:00:00Z","created_at":"2026-01-01T10:00:00Z"},
+			 {"full_name":"o/badmod","default_branch":"main","stargazers_count":1,"pushed_at":"2026-12-03T10:00:00Z"}]}`)
+		default:
+			fmt.Fprint(w, `{"items":[{"full_name":"o/good","default_branch":"main","stargazers_count":7,"pushed_at":"2026-12-01T10:00:00Z"}]}`)
+		}
+	})
+	for repo, sha := range map[string]string{"o/clock": "c0ffee1234567", "o/good": "abcdef1234567", "o/badmod": "badbad1234567"} {
+		mux.HandleFunc("/repos/"+repo+"/commits/main", func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintf(w, `{"sha":%q}`, sha)
+		})
+	}
+	mux.HandleFunc("/o/clock/c0ffee1234567/mod.json", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, goodMod) })
+	mux.HandleFunc("/o/badmod/badbad1234567/mod.json", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"schema":1,"name":"X","slug":"Bad Slug"}`)
+	})
+	mux.HandleFunc("/o/good/abcdef1234567/hobstack.json", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, goodManifest) })
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return &Builder{APIURL: srv.URL, RawURL: srv.URL, HTTP: srv.Client(), Log: func(string, ...any) {}}
+}
+
+func TestIndexIncludesMods(t *testing.T) {
+	b := modsFake(t)
+	idx, err := b.Build(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Packages) != 2 {
+		t.Fatalf("want a package and a mod, got %+v", idx.Packages)
+	}
+	var mod, pkg IndexEntry
+	for _, e := range idx.Packages {
+		if e.Kind == "mod" {
+			mod = e
+		} else {
+			pkg = e
+		}
+	}
+	if pkg.Kind != "package" || pkg.Repo != "o/good" {
+		t.Fatalf("bad package entry %+v", pkg)
+	}
+	if mod.Repo != "o/clock" || mod.Slug != "clock" || mod.Name != "Clock" || mod.Version != "0.2.0" || mod.Author != "zed" ||
+		mod.Stars != 5 || mod.Commit != "c0ffee1234567" || mod.Path != "" ||
+		strings.Join(mod.Places, ",") != "sidebar,command" || strings.Join(mod.Permissions, ",") != "data,notify" ||
+		mod.Preview != b.RawURL+"/o/clock/c0ffee1234567/shot.png" {
+		t.Fatalf("bad mod entry %+v", mod)
+	}
+}

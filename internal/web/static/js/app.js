@@ -113,7 +113,7 @@ const routes = [
   { pattern: /^#\/library\/(tools|skills|mcp)$/, view: (root, m) => libraryView(root, m[1]) },
   { pattern: /^#\/library\/item\/(\d+)(?:\?tab=(\w+))?$/, view: (root, m) => libraryItemView(root, Number(m[1]), m[2]) },
   { pattern: /^#\/library\/?$/, view: () => { location.hash = "#/library/tools"; } },
-  { pattern: /^#\/gallery\/?$/, view: (root) => galleryView(root) },
+  { pattern: /^#\/gallery\/?(?:\?tab=(\w+))?$/, view: (root, m) => galleryView(root, m[1]) },
   { pattern: /^#\/gallery\/installed\/(\d+)$/, view: (root, m) => installedPackageView(root, Number(m[1])) },
   // a package of the gallery index, by its source: #/gallery/<owner>/<repo>[/<folder>]
   { pattern: /^#\/gallery\/([\w.-]+)\/([\w.-]+)(?:\/(.+))?$/, view: (root, m) => galleryPackageView(root, `${m[1]}/${m[2]}`, m[3] ? safeDecode(m[3]) : "") },

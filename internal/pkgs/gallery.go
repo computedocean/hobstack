@@ -23,8 +23,10 @@ const (
 	gallerySchema = 1
 )
 
-// IndexEntry is one package listed in the gallery index.
+// IndexEntry is one package or one mod listed in the gallery index. Kind is "package" or "mod"; an entry
+// without a kind (an index written before mods existed) is a package.
 type IndexEntry struct {
+	Kind        string    `json:"kind,omitempty"`
 	Repo        string    `json:"repo"`
 	Path        string    `json:"path"`
 	Name        string    `json:"name"`
@@ -40,9 +42,15 @@ type IndexEntry struct {
 	Stars       int       `json:"stars"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 	CreatedAt   time.Time `json:"createdAt"` // when the repo was created (the gallery's "New" sort); zero in older indexes
+
+	// Only for mods (Kind "mod"), read from mod.json.
+	Slug        string   `json:"slug,omitempty"`
+	Places      []string `json:"places,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
+	Preview     string   `json:"preview,omitempty"` // raw GitHub URL of mod.json's preview image at Commit
 }
 
-// Index is the gallery's index.json.
+// Index is the gallery's index.json. Packages holds the mods too (see IndexEntry.Kind).
 type Index struct {
 	Schema    int          `json:"schema"`
 	Generated time.Time    `json:"generated"`

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"hobstack/internal/mods"
 	"hobstack/internal/skillsrc"
 )
 
@@ -45,34 +46,10 @@ type searchResult struct {
 // skipped; a failure of the search itself (rate limit included) is an error, so the caller keeps the old index.
 func (b *Builder) Build(ctx context.Context) (Index, error) {
 	idx := Index{Schema: gallerySchema, Generated: time.Now().UTC(), Packages: []IndexEntry{}}
-	seen := map[string]bool{} // the search can repeat a repo between pages; keep the first
-	for page := 1; page <= searchPages; page++ {
-		var res searchResult
-		q := fmt.Sprintf("/search/repositories?q=topic:hobstack-package&sort=stars&per_page=%d&page=%d", searchPerPage, page)
-		data, err := b.get(ctx, b.APIURL+q)
-		if err == nil {
-			err = json.Unmarshal(data, &res)
-		}
-		if err != nil {
-			return Index{}, fmt.Errorf("search page %d: %w", page, err)
-		}
-		if len(res.Items) == 0 {
-			break
-		}
-		for _, it := range res.Items {
-			if seen[it.FullName] {
-				continue
-			}
-			seen[it.FullName] = true
-			e, err := b.entry(ctx, it.FullName, it.DefaultBranch)
-			if err != nil {
-				b.logf("skipping %s: %v", it.FullName, err)
-				continue
-			}
-			e.Stars = it.Stars
-			e.UpdatedAt = it.PushedAt
-			e.CreatedAt = it.CreatedAt
-			idx.Packages = append(idx.Packages, e)
+	// Packages and mods are searched by their own topic. A repo is kept once per kind (it may hold both).
+	for _, kind := range []string{"package", "mod"} {
+		if err := b.collect(ctx, &idx, kind); err != nil {
+			return Index{}, err
 		}
 	}
 	sort.SliceStable(idx.Packages, func(i, j int) bool {
@@ -85,22 +62,96 @@ func (b *Builder) Build(ctx context.Context) (Index, error) {
 	return idx, nil
 }
 
-// entry reads the manifest at the repo's default-branch head. The manifest is at the repo root (Path "").
-func (b *Builder) entry(ctx context.Context, repo, branch string) (IndexEntry, error) {
+// collect adds the entries of one kind ("package" or "mod") found by the topic search.
+func (b *Builder) collect(ctx context.Context, idx *Index, kind string) error {
+	seen := map[string]bool{} // the search can repeat a repo between pages; keep the first
+	for page := 1; page <= searchPages; page++ {
+		var res searchResult
+		q := fmt.Sprintf("/search/repositories?q=topic:hobstack-%s&sort=stars&per_page=%d&page=%d", kind, searchPerPage, page)
+		data, err := b.get(ctx, b.APIURL+q)
+		if err == nil {
+			err = json.Unmarshal(data, &res)
+		}
+		if err != nil {
+			return fmt.Errorf("search page %d: %w", page, err)
+		}
+		if len(res.Items) == 0 {
+			break
+		}
+		for _, it := range res.Items {
+			if seen[it.FullName] {
+				continue
+			}
+			seen[it.FullName] = true
+			var e IndexEntry
+			if kind == "mod" {
+				e, err = b.modEntry(ctx, it.FullName, it.DefaultBranch)
+			} else {
+				e, err = b.entry(ctx, it.FullName, it.DefaultBranch)
+			}
+			if err != nil {
+				b.logf("skipping %s: %v", it.FullName, err)
+				continue
+			}
+			e.Stars = it.Stars
+			e.UpdatedAt = it.PushedAt
+			e.CreatedAt = it.CreatedAt
+			idx.Packages = append(idx.Packages, e)
+		}
+	}
+	return nil
+}
+
+// headCommit returns the sha of the default branch's head.
+func (b *Builder) headCommit(ctx context.Context, repo, branch string) (string, error) {
 	if !skillsrc.ValidRepo(repo) || branch == "" {
-		return IndexEntry{}, fmt.Errorf("invalid repository %q", repo)
+		return "", fmt.Errorf("invalid repository %q", repo)
 	}
 	data, err := b.get(ctx, b.APIURL+"/repos/"+repo+"/commits/"+url.PathEscape(branch))
 	if err != nil {
-		return IndexEntry{}, fmt.Errorf("head commit: %w", err)
+		return "", fmt.Errorf("head commit: %w", err)
 	}
 	var c struct {
 		SHA string `json:"sha"`
 	}
 	if err := json.Unmarshal(data, &c); err != nil || c.SHA == "" {
-		return IndexEntry{}, fmt.Errorf("head commit: unexpected answer")
+		return "", fmt.Errorf("head commit: unexpected answer")
 	}
-	raw, err := b.get(ctx, b.RawURL+"/"+repo+"/"+c.SHA+"/hobstack.json")
+	return c.SHA, nil
+}
+
+// modEntry reads mod.json at the repo's default-branch head (the mod is at the repo root, like packages).
+func (b *Builder) modEntry(ctx context.Context, repo, branch string) (IndexEntry, error) {
+	sha, err := b.headCommit(ctx, repo, branch)
+	if err != nil {
+		return IndexEntry{}, err
+	}
+	raw, err := b.get(ctx, b.RawURL+"/"+repo+"/"+sha+"/mod.json")
+	if err != nil {
+		return IndexEntry{}, fmt.Errorf("mod.json: %w", err)
+	}
+	m, err := mods.Parse(raw, "dev") // "dev" skips the minHobstack check: the app checks it at install
+	if err != nil {
+		return IndexEntry{}, err
+	}
+	e := IndexEntry{
+		Kind: "mod", Repo: repo, Name: m.Name, Slug: m.Slug, Description: m.Description, Author: m.Author,
+		Version: m.Version, MinHobstack: m.MinHobstack, Commit: sha,
+		Places: m.Places, Permissions: m.Permissions,
+	}
+	if m.Preview != "" && !strings.Contains(m.Preview, "..") && !strings.HasPrefix(m.Preview, "/") {
+		e.Preview = b.RawURL + "/" + repo + "/" + sha + "/" + m.Preview
+	}
+	return e, nil
+}
+
+// entry reads the manifest at the repo's default-branch head. The manifest is at the repo root (Path "").
+func (b *Builder) entry(ctx context.Context, repo, branch string) (IndexEntry, error) {
+	sha, err := b.headCommit(ctx, repo, branch)
+	if err != nil {
+		return IndexEntry{}, err
+	}
+	raw, err := b.get(ctx, b.RawURL+"/"+repo+"/"+sha+"/hobstack.json")
 	if err != nil {
 		return IndexEntry{}, fmt.Errorf("hobstack.json: %w", err)
 	}
@@ -109,8 +160,8 @@ func (b *Builder) entry(ctx context.Context, repo, branch string) (IndexEntry, e
 		return IndexEntry{}, err
 	}
 	e := IndexEntry{
-		Repo: repo, Path: "", Name: m.Name, Description: m.Description, Author: m.Author,
-		Version: m.Version, MinHobstack: m.MinHobstack, Commit: c.SHA,
+		Kind: "package", Repo: repo, Path: "", Name: m.Name, Description: m.Description, Author: m.Author,
+		Version: m.Version, MinHobstack: m.MinHobstack, Commit: sha,
 		Tags: m.Tags, Kinds: m.Kinds(), Roles: len(m.Roles),
 	}
 	if e.Tags == nil {
