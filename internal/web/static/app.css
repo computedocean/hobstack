@@ -796,6 +796,8 @@ input:disabled, textarea:disabled, select:disabled { opacity: .55; }
 .md ul, .md ol { padding-left: 20px; display: grid; gap: 4px; }
 .md li::marker { color: var(--muted); }
 .md strong { color: var(--text); font-weight: 650; }
+/* an agent of the project named in a text (md.js agentText): bold everywhere, in its surrounding color */
+.agent-mention { font-weight: 650; }
 .md-h { font-weight: 650; color: var(--text); }
 .md code { font: 12.5px var(--mono); background: rgba(0, 0, 0, .25); border-radius: 5px; padding: 1px 5px; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 .md-file { display: inline-flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }

@@ -1,3 +1,4 @@
+import { agentText } from "./md.js";
 import { api } from "./api.js";
 import { el, toast } from "./ui.js";
 
@@ -42,7 +43,7 @@ export function questionBox(q, { agentName, avatar, taskRef, onDone }) {
   const options = q.options || [];
   return el("div", { class: "question" },
     el("div", { class: "question-head" }, avatar || null, el("strong", {}, agentName), taskRef ? " · " + taskRef : null),
-    el("p", { class: "question-text" }, q.text),
+    el("p", { class: "question-text" }, agentText(q.text)),
     options.length ? el("div", { class: "actions" }, options.map((o) => button(o, "btn small", () => send(o)))) : null,
     el("div", { class: "question-answer" }, answer,
       button("Send", "btn primary small", () => send(answer.value)),

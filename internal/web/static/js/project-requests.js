@@ -1,3 +1,4 @@
+import { agentText } from "./md.js";
 import { api } from "./api.js";
 import { el, toast } from "./ui.js";
 
@@ -21,7 +22,7 @@ export function workRequestBox(r, { onDone }) {
       ` · ${r.ref}`),
     r.text ? el("details", { class: "agent-request-more" },
       el("summary", {}, "Show description"),
-      el("p", { class: "question-text" }, r.text)) : null,
+      el("p", { class: "question-text" }, agentText(r.text))) : null,
     el("div", { class: "actions" },
       act("Approve", "btn small primary", `/api/project-requests/${r.id}/approve`),
       act("Dismiss", "btn small", `/api/project-requests/${r.id}/dismiss`)));

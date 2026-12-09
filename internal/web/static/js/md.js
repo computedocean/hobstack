@@ -1,5 +1,6 @@
 import { el } from "./ui.js";
 import { highlightInto, languageFor } from "./highlight.js";
+import { mentionRegex, splitMentions } from "./agent-mention-logic.js";
 
 // Minimal Markdown for the texts written by agents (reports, messages).
 // It knows: paragraphs, lists (- * 1.), headings (#), ``` blocks and diff lines (+/-),
@@ -31,20 +32,30 @@ export function statBadge(s) {
     el("span", { class: s.removed ? "change-del" : "change-del zero" }, `−${s.removed}`));
 }
 
+// The names of the open project's agents: shown in bold wherever they appear in a text
+// (chat, reports, task descriptions). Set by the project page, cleared on the other pages.
+let agentRe = null;
+export function setAgentNames(names) { agentRe = mentionRegex(names); }
+
+// agentText: the text with the agents' names as <strong class="agent-mention">.
+export function agentText(text) {
+  return splitMentions(text, agentRe).map((p) => typeof p === "string" ? p : el("strong", { class: "agent-mention" }, p.agent));
+}
+
 // plain: plain text; modified-file paths written without `` also get +N −M
 function plain(text, stats) {
-  if (!stats || !stats.size) return [text];
+  if (!stats || !stats.size) return agentText(text);
   const out = [];
   const re = /[\w.\-/\\]+\.\w+(:\d+)?/g;
   let last = 0, m;
   while ((m = re.exec(text))) {
     const s = fileStat(m[0], stats);
     if (!s) continue;
-    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m.index > last) out.push(...agentText(text.slice(last, m.index)));
     out.push(el("span", { class: "md-file" }, el("span", { class: "md-path" }, m[0]), statBadge(s)));
     last = re.lastIndex;
   }
-  if (last < text.length) out.push(text.slice(last));
+  if (last < text.length) out.push(...agentText(text.slice(last)));
   return out;
 }
 
@@ -207,14 +218,14 @@ export function codeBlock(pre, raw) {
 // become colored code, so a pasted snippet reads well.
 export function userText(text) {
   const parts = text.split(/^\s*```[^\n]*$/m);
-  if (parts.length < 3) return document.createTextNode(text);
+  if (parts.length < 3) { const frag = document.createDocumentFragment(); frag.append(...agentText(text)); return frag; }
   const frag = document.createDocumentFragment();
   const tags = [...text.matchAll(/^\s*```([^\n]*)$/gm)].map((m) => m[1].trim());
   parts.forEach((part, i) => {
     const inCode = i % 2 === 1 && i < parts.length - 1; // an unclosed ``` stays text
     if (!inCode) {
       const t = part.replace(/^\n|\n$/g, "");
-      if (t) frag.append(t);
+      if (t) frag.append(...agentText(t));
       return;
     }
     const tag = tags[i - 1] || "";

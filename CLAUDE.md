@@ -766,6 +766,11 @@ Shell still goes through the command rules and the fixed denials; a run with no 
 write, changes go through start_task). The UI no longer shows "Write files" / "Shell commands" (ui.TOOLS: packages, git, web), the
 Needs you buttons Enable Shell / Allow writing files and POST /api/access/{id}/enable-shell|enable-write are gone, and packages do
 not flag shell (pkgs.flaggedTools: packages, web). The no-shell branches in team (computed command requests, Enable Shell) are unreachable.
+Done (agent names in bold): on a project's pages every name of one of its agents is bold wherever it appears in text: markdown
+(chat, reports, descriptions, conversation, memory, map notes), the user's messages, the chat's event rows, task titles on cards and
+in the modal, and the Needs you texts (questions, agent / MCP / project requests, fill-ins). md.js setAgentNames (set by workspace.js
+renderAll, cleared by app.js off project pages) + agentText (<strong class="agent-mention">); the matching is in agent-mention-logic.js
+(tested: exact case, whole words with Unicode letters, longest name first, "You" skipped). Not inside `code` or code blocks.
 Next (separate sub-projects, each with spec + plan):
 2. Library of agents reused between projects (team templates are done through community packages)
 3. Live approvals (--permission-prompt-tool), global "Live activity" feed

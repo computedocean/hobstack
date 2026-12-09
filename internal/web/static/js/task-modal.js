@@ -5,7 +5,7 @@ import { openFileView, shellTag, commitTag } from "./file-view.js";
 import { flowView } from "./flow.js";
 import { agentPicker } from "./agent-picker.js";
 import { taskFilesView } from "./task-files.js";
-import { renderMarkdown, changeStats, statBadge } from "./md.js";
+import { renderMarkdown, changeStats, statBadge, agentText } from "./md.js";
 import { decideBox, todoCopy } from "./decide.js";
 import { attachMentions } from "./mentions.js";
 import { onPasteFiles } from "./paste.js";
@@ -271,7 +271,7 @@ export function taskModal({ projectId, taskId, project, info = {}, onClose, acti
         el("span", {}, project.name || "Project"), el("span", { class: "crumb-sep", "aria-hidden": "true" }, "/"),
         el("span", { class: "task-id" }, `T-${t.number}`),
         el("span", { class: "grow" }), copyBtn, closeBtn),
-      el("h2", { id: titleId, class: "modal-title" }, t.title));
+      el("h2", { id: titleId, class: "modal-title" }, agentText(t.title)));
     renderSide(t, agent, who, waiting, stuck, queuedInStage);
 
     // first we remove "Loading..." and put in the stable nodes

@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { el, toast } from "./ui.js";
+import { setAgentNames } from "./md.js";
 import { projectsView, projectFormView } from "./projects.js";
 import { workspaceView, parseWorkspaceRoute } from "./workspace.js";
 import { setupView } from "./setup.js";
@@ -143,6 +144,7 @@ async function route() {
   const inProject = hash.match(/^#\/p\/(\d+)/);
   if (inProject) touchRecent(Number(inProject[1])); // the order in the project switcher
   if (inProject) openTab(Number(inProject[1]), hash); else refreshTabs(); // the project tabs
+  if (!inProject) setAgentNames([]); // agent names are bold only on their project's pages
   updateRail(); // own window: the recent projects on the left
   updateTitle(hash);
   const key = r.key ? r.key(m) : null;

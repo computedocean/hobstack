@@ -1,3 +1,4 @@
+import { agentText } from "./md.js";
 import { api } from "./api.js";
 import { el, avatar, kindOf, toast, effortLabel } from "./ui.js";
 
@@ -28,7 +29,7 @@ export function agentRequestBox(r, { lead, onDone }) {
       el("strong", {}, `${r.leadName || "A lead"} wants to add ${s.name}`),
       r.ref ? ` · ${r.ref}` : null),
     el("p", { class: "question-text" }, `${s.role} · ${s.model}${s.effort ? ` (${effortLabel(s.effort).toLowerCase()} effort)` : ""} · tools: ${tools}`),
-    el("p", { class: "question-text" }, r.reason),
+    el("p", { class: "question-text" }, agentText(r.reason || "")),
     more,
     el("div", { class: "actions" },
       act("Approve", "btn small primary", `/api/agent-requests/${r.id}/approve`),

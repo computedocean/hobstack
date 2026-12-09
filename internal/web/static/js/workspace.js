@@ -22,7 +22,7 @@ import { statsView } from "./stats.js";
 import { memoryView } from "./memory.js";
 import { mapView } from "./map.js";
 import { brainstormView } from "./brainstorm.js";
-import { renderMarkdown, userText, collapsible } from "./md.js";
+import { renderMarkdown, userText, collapsible, setAgentNames, agentText } from "./md.js";
 import { attachMentions, attachSkills } from "./mentions.js";
 import { openCodeExplorer, shortcutLabel, modKey } from "./code-explorer.js";
 import { libraryProposalBox, librarySharePrompt } from "./library-cards.js";
@@ -415,6 +415,7 @@ export async function workspaceView(root, projectId, route) {
 
   // ---------- drawing ----------
   function renderAll() {
+    setAgentNames(state.project.agents.map((a) => a.name)); // bold agent names in every text on the page
     renderHeader();
     applyDrawer();
     renderTabs();
@@ -504,7 +505,7 @@ export async function workspaceView(root, projectId, route) {
     const agent = state.project.agents.find((a) => a.id === f.agentId);
     return el("div", { class: "question fill-in" },
       el("div", { class: "question-head" }, el("strong", {}, `To fill in \u00b7 ${f.open}`)),
-      el("p", { class: "question-text fill-title" }, f.title),
+      el("p", { class: "question-text fill-title" }, agentText(f.title)),
       f.first ? el("p", { class: "question-text hint" }, f.first) : null,
       el("div", { class: "actions" },
         el("span", { class: "task-id" }, `T-${f.number}`), agent ? el("span", { class: "hint" }, agent.name) : null,
@@ -1665,7 +1666,7 @@ export async function workspaceView(root, projectId, route) {
       },
     },
       labels.length ? el("span", { class: "task-labels" }, labels) : null,
-      el("span", { class: "task-title" }, t.title),
+      el("span", { class: "task-title" }, agentText(t.title)),
       line,
       el("span", { class: "task-foot" },
         el("span", { class: "task-id" }, ref(t)),
@@ -1892,12 +1893,12 @@ export async function workspaceView(root, projectId, route) {
     const parts = [];
     let last = 0;
     for (const mt of head.matchAll(/\bT-(\d+)\b/g)) {
-      parts.push(head.slice(last, mt.index));
+      parts.push(...agentText(head.slice(last, mt.index)));
       const t = (state.project.tasks || []).find((x) => x.number === Number(mt[1]));
       parts.push(t ? el("a", { class: "event-task", href: `#/p/${projectId}/tasks/${t.id}` }, mt[0]) : mt[0]);
       last = mt.index + mt[0].length;
     }
-    parts.push(head.slice(last));
+    parts.push(...agentText(head.slice(last)));
     return el("div", { class: "event", "data-id": m.id, title: long ? "The full text is on the task" : null }, parts);
   }
 

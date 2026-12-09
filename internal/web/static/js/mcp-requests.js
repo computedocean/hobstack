@@ -1,3 +1,4 @@
+import { agentText } from "./md.js";
 import { el, toast, avatar, kindOf } from "./ui.js";
 import { api } from "./api.js";
 
@@ -46,7 +47,7 @@ export function mcpRequestBox(r, { agent, onDone }) {
       el("strong", {}, `${r.agentName || "An agent"} wants the MCP server ${r.name}`),
       r.ref ? ` · ${r.ref}` : null),
     r.description ? el("p", { class: "question-text" }, r.description) : null,
-    el("p", { class: "question-text" }, r.reason),
+    el("p", { class: "question-text" }, agentText(r.reason || "")),
     el("div", { class: "mcp-request-cmd" }, el("span", { class: "label" }, local ? "COMMAND" : "URL"), el("code", {}, what)),
     r.existing ? el("p", { class: "question-text hint" }, "Already in your library: installing turns it on in this project.") : null,
     inputs.length ? el("div", { class: "mcp-request-secrets" }, inputs.map((i) =>
