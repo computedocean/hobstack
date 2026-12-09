@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -97,6 +98,59 @@ func TestExecTimeoutKillsGroup(t *testing.T) {
 	}
 }
 
+func TestExecHugeTimeoutRuns(t *testing.T) {
+	needsUnix(t)
+	e := modsEnv(t)
+	e.hostMod(t, `["exec"]`, "", "")
+	// 1e12 s would overflow time.Duration if converted before the clamp (a negative timeout = instant).
+	code, raw := e.do(t, "POST", "/api/mods/host/exec", map[string]any{"cmd": "echo", "args": []string{"hi"}, "timeout": 1e12})
+	var out execOut
+	json.Unmarshal(raw, &out)
+	if code != http.StatusOK || out.TimedOut || out.Code != 0 || out.Stdout != "hi\n" {
+		t.Fatalf("%d %s", code, raw)
+	}
+}
+
+func TestExecTruncatedAndMissingCwd(t *testing.T) {
+	needsUnix(t)
+	e := modsEnv(t)
+	e.hostMod(t, `["exec"]`, "", "")
+	// 2 MB on stdout: cut at 1 MB, with truncated
+	code, raw := e.do(t, "POST", "/api/mods/host/exec", map[string]any{"cmd": "head", "args": []string{"-c", "2097152", "/dev/zero"}})
+	var out struct {
+		Stdout    string `json:"stdout"`
+		Truncated bool   `json:"truncated"`
+	}
+	json.Unmarshal(raw, &out)
+	if code != http.StatusOK || !out.Truncated || len(out.Stdout) != 1<<20 {
+		t.Fatalf("%d truncated %v len %d", code, out.Truncated, len(out.Stdout))
+	}
+	code, raw = e.do(t, "POST", "/api/mods/host/exec", map[string]any{"cmd": "echo"})
+	if code != http.StatusOK || strings.Contains(string(raw), `"truncated":true`) {
+		t.Fatalf("small output: %d %s", code, raw)
+	}
+	missing := filepath.Join(t.TempDir(), "nope")
+	code, raw = e.do(t, "POST", "/api/mods/host/exec", map[string]any{"cmd": "pwd", "cwd": missing})
+	if code != http.StatusBadRequest || !strings.Contains(string(raw), "The folder does not exist: "+missing) {
+		t.Fatalf("missing cwd: %d %s", code, raw)
+	}
+}
+
+func TestLocalAddr(t *testing.T) {
+	for addr, want := range map[string]bool{
+		"8.8.8.8": false, "1.1.1.1": false, "2606:4700::1111": false,
+		"127.0.0.1": true, "10.1.2.3": true, "192.168.1.1": true, "172.16.0.1": true, "169.254.169.254": true,
+		"100.64.0.1": true, "0.0.0.0": true, "0.1.2.3": true, "224.0.0.1": true,
+		"::1": true, "::": true, "fe80::1": true, "fc00::1": true, "::ffff:127.0.0.1": true, "::ffff:8.8.8.8": false,
+		"64:ff9b::808:808": true, "64:ff9b::7f00:1": true,
+		"::127.0.0.1": true, "::10.0.0.1": true, "::8.8.8.8": false,
+	} {
+		if got := localAddr(netip.MustParseAddr(addr)); got != want {
+			t.Errorf("%s: %v, want %v", addr, got, want)
+		}
+	}
+}
+
 func TestExecSettingInEnv(t *testing.T) {
 	needsUnix(t)
 	e := modsEnv(t)
@@ -134,11 +188,12 @@ type fetchOut struct {
 func TestFetchHostNotDeclared(t *testing.T) {
 	e := modsEnv(t)
 	e.hostMod(t, `["network"]`, `["api.example.com"]`, "")
-	for _, u := range []string{"https://other.example.com/x", "ftp://api.example.com/x"} {
-		code, raw := e.do(t, "POST", "/api/mods/host/fetch", map[string]any{"url": u})
-		if code != http.StatusForbidden && code != http.StatusBadRequest {
-			t.Fatalf("%s: %d %s", u, code, raw)
-		}
+	if code, raw := e.do(t, "POST", "/api/mods/host/fetch", map[string]any{"url": "https://other.example.com/x"}); code != http.StatusForbidden ||
+		!strings.Contains(string(raw), `did not declare the host`) {
+		t.Fatalf("undeclared host: %d %s", code, raw)
+	}
+	if code, raw := e.do(t, "POST", "/api/mods/host/fetch", map[string]any{"url": "ftp://api.example.com/x"}); code != http.StatusBadRequest {
+		t.Fatalf("ftp: %d %s", code, raw)
 	}
 	// without the permission
 	e2 := modsEnv(t)

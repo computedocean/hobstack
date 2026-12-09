@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -45,6 +46,7 @@ func (s *Server) modHostRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/mods/{slug}/exec", s.modExec)
 	mux.HandleFunc("POST /api/mods/{slug}/fetch", s.modFetch)
 	mux.HandleFunc("GET /api/mods/{slug}/data", s.modDataList)
+	// (The slug "staged" is reserved, so no mod loses its data key "file" to the staged route.)
 	// GET .../data/{key} would conflict in ServeMux with GET /api/mods/staged/{token}/file (both match
 	// /api/mods/staged/data/file and neither is more specific), so the GET is registered on the wider
 	// pattern, which the staged route beats, and modDataGet answers 404 unless {sub} is "data".
@@ -106,12 +108,15 @@ func substituteSettings(s string, vals map[string]any) string {
 type cappedBuffer struct {
 	buf bytes.Buffer
 	max int
+	cut bool // something was dropped
 }
 
 func (c *cappedBuffer) Write(p []byte) (int, error) {
-	if room := c.max - c.buf.Len(); room > 0 {
-		c.buf.Write(p[:min(room, len(p))])
+	room := max(c.max-c.buf.Len(), 0)
+	if len(p) > room {
+		c.cut = true
 	}
+	c.buf.Write(p[:min(room, len(p))])
 	return len(p), nil
 }
 
@@ -134,6 +139,9 @@ func (s *Server) modCwd(slug, cwd string) (string, error) {
 		return "", errModCwd
 	}
 	resolved, err := filepath.EvalSymlinks(cwd)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", badRequest("The folder does not exist: " + cwd)
+	}
 	if err != nil {
 		return "", errModCwd
 	}
@@ -186,10 +194,12 @@ func (s *Server) modExec(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	timeout := modExecTimeout
-	if in.Timeout > 0 {
-		timeout = min(time.Duration(in.Timeout*float64(time.Second)), modExecMaxTimeout)
+	// Clamp the seconds before converting: a huge float would overflow time.Duration.
+	secs := in.Timeout
+	if secs <= 0 {
+		secs = modExecTimeout.Seconds()
 	}
+	timeout := time.Duration(min(secs, modExecMaxTimeout.Seconds()) * float64(time.Second))
 	vals, err := s.mods.Settings(slug)
 	if err != nil {
 		modFail(w, err)
@@ -235,6 +245,7 @@ func (s *Server) modExec(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"code": code, "stdout": stdout.buf.String(), "stderr": stderr.buf.String(), "timedOut": timedOut,
+		"truncated": stdout.cut || stderr.cut,
 	})
 }
 
@@ -255,13 +266,32 @@ func (e *hostRefusedError) Error() string {
 	return fmt.Sprintf("This mod did not declare the host %q.", e.host)
 }
 
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+var (
+	cgnat      = netip.MustParsePrefix("100.64.0.0/10") // carrier-grade NAT
+	thisNet    = netip.MustParsePrefix("0.0.0.0/8")     // "this network": 0.x.x.x reaches the machine itself
+	nat64      = netip.MustParsePrefix("64:ff9b::/96")  // NAT64: an IPv4 address behind an IPv6 one
+	v4compat   = netip.MustParsePrefix("::/96")         // the old IPv4-compatible form ::a.b.c.d
+	blockedNet = []netip.Prefix{cgnat, thisNet, nat64}
+)
 
-// localAddr: loopback, private, link-local, unspecified, multicast or carrier-grade NAT.
+// localAddr: loopback, private, link-local, unspecified, multicast, carrier-grade NAT, 0.0.0.0/8, NAT64,
+// or an IPv4-compatible ::a.b.c.d whose IPv4 is one of these.
 func localAddr(ip netip.Addr) bool {
 	ip = ip.Unmap()
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsInterfaceLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() || cgnat.Contains(ip)
+	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsInterfaceLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
+		return true
+	}
+	for _, p := range blockedNet {
+		if p.Contains(ip) {
+			return true
+		}
+	}
+	if ip.Is6() && v4compat.Contains(ip) {
+		b := ip.As16()
+		return localAddr(netip.AddrFrom4([4]byte(b[12:])))
+	}
+	return false
 }
 
 // declaredLiterally: the mod's network list holds exactly this IP or "localhost"; only then may the

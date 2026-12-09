@@ -45,8 +45,10 @@ var (
 	settingTypes = []string{"text", "secret", "bool", "select", "number"}
 )
 
-// reservedSlugs are core section ids and built-in names that a mod cannot take.
-var reservedSlugs = []string{"tasks", "team", "files", "memory", "map", "brainstorm", "stats", "settings", "library", "gallery", "mods"}
+// reservedSlugs are core section ids and built-in names that a mod cannot take; "staged", "install" and "link"
+// are fixed segments of the /api/mods/ routes (a mod by that name would collide with them).
+var reservedSlugs = []string{"tasks", "team", "files", "memory", "map", "brainstorm", "stats", "settings", "library", "gallery", "mods",
+	"staged", "install", "link"}
 
 var (
 	slugRe    = regexp.MustCompile(`^[a-z0-9-]+$`)
