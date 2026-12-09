@@ -766,6 +766,25 @@ Shell still goes through the command rules and the fixed denials; a run with no 
 write, changes go through start_task). The UI no longer shows "Write files" / "Shell commands" (ui.TOOLS: packages, git, web), the
 Needs you buttons Enable Shell / Allow writing files and POST /api/access/{id}/enable-shell|enable-write are gone, and packages do
 not flag shell (pkgs.flaggedTools: packages, web). The no-shell branches in team (computed command requests, Enable Shell) are unreachable.
+Done (mods, spec in docs/superpowers/specs/2026-12-09-hobstack-mods-design.md, contract in docs/mods.md): a mod is a folder of trusted JS (mod.json
+schema 1 + main.js exporting activate(hs), optional style.css / README / preview) that adds features to the web UI. Package internal/mods
+(manifest.go: Parse is the only validator, permissions exec / network / data / notify / clipboard as a disclosure and not a sandbox, places
+project-tab / task-tab / sidebar / command / key / link / needs / page, settings form, reserved slugs; store.go: files under <data>/mods, staging, zip /
+folder / GitHub / linked-folder sources, limits 200 files / 10 MB / 2 MB per file, settings.json 64 KB and data.json 5 MB at 0600). Migration 053 (mods,
+mod_requests). API /api/mods* (list, install, link, enable, delete, update check / prepare, export, settings, error / ok reports) and /mods/<slug>/<rev>/<file>
+(content-hash rev); the app-level SSE stream /api/events ("mods", "appearance"; events.Hub PublishApp) beside the project's. Host endpoints
+POST /api/mods/<slug>/exec (no shell, cwd only in a project folder or the mod's files folder, 30 s default / 600 s max, 1 MB per stream), /fetch (hosts from
+mod.json, 5 redirects, 30 s / 10 MB, private and loopback addresses only when declared literally, dial-time address check; ${setting:key} replaced
+server-side, so secrets never reach the page, and settings-filled headers follow redirects to other declared hosts), /data (GET/PUT/DELETE) and /notify; each
+checks the declared permission. The MCP tool propose_mod (agents; max 3 open per project, folder read through os.OpenRoot) makes a request in Needs you
+(api_mod_requests.go), and the user ALWAYS approves, even with Full autonomy. UI: static/js/mods.js (loader after the first route, the hs API: projectTab /
+taskTab / sidebarBlock / command / key / needsCard / page / linkHandler, css, on, background (one page only, navigator.locks), projects / project / tasks / task /
+agents / memory / needs / current, createTask / comment / sendMessage / answer / remember / open / openTask / toast, exec / fetch / data / settings / notify /
+clipboard, ui, api); a reload imports the new version before unloading the old one, and a failing new version leaves the old one running;
+mods-logic.js (tested: key specs, "+" cannot be bound, shift+digit never matches, registry, link matching), mods-install.js (the install screen),
+mods-settings.js (Settings > Mods, global "Load mods" switch), the Mods tab of Gallery (own index array, topic hobstack-mod). ?mods=off skips the loader for
+a page load. docs/mods.md documents it all; docs/examples/mods/hello is the example. At startup web.SeedLibrary also adds once (seeds table) the published,
+non-default skill hobstack-mods (internal/web/seed/hobstack-mods/SKILL.md = the workflow + docs/mods.md, kept equal by a test).
 Next (separate sub-projects, each with spec + plan):
 2. Library of agents reused between projects (team templates are done through community packages)
 3. Live approvals (--permission-prompt-tool), global "Live activity" feed

@@ -1,6 +1,10 @@
 package web
 
 import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"hobstack/internal/store"
@@ -86,5 +90,66 @@ func TestSeedAtlassianExistingProxy(t *testing.T) {
 	}
 	if items := seededAtlassian(t, e); len(items) != 1 || items[0].Name != "atlassian-local" {
 		t.Fatalf("%+v", items)
+	}
+}
+
+func seededModsSkill(t *testing.T, e *libEnv) []store.LibraryItem {
+	t.Helper()
+	items, err := e.st.ListLibraryItemsAnyStatus(store.KindSkill)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return items
+}
+
+func TestSeedModsSkillOnce(t *testing.T) {
+	e := setupLib(t)
+	for range 2 {
+		if err := e.srv.SeedLibrary(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items := seededModsSkill(t, e)
+	if len(items) != 1 {
+		t.Fatalf("items: %d", len(items))
+	}
+	it := items[0]
+	if it.Name != "hobstack-mods" || it.Status != store.ItemPublished || it.IsDefault || it.MadeBy != "You" ||
+		it.Description != "Write HobStack mods: tabs, panels, commands and automations for the HobStack UI" {
+		t.Fatalf("%+v", it)
+	}
+	if ins, err := e.st.ListItemInstalls(it.ID); err != nil || len(ins) != 0 {
+		t.Fatalf("installs %v %v", ins, err)
+	}
+	// the published version has SKILL.md with the docs' contract in it
+	body, err := os.ReadFile(filepath.Join(e.lib.Root, "items", strconv.FormatInt(it.ID, 10), "1.0", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(body), "---\nname: hobstack-mods\n") || !strings.Contains(string(body), "propose_mod") {
+		t.Fatalf("SKILL.md: %.200s", body)
+	}
+
+	// deleted by the user: not added again
+	if err := e.st.DeleteLibraryItem(it.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.srv.SeedLibrary(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(seededModsSkill(t, e)); n != 0 {
+		t.Fatalf("re-added after delete: %d", n)
+	}
+}
+
+// the seeded SKILL.md carries the whole contract: every line of docs/mods.md is in it
+func TestModsSkillMatchesDocs(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/mods.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := strings.Cut(string(doc), "\n")
+	if !strings.HasSuffix(string(modsSkillMD), strings.TrimLeft(body, "\n")) {
+		t.Fatal("internal/web/seed/hobstack-mods/SKILL.md is out of date: regenerate it from docs/mods.md")
 	}
 }
