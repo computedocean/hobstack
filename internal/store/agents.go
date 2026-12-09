@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -60,18 +61,29 @@ func scanAgent(sc scanner) (Agent, error) {
 	if err := json.Unmarshal([]byte(tools), &a.Tools); err != nil {
 		return Agent{}, err
 	}
-	if a.Tools == nil {
-		a.Tools = []string{}
-	}
+	a.Tools = WithAlwaysTools(a.Tools)
 	a.CreatedAt = parseTime(created)
 	return a, nil
 }
 
-func toolsJSON(tools []string) string {
-	if tools == nil {
-		tools = []string{}
+// AlwaysTools: the tools every agent has, whatever its row says: all agents write files and run commands.
+// Shell still goes through the command rules (Allow / Ask / Block) and the fixed denials, and a run with no
+// task stays read-only (prompt.ReadOnlyTools drops write), so changes are made on a task.
+var AlwaysTools = []string{"write", "shell"}
+
+// WithAlwaysTools returns tools with AlwaysTools added in front when missing (never nil).
+func WithAlwaysTools(tools []string) []string {
+	out := make([]string, 0, len(tools)+len(AlwaysTools))
+	for _, t := range AlwaysTools {
+		if !slices.Contains(tools, t) {
+			out = append(out, t)
+		}
 	}
-	b, _ := json.Marshal(tools)
+	return append(out, tools...)
+}
+
+func toolsJSON(tools []string) string {
+	b, _ := json.Marshal(WithAlwaysTools(tools))
 	return string(b)
 }
 
@@ -91,9 +103,7 @@ func insertAgent(ex execer, a *Agent) error {
 	if a.ID, err = res.LastInsertId(); err != nil {
 		return err
 	}
-	if a.Tools == nil {
-		a.Tools = []string{}
-	}
+	a.Tools = WithAlwaysTools(a.Tools)
 	a.CreatedAt = parseTime(created)
 	return nil
 }

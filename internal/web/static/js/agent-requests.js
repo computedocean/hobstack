@@ -17,7 +17,9 @@ export function agentRequestBox(r, { lead, onDone }) {
     buttons.push(b);
     return b;
   };
-  const tools = (s.tools || []).length ? s.tools.join(", ") : "read only";
+  // write and shell are on every agent (store.AlwaysTools): only the extra tools are listed
+  const extra = (s.tools || []).filter((t) => t !== "write" && t !== "shell");
+  const tools = extra.length ? extra.join(", ") : "no extra tools";
   const more = el("details", { class: "agent-request-more" },
     el("summary", {}, "Show instructions"),
     el("p", { class: "question-text" }, s.instructions || ""));

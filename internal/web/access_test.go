@@ -23,15 +23,14 @@ func TestAccessInResponses(t *testing.T) {
 	var d struct {
 		AccessRequests int `json:"accessRequests"`
 		Access         []struct {
-			ID             int64  `json:"id"`
-			AgentID        int64  `json:"agentId"`
-			AgentName      string `json:"agentName"`
-			TaskID         *int64 `json:"taskId"`
-			Ref            string `json:"ref"`
-			Tool           string `json:"tool"`
-			Detail         string `json:"detail"`
-			Count          int    `json:"count"`
-			CanEnableShell bool   `json:"canEnableShell"`
+			ID        int64  `json:"id"`
+			AgentID   int64  `json:"agentId"`
+			AgentName string `json:"agentName"`
+			TaskID    *int64 `json:"taskId"`
+			Ref       string `json:"ref"`
+			Tool      string `json:"tool"`
+			Detail    string `json:"detail"`
+			Count     int    `json:"count"`
 		} `json:"access"`
 	}
 	json.Unmarshal(raw, &d)
@@ -39,11 +38,8 @@ func TestAccessInResponses(t *testing.T) {
 		t.Fatalf("%s", raw)
 	}
 	a := d.Access[0]
-	if a.AgentName != "Beacon" || a.Ref != task.Ref() || a.Tool != "Bash" || a.Detail != "npm test" || !a.CanEnableShell || a.TaskID == nil {
+	if a.AgentName != "Beacon" || a.Ref != task.Ref() || a.Tool != "Bash" || a.Detail != "npm test" || a.TaskID == nil {
 		t.Fatalf("%+v", a)
-	}
-	if d.Access[1].CanEnableShell {
-		t.Fatalf("WebFetch has no Enable Shell: %+v", d.Access[1])
 	}
 	_, raw = e.do(t, "GET", "/api/projects", nil)
 	var cards []struct {
@@ -77,48 +73,6 @@ func TestAccessDismiss(t *testing.T) {
 	}
 	if code, _ := e.do(t, "POST", "/api/access/99999/dismiss", nil); code != 404 {
 		t.Fatalf("nonexistent: %d", code)
-	}
-	if code, _ := e.do(t, "POST", "/api/access/99999/enable-shell", nil); code != 404 {
-		t.Fatalf("nonexistent enable-shell: %d", code)
-	}
-}
-
-func TestAccessEnableShell(t *testing.T) {
-	e := setup(t)
-	p := e.createProject(t, t.TempDir())
-	w := e.addWorker(t, p.ID, "Beacon")
-	w.Tools, w.Role = []string{"write"}, "Builder"
-	if err := e.st.UpdateAgent(w); err != nil {
-		t.Fatal(err)
-	}
-	e.st.RecordAccessDenial(p.ID, w.ID, nil, "Bash", "npm test", "")
-	e.st.RecordAccessDenial(p.ID, w.ID, nil, "WebFetch", "https://x.dev", "")
-	reqs, _ := e.st.ListOpenAccessRequests(p.ID)
-
-	// a tool other than Bash: 409, nothing changed
-	if code, _ := e.do(t, "POST", "/api/access/"+itoa(reqs[1].ID)+"/enable-shell", nil); code != 409 {
-		t.Fatalf("WebFetch: %d", code)
-	}
-	if code, raw := e.do(t, "POST", "/api/access/"+itoa(reqs[0].ID)+"/enable-shell", nil); code != 204 {
-		t.Fatalf("enable-shell: %d %s", code, raw)
-	}
-	got, _ := e.st.GetAgent(w.ID)
-	if !slices.Contains(got.Tools, "shell") || !slices.Contains(got.Tools, "write") || got.Role != "Builder" || got.Name != "Beacon" {
-		t.Fatalf("agent: %+v", got)
-	}
-	open, _ := e.st.ListOpenAccessRequests(p.ID)
-	if len(open) != 1 || open[0].Tool != "WebFetch" {
-		t.Fatalf("open: %+v", open)
-	}
-	// the second time on the same row: the tool is not duplicated
-	e.st.RecordAccessDenial(p.ID, w.ID, nil, "Bash", "make", "")
-	open, _ = e.st.ListOpenAccessRequests(p.ID)
-	if code, _ := e.do(t, "POST", "/api/access/"+itoa(open[1].ID)+"/enable-shell", nil); code != 204 {
-		t.Fatalf("second time: %d", code)
-	}
-	got, _ = e.st.GetAgent(w.ID)
-	if n := len(got.Tools); n != 2 {
-		t.Fatalf("tools duplicate: %v", got.Tools)
 	}
 }
 
@@ -242,38 +196,5 @@ func TestDetailUserCanDecide(t *testing.T) {
 		if !slices.Equal(d.UserDecides, want) {
 			t.Fatalf("autonomy=%v userDecides: %s", auto, raw)
 		}
-	}
-}
-
-func TestAccessEnableWrite(t *testing.T) {
-	e := setup(t)
-	p := e.createProject(t, t.TempDir())
-	w := e.addWorker(t, p.ID, "Beacon")
-	w.Tools = []string{"shell"}
-	if err := e.st.UpdateAgent(w); err != nil {
-		t.Fatal(err)
-	}
-	e.st.RecordAccessDenial(p.ID, w.ID, nil, "Write", "/w/.gitignore", "")
-	_, raw := e.do(t, "GET", "/api/projects/"+itoa(p.ID), nil)
-	var d struct {
-		Access []struct {
-			ID             int64 `json:"id"`
-			CanEnableShell bool  `json:"canEnableShell"`
-			CanEnableWrite bool  `json:"canEnableWrite"`
-		} `json:"access"`
-	}
-	json.Unmarshal(raw, &d)
-	if len(d.Access) != 1 || d.Access[0].CanEnableShell || !d.Access[0].CanEnableWrite {
-		t.Fatalf("%s", raw)
-	}
-	if code, raw := e.do(t, "POST", "/api/access/"+itoa(d.Access[0].ID)+"/enable-write", nil); code != 204 {
-		t.Fatalf("enable-write: %d %s", code, raw)
-	}
-	got, _ := e.st.GetAgent(w.ID)
-	if !slices.Equal(got.Tools, []string{"shell", "write"}) {
-		t.Fatalf("tools: %v", got.Tools)
-	}
-	if n, _ := e.st.CountOpenAccessRequests(p.ID); n != 0 {
-		t.Fatalf("it stayed open: %d", n)
 	}
 }

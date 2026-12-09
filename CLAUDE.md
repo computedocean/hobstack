@@ -756,6 +756,12 @@ feedbackAsk (nil = on); GET /api/feedback {due, ask, repo, version, os} (the fir
 PUT {ask?, snooze?} (snooze = now + 7 days: Send, Later, Esc, outside click). app.js calls maybeAskFeedback after the first route: once per
 page load, 5 s later, only after the intro and never over .cs-overlay / .upd-overlay / .modal-overlay. Settings > General > Feedback: the
 weekly switch and Send feedback… (the same popup at any time).
+Done (write and shell always on): every agent has the tools write and shell, whatever its row says: store.AlwaysTools,
+added by scanAgent / insertAgent / toolsJSON (store.WithAlwaysTools), so the wizard, add_agent, packages and old agents all get them.
+Shell still goes through the command rules and the fixed denials; a run with no task stays read-only (prompt.ReadOnlyTools drops
+write, changes go through start_task). The UI no longer shows "Write files" / "Shell commands" (ui.TOOLS: packages, git, web), the
+Needs you buttons Enable Shell / Allow writing files and POST /api/access/{id}/enable-shell|enable-write are gone, and packages do
+not flag shell (pkgs.flaggedTools: packages, web). The no-shell branches in team (computed command requests, Enable Shell) are unreachable.
 Next (separate sub-projects, each with spec + plan):
 2. Library of agents reused between projects (team templates are done through community packages)
 3. Live approvals (--permission-prompt-tool), global "Live activity" feed

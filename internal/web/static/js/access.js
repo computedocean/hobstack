@@ -4,10 +4,9 @@ import { stuckAge } from "./stuck.js";
 import { signInButton } from "./mcp-signin.js";
 
 // accessBox: a tool refused to an agent ("Beacon was denied Bash" + the command); a refused skill has "Add <skill> to this project".
-// Buttons: Enable Shell for <agent> (only if r.canEnableShell), Allow package installs
-// (only if r.canEnablePackages), Open <agent>, Dismiss.
+// Buttons: Allow package installs (only if r.canEnablePackages), Open <agent>, Dismiss.
 // With a prefix (r.kind "ask" or "command"): Allow "<prefix>" on T-N (or in this chat), Allow in this
-// project (ask only, with Shell), Block (ask only), Enable Shell (only without Shell), Dismiss.
+// project (ask only), Block (ask only), Dismiss. Every agent has write and shell (store.AlwaysTools).
 // onDone is called after a successful action; onOpen(href, event) as in stuckBox.
 export function accessBox(r, { agent, projectId, onDone, onOpen }) {
   const name = r.agentName || "Agent";
@@ -50,7 +49,6 @@ export function accessBox(r, { agent, projectId, onDone, onOpen }) {
         act(`Allow "${r.prefix}" ${where}`, "btn small primary", `/api/access/${r.id}/allow-task`),
         r.kind === "ask" && r.hasShell ? act(`Allow "${r.prefix}" in this project`, "btn small", `/api/access/${r.id}/allow-project`) : null,
         r.kind === "ask" ? act("Block", "btn small", `/api/access/${r.id}/block-project`) : null,
-        r.canEnableShell ? act(`Enable Shell for ${name}`, "btn small", `/api/access/${r.id}/enable-shell`) : null,
         act("Dismiss", "btn small", `/api/access/${r.id}/dismiss`)));
   }
   const href = `#/p/${projectId}/team/${r.agentId}`;
@@ -81,8 +79,6 @@ export function accessBox(r, { agent, projectId, onDone, onOpen }) {
       r.detail ? " · " : null,
       el("span", { class: "stuck-age", "data-since": r.updatedAt }, stuckAge(r.updatedAt)), " ago"),
     el("div", { class: "actions" },
-      r.canEnableShell ? act(`Enable Shell for ${name}`, "btn small primary", `/api/access/${r.id}/enable-shell`) : null,
-      r.canEnableWrite ? act(`Allow writing files for ${name}`, "btn small primary", `/api/access/${r.id}/enable-write`) : null,
       r.canEnablePackages ? act(`Allow package installs for ${name}`, "btn small primary", `/api/access/${r.id}/enable-packages`) : null,
       el("a", { class: "btn small", href, onclick: (e) => onOpen?.(href, e) }, `Open ${name}`),
       act("Dismiss", "btn small", `/api/access/${r.id}/dismiss`)));

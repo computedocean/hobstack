@@ -229,7 +229,7 @@ func TestAgentCRUD(t *testing.T) {
 	code, raw := e.do(t, "POST", path, good)
 	var a store.Agent
 	json.Unmarshal(raw, &a)
-	if code != 201 || a.ParentID == nil || *a.ParentID != root.ID || len(a.Tools) != 2 {
+	if code != 201 || a.ParentID == nil || *a.ParentID != root.ID || len(a.Tools) != 3 {
 		t.Fatalf("create: %d %s", code, raw)
 	}
 	if code, _ := e.do(t, "POST", path, map[string]any{"name": "rook", "model": "sonnet"}); code != http.StatusConflict {

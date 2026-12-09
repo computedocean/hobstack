@@ -468,37 +468,6 @@ func TestEnableShellClosesOtherBashRequests(t *testing.T) {
 	}
 }
 
-// Allow in this project does not help an agent without Shell: neither directly, nor through maturing the requests
-func TestAllowInProjectSkipsAgentsWithoutShell(t *testing.T) {
-	f := setup(t)
-	f.rook.Tools = []string{"shell"}
-	f.vera.Tools = []string{"git"}
-	f.st.UpdateAgent(f.rook)
-	f.st.UpdateAgent(f.vera)
-	for _, a := range []store.Agent{f.rook, f.vera} {
-		f.tm.work.Lock()
-		f.tm.recordDenials(activeRun{projectID: f.p.ID, taskID: f.task(t, "X", a, store.StatusInProgress).ID}, a, []runner.Denial{{Tool: "Bash", Detail: "git push"}})
-		f.tm.work.Unlock()
-	}
-	reqs, _ := f.st.ListOpenAccessRequests(f.p.ID)
-	if len(reqs) != 2 || reqs[1].AgentID != f.vera.ID {
-		t.Fatalf("%+v", reqs)
-	}
-	if err := f.tm.AllowCommandInProject(reqs[1].ID); !errors.Is(err, ErrNoProjectRule) {
-		t.Fatalf("err = %v", err)
-	}
-	if err := f.tm.AllowCommandInProject(reqs[0].ID); err != nil {
-		t.Fatal(err)
-	}
-	open, _ := f.st.ListOpenAccessRequests(f.p.ID)
-	if len(open) != 1 || open[0].AgentID != f.vera.ID {
-		t.Fatalf("Vera's request should have stayed: %+v", open)
-	}
-	if p, _ := f.st.Undelivered(f.vera.ID); len(p) != 0 {
-		t.Fatalf("Vera woken for nothing: %+v", p)
-	}
-}
-
 // a computed prefix approved on the task also passes if it became an Ask rule in the meantime (the grant lifts Ask)
 func TestNoShellAllowWhenRuleIsAskNow(t *testing.T) {
 	f := setup(t)

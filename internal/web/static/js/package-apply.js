@@ -8,7 +8,8 @@ import { describeSchedule, applySummary } from "./gallery-logic.js";
 // the previewHash of the preview on screen as is; a 409 brings a fresh preview to check again.
 // All the package's text comes from a stranger: only through el() / textContent.
 
-const RISKY_TOOL = { shell: "runs shell commands", packages: "installs packages", web: "searches the web" };
+const RISKY_TOOL = { packages: "installs packages", web: "searches the web" };
+const ALWAYS_TOOLS = ["write", "shell"]; // every agent has them (store.AlwaysTools): not shown as tags
 const TOOL_LABEL = Object.fromEntries(TOOLS.map((t) => [t.id, t.label]));
 const RULE_FLAG = {
   allow: "Allows a command no rule covers yet",
@@ -129,7 +130,7 @@ export function renderPreview(container, preview, choices, onChange, opts = {}) 
         avatar(a.finalName, "worker", 28), name,
         a.role ? el("span", { class: "muted pa-role" }, a.role) : null,
         el("span", { class: "grow" }),
-        el("span", { class: "pa-tools" }, a.tools.map((t) => el("span", {
+        el("span", { class: "pa-tools" }, a.tools.filter((t) => !ALWAYS_TOOLS.includes(t)).map((t) => el("span", {
           class: "tool-tag" + (RISKY_TOOL[t] ? " risky" : ""), title: RISKY_TOOL[t] ? `This agent ${RISKY_TOOL[t]}` : TOOL_LABEL[t] || t,
         }, t)))),
       text ? el("details", { class: "pa-instr" },

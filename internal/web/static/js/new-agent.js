@@ -53,7 +53,7 @@ export async function newAgentView(root, projectId, parentHint) {
     folder.value = String(boss?.folderId ?? folders[0].id);
   };
   folder?.addEventListener("change", () => { folder.dataset.touched = "1"; });
-  const tools = TOOLS.map((t) => ({ ...t, box: el("input", { type: "checkbox", checked: t.id === "write" || t.id === "shell" }) }));
+  const tools = TOOLS.map((t) => ({ ...t, box: el("input", { type: "checkbox", checked: false }) }));
   const toolHints = { shell: "rm -rf, sudo, git push stay blocked", web: "search and fetch pages" };
 
   const preview = el("div", { class: "na-tree" });
@@ -157,7 +157,7 @@ export async function newAgentView(root, projectId, parentHint) {
         el("div", { class: "na-tools" }, tools.map((t) => el("label", { class: "check" }, t.box,
           el("span", { class: "grow" }, t.label.replace(/ \(.*\)$/, "")),
           toolHints[t.id] ? el("span", { class: "na-tool-hint" }, toolHints[t.id]) : null))),
-        el("span", { class: "hint" }, "Reading files is always allowed. Write files: only inside the agent's folder.")),
+        el("span", { class: "hint" }, "Every agent reads files, writes inside its own folder and runs shell commands; the commands go through the command rules (Settings > Commands).")),
       note));
 
   root.append(

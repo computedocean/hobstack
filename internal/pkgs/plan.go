@@ -72,7 +72,7 @@ type PreviewAgent struct {
 	FinalName    string   `json:"finalName"`
 	Role         string   `json:"role"`
 	Tools        []string `json:"tools"`
-	FlaggedTools []string `json:"flaggedTools"` // shell, packages, web
+	FlaggedTools []string `json:"flaggedTools"` // packages, web
 	Instructions string   `json:"instructions"`
 }
 
@@ -116,8 +116,9 @@ const (
 
 func skipRole(id string) string { return "role " + id + " not mapped" }
 
-// flaggedTools: tools that reach outside the agent's folder; the preview points them out.
-var flaggedTools = []string{"shell", "packages", "web"}
+// flaggedTools: tools that reach outside the agent's folder; the preview points them out. Shell is not
+// flagged: every agent has it (store.AlwaysTools) and it goes through the command rules.
+var flaggedTools = []string{"packages", "web"}
 
 const maxAgentName = 40 // as setup.ValidateProposal
 

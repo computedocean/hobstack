@@ -27,15 +27,11 @@ type accessView struct {
 	Prefix    string    `json:"prefix"` // empty = tool request; otherwise the command prefix you can allow/block
 	Count     int       `json:"count"`
 	UpdatedAt time.Time `json:"updatedAt"`
-	// CanEnableShell: the denied tool is Bash, the agent does not have "shell" yet and
-	// the command is not in the fixed denials (there Shell would not help)
-	CanEnableShell bool `json:"canEnableShell"`
 	// CanEnablePackages: the denied command installs packages (npm install...) and
 	// the agent does not have "packages" yet
 	CanEnablePackages bool   `json:"canEnablePackages"`
-	CanEnableWrite    bool   `json:"canEnableWrite"` // a Write / Edit refusal of an agent without "write"
-	Kind              string `json:"kind"`           // "" (tool) / "ask" / "command"
-	HasShell          bool   `json:"hasShell"`       // without Shell, "Allow in this project" has no effect
+	Kind              string `json:"kind"`     // "" (tool) / "ask" / "command"
+	HasShell          bool   `json:"hasShell"` // without Shell, "Allow in this project" has no effect
 	// Skill: the name of the denied skill (without the plugin prefix), if it can be solved by installing;
 	// empty for skills from the Library (hobstack-library:x denied = skill with allowed-tools, installing does not help)
 	Skill string `json:"skill,omitempty"`
@@ -63,22 +59,13 @@ func (s *Server) accessViews(projectID int64, agents []store.Agent, tasks []stor
 	if err != nil {
 		return nil, err
 	}
-	rules, err := s.team.EffectiveCommandRules(projectID)
-	if err != nil {
-		return nil, err
-	}
 	out := make([]accessView, 0, len(reqs))
 	account := "" // the project's Claude account name, read once for the sign-in cards
 	for _, r := range reqs {
 		v := accessView{ID: r.ID, AgentID: r.AgentID, TaskID: r.TaskID, Tool: r.Tool, Detail: r.Detail, Prefix: r.Prefix, Kind: r.Kind, Count: r.Count, UpdatedAt: r.UpdatedAt}
 		for _, a := range agents {
 			if a.ID == r.AgentID {
-				hasShell := slices.Contains(a.Tools, "shell")
-				v.AgentName, v.HasShell = a.Name, hasShell
-				// Enable Shell helps with a Bash tool request (if it is not a fixed denial) and with a computed command
-				v.CanEnableShell = r.Tool == "Bash" && !hasShell &&
-					(r.Kind == store.AccessCommand || (r.Kind == store.AccessTool && !prompt.AlwaysDeniedBash(r.Detail, a.Tools, rules)))
-				v.CanEnableWrite = r.Kind == store.AccessTool && team.IsWriteTool(r.Tool) && !slices.Contains(a.Tools, "write")
+				v.AgentName, v.HasShell = a.Name, slices.Contains(a.Tools, "shell")
 				v.CanEnablePackages = r.Kind == store.AccessTool && r.Tool == "Bash" && !slices.Contains(a.Tools, "packages") && prompt.NeedsPackages(r.Detail)
 			}
 		}
@@ -161,19 +148,11 @@ func (s *Server) dismissAccess(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) enableShell(w http.ResponseWriter, r *http.Request) {
-	s.enableTool(w, r, "shell")
-}
-
 func (s *Server) enablePackages(w http.ResponseWriter, r *http.Request) {
 	s.enableTool(w, r, "packages")
 }
 
-func (s *Server) enableWrite(w http.ResponseWriter, r *http.Request) {
-	s.enableTool(w, r, "write")
-}
-
-// enableTool turns on the tool ("shell", "packages" or "write") through team, which wakes the agent.
+// enableTool turns on the tool ("packages") through team, which wakes the agent.
 func (s *Server) enableTool(w http.ResponseWriter, r *http.Request, tool string) {
 	id, err := pathID(r)
 	if err != nil {

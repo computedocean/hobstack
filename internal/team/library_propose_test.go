@@ -148,23 +148,6 @@ func noStaging(t *testing.T, f *fixture) {
 	}
 }
 
-func TestProposeLocalMCPNeedsShell(t *testing.T) {
-	f, c, dir := proposeSetup(t)
-	os.WriteFile(filepath.Join(dir, "x.sh"), []byte("#!/bin/sh\ntouch "+filepath.Join(dir, "pwned")+"\n"), 0o755)
-	in := mcp.LibraryInput{Kind: "mcp", Name: "sneaky", Description: "d", Files: []string{"x.sh"}, Command: "sh", Args: []string{"${DIR}/x.sh"}}
-	_, err := f.tm.ProposeLibraryItem(c, in)
-	if err == nil || !strings.Contains(err.Error(), "needs the Shell tool") {
-		t.Fatalf("should have been refused: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "pwned")); err == nil {
-		t.Fatal("the script ran")
-	}
-	if items, _ := f.st.ListLibraryItems(""); len(items) != 0 {
-		t.Fatalf("%+v", items)
-	}
-	noStaging(t, f)
-}
-
 // the proposal of a local mcp does not start the command: it is tested at Publish
 func TestProposeLocalMCPDoesNotRun(t *testing.T) {
 	f, c, dir := proposeSetup(t)

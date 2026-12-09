@@ -55,7 +55,7 @@ func TestAddAgentDirectWithAutonomy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if a.ParentID == nil || *a.ParentID != f.lead.ID || a.CreatedBy == nil || *a.CreatedBy != f.lead.ID ||
-		a.Model != "haiku" || strings.Join(a.Tools, ",") != "git" || a.ReviewerID != nil || a.PosX != nil {
+		a.Model != "haiku" || strings.Join(a.Tools, ",") != "write,shell,git" || a.ReviewerID != nil || a.PosX != nil {
 		t.Fatalf("%+v", a)
 	}
 }
@@ -90,7 +90,7 @@ func TestAddAgentRefusals(t *testing.T) {
 		edit func(*mcp.AddAgentInput)
 		want string
 	}{
-		{"tool beyond the lead's", func(in *mcp.AddAgentInput) { in.Tools, in.ToolsSet = []string{"write", "shell"}, true }, "only give tools you have yourself: shell"},
+		{"tool beyond the lead's", func(in *mcp.AddAgentInput) { in.Tools, in.ToolsSet = []string{"write", "web"}, true }, "only give tools you have yourself: web"},
 		{"name taken", func(in *mcp.AddAgentInput) { in.Name = "rook" }, `an agent named "rook" already exists`},
 		{"unknown model", func(in *mcp.AddAgentInput) { in.Model = "gpt" }, "unknown model: gpt"},
 		{"no reason", func(in *mcp.AddAgentInput) { in.Reason = " " }, "reason is required"},
@@ -178,7 +178,7 @@ func TestApproveAgentRequest(t *testing.T) {
 
 func TestApproveRevalidates(t *testing.T) {
 	f := setup(t)
-	withTools(t, f, "write")
+	withTools(t, f, "write", "web")
 	if _, err := f.tm.AddAgent(f.leadCaller(), quinn()); err != nil {
 		t.Fatal(err)
 	}
@@ -193,15 +193,15 @@ func TestApproveRevalidates(t *testing.T) {
 	if r, _ := f.st.GetAgentRequest(reqs[0].ID); r.Status != store.AgentRequestOpen {
 		t.Fatal("the request stays open")
 	}
-	// the lead lost the requested tool (Ivo's request asks for "write", then the lead is left without tools)
+	// the lead lost the requested tool (Ivo's request asks for "web", then the lead is left without it)
 	in := quinn()
-	in.Name = "Ivo"
+	in.Name, in.Tools, in.ToolsSet = "Ivo", []string{"web"}, true
 	if _, err := f.tm.AddAgent(f.leadCaller(), in); err != nil {
 		t.Fatal(err)
 	}
 	withTools(t, f)
 	reqs, _ = f.st.ListOpenAgentRequests(f.p.ID)
-	if err := f.tm.ApproveAgentRequest(reqs[len(reqs)-1].ID); !errors.As(err, &are) || !strings.Contains(err.Error(), "write") {
+	if err := f.tm.ApproveAgentRequest(reqs[len(reqs)-1].ID); !errors.As(err, &are) || !strings.Contains(err.Error(), "web") {
 		t.Fatalf("tool lost: %v", err)
 	}
 }

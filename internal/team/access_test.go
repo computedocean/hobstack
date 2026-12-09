@@ -19,17 +19,17 @@ func runTaskWithDenials(t *testing.T, f *fixture, d []runner.Denial) store.Task 
 func TestDenialsBecomeAccessRequest(t *testing.T) {
 	f := setup(t)
 	task := runTaskWithDenials(t, f, []runner.Denial{
-		{Tool: "Bash", Detail: "ls /"}, {Tool: "Bash", Detail: "ls /etc"},
+		{Tool: "WebFetch", Detail: "https://a.test"}, {Tool: "WebFetch", Detail: "https://b.test"},
 		{Tool: "TodoWrite", Detail: "x"}, {Tool: "Task"}, {Tool: "Agent"}, {Tool: "TaskCreate"},
 	})
 	rs, _ := f.st.ListOpenAccessRequests(f.p.ID)
-	if len(rs) != 1 || rs[0].Tool != "Bash" || rs[0].Count != 1 || rs[0].Detail != "ls /" || rs[0].TaskID == nil || *rs[0].TaskID != task.ID {
+	if len(rs) != 1 || rs[0].Tool != "WebFetch" || rs[0].Count != 1 || rs[0].Detail != "https://a.test" || rs[0].TaskID == nil || *rs[0].TaskID != task.ID {
 		t.Fatalf("%+v", rs)
 	}
 	evs, _ := f.st.ListTaskEvents(task.ID)
 	found := false
 	for _, e := range evs {
-		if e.Kind == "denied" && e.Text == "Rook was denied Bash: ls /" {
+		if e.Kind == "denied" && e.Text == "Rook was denied WebFetch: https://a.test" {
 			found = true
 		}
 	}
@@ -40,10 +40,10 @@ func TestDenialsBecomeAccessRequest(t *testing.T) {
 
 func TestDenialsCountAcrossRuns(t *testing.T) {
 	f := setup(t)
-	runTaskWithDenials(t, f, []runner.Denial{{Tool: "Bash", Detail: "ls /"}})
+	runTaskWithDenials(t, f, []runner.Denial{{Tool: "WebFetch", Detail: "https://a.test"}})
 	f.task(t, "B", f.rook, store.StatusQueued)
 	mustReconcile(t, f)
-	f.fs.finish(f.fs.last(t, f.rook).ID, runner.Outcome{Status: store.RunFailed, Error: "x", Denials: []runner.Denial{{Tool: "Bash", Detail: "ls /"}}})
+	f.fs.finish(f.fs.last(t, f.rook).ID, runner.Outcome{Status: store.RunFailed, Error: "x", Denials: []runner.Denial{{Tool: "WebFetch", Detail: "https://a.test"}}})
 	// another task = another request: the approval is given on its task
 	rs, _ := f.st.ListOpenAccessRequests(f.p.ID)
 	if len(rs) != 2 || rs[0].Count != 1 || rs[1].Count != 1 || *rs[0].TaskID == *rs[1].TaskID {
@@ -63,9 +63,7 @@ func TestDenialsIgnoreFixedDenyList(t *testing.T) {
 // a run stopped after a denial (without report_done) waits for the approval: the task stays In progress, it does not go to review
 func TestDeniedRunWaitsForApproval(t *testing.T) {
 	f := setup(t)
-	f.rook.Tools = []string{"git"}
-	f.st.UpdateAgent(f.rook)
-	task := runTaskWithDenials(t, f, []runner.Denial{{Tool: "Bash", Detail: "git stash"}})
+	task := runTaskWithDenials(t, f, []runner.Denial{{Tool: "WebFetch", Detail: "https://a.test"}})
 	f.wantStatus(t, task.Number, store.StatusInProgress)
 	if !f.hasMessage(f.rook.ID, "T-1 is waiting for your approval in Needs you.") {
 		t.Fatal("the note is missing")

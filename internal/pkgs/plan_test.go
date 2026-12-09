@@ -18,7 +18,7 @@ const planManifest = `{
     { "id": "qa", "title": "QA", "match": ["qa", "test"] }
   ],
   "team": { "agents": [
-    { "name": "Ana", "role": "Tech lead", "tools": ["write", "shell", "git"], "instructions": "Split the work." },
+    { "name": "Ana", "role": "Tech lead", "tools": ["write", "shell", "web"], "instructions": "Split the work." },
     { "name": "Bob", "role": "Backend dev", "reportsTo": "Ana", "reviewedBy": "Ana", "tools": ["write"] }
   ] },
   "workflow": {
@@ -106,7 +106,7 @@ func TestPlanFlags(t *testing.T) {
 	c := DefaultChoices(m, tg)
 	p := Plan(m, tg, c)
 
-	if len(p.Agents) != 2 || !slices.Equal(p.Agents[0].FlaggedTools, []string{"shell"}) || len(p.Agents[1].FlaggedTools) != 0 {
+	if len(p.Agents) != 2 || !slices.Equal(p.Agents[0].FlaggedTools, []string{"web"}) || len(p.Agents[1].FlaggedTools) != 0 {
 		t.Fatalf("agents = %+v", p.Agents)
 	}
 	if p.Agents[0].FinalName != "Ana 2" || p.Agents[0].Instructions != "Split the work." {
@@ -120,7 +120,7 @@ func TestPlanFlags(t *testing.T) {
 	if !slices.Equal(p.Rules, want) {
 		t.Fatalf("rules = %+v", p.Rules)
 	}
-	if p.Flags != 3 { // Ana's shell + two rules
+	if p.Flags != 3 { // Ana's web + two rules
 		t.Fatalf("flags = %d", p.Flags)
 	}
 

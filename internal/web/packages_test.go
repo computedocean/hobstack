@@ -27,7 +27,7 @@ const pkgManifest = `{
   "schema": 1, "name": "Review crew", "version": "1.0.0", "description": "Two agents and a review stage",
   "roles": [ { "id": "review", "title": "Reviewer", "match": ["review"] } ],
   "team": { "agents": [
-    { "name": "Ana", "role": "Tech lead", "tools": ["write", "shell"], "instructions": "Split the work." },
+    { "name": "Ana", "role": "Tech lead", "tools": ["write", "shell", "web"], "instructions": "Split the work." },
     { "name": "Bob", "role": "Backend dev", "reportsTo": "Ana", "tools": ["write"] }
   ] },
   "workflow": {
@@ -42,7 +42,7 @@ const pkgManifest2 = `{
   "schema": 1, "name": "Review crew", "version": "1.1.0",
   "roles": [ { "id": "review", "title": "Reviewer", "match": ["review"] } ],
   "team": { "agents": [
-    { "name": "Ana", "role": "Tech lead", "tools": ["write", "shell"], "instructions": "Split the work." },
+    { "name": "Ana", "role": "Tech lead", "tools": ["write", "shell", "web"], "instructions": "Split the work." },
     { "name": "Cara", "role": "Frontend dev", "reportsTo": "Ana", "tools": ["write"] }
   ] },
   "workflow": {

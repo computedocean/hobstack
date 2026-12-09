@@ -264,9 +264,9 @@ export function clock(iso) {
 }
 
 
+// TOOLS: the tools the user picks per agent. Writing files and shell commands are not here: every agent
+// has them (store.AlwaysTools); shell still goes through the command rules.
 export const TOOLS = [
-  { id: "write", label: "Write files" },
-  { id: "shell", label: "Shell commands" },
   { id: "packages", label: "Install packages (npm, composer, pip, go get)" },
   { id: "git", label: "Git: status, diff, commit, branch" },
   { id: "web", label: "Web search" },

@@ -13,7 +13,8 @@ import { galleryEntries, filterPackages, sortPackages, describeSchedule, package
 const FILTERS = [["all", "All"], ["team", "Teams"], ["workflow", "Workflows"], ["mine", "Your packages"]];
 const SORTS = [["popular", "Popular"], ["new", "New"], ["updated", "Updated"]];
 const KIND_LABEL = { team: "Team", workflow: "Workflow" };
-const RISKY = ["shell", "packages", "web"]; // tools the apply page flags (pkgs.flaggedTools)
+const RISKY = ["packages", "web"]; // tools the apply page flags (pkgs.flaggedTools)
+const ALWAYS_TOOLS = ["write", "shell"]; // every agent has them (store.AlwaysTools): not shown as tags
 
 // view state kept while the app runs (back from a package keeps the filter and the search)
 const state = { filter: "all", sort: "popular", q: "" };
@@ -325,7 +326,7 @@ function contents(m) {
     el("span", { class: "gal-li-main" }, avatar(a.name, a.reportsTo ? "worker" : "lead", 24), el("strong", {}, a.name),
       a.role ? el("span", { class: "muted" }, a.role) : null,
       a.reportsTo ? el("span", { class: "hint" }, `reports to ${a.reportsTo}`) : el("span", { class: "hint" }, "talks to you")),
-    (a.tools || []).length ? el("span", { class: "gal-tools" }, a.tools.map((t) => el("span", { class: "tool-tag" + (RISKY.includes(t) ? " risky" : "") }, t))) : null)));
+    (a.tools || []).some((t) => !ALWAYS_TOOLS.includes(t)) ? el("span", { class: "gal-tools" }, a.tools.filter((t) => !ALWAYS_TOOLS.includes(t)).map((t) => el("span", { class: "tool-tag" + (RISKY.includes(t) ? " risky" : "") }, t))) : null)));
   add(`Roles · ${(m.roles || []).length}`, (m.roles || []).map((r) => el("li", {},
     el("span", { class: "gal-li-main" }, el("strong", {}, r.title || r.id), el("code", { class: "muted" }, r.id),
       r.agent ? el("span", { class: "hint" }, `bound to ${r.agent}`) : null),

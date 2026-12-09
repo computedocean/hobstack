@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -75,7 +76,7 @@ func TestCreateProjectAddsLeadAndDefaults(t *testing.T) {
 	if p.ID == 0 || p.MaxParallel != 0 || p.BudgetUSD != 0 {
 		t.Fatalf("proiect = %+v", p)
 	}
-	if lead.ParentID != nil || lead.Name != "Lead" || lead.Model != "sonnet" || len(lead.Tools) != 0 {
+	if lead.ParentID != nil || lead.Name != "Lead" || lead.Model != "sonnet" || strings.Join(lead.Tools, ",") != "write,shell" {
 		t.Fatalf("lead = %+v", lead)
 	}
 }
