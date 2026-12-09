@@ -132,3 +132,26 @@ func TestModErrorClearedByNewRev(t *testing.T) {
 		t.Fatalf("other rev must clear: %+v", got)
 	}
 }
+
+// A reinstall restarts the update check: an old "latest" must not outlive the new ref.
+func TestUpsertModResetsLatest(t *testing.T) {
+	s := newStore(t)
+	r := ModRow{Slug: "clock", Source: "github", Repo: "a/b", Ref: "old", Version: "1.0.0", Enabled: true}
+	if err := s.UpsertMod(r); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetModLatest("clock", "new", "2.0.0", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	r.Ref, r.Version = "new", "2.0.0"
+	if err := s.UpsertMod(r); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetMod("clock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Latest != "new" || got.LatestVersion != "" || got.CheckedAt != nil {
+		t.Fatalf("latest not reset: %+v", got)
+	}
+}

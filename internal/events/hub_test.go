@@ -154,3 +154,29 @@ loop:
 		t.Fatal("no second projects event after the first one fired")
 	}
 }
+
+// The requests that change the "needs you" count (a mod, a linked project's work, a library card) also
+// reach the app stream as a coalesced "projects" event.
+func TestNeedsYouTypesScheduleProjects(t *testing.T) {
+	for _, typ := range []string{"mod_request", "project_request", "library"} {
+		h := NewHub()
+		h.projectsDelay = 20 * time.Millisecond
+		app, cancel := h.Subscribe(AppStream)
+		h.Publish(3, typ, nil)
+		select {
+		case raw := <-app:
+			var ev struct {
+				Type string `json:"type"`
+				Data struct {
+					ProjectID int64 `json:"projectId"`
+				} `json:"data"`
+			}
+			if err := json.Unmarshal(raw, &ev); err != nil || ev.Type != "projects" || ev.Data.ProjectID != 3 {
+				t.Fatalf("%s: event = %s (%v)", typ, raw, err)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("%s: no projects event", typ)
+		}
+		cancel()
+	}
+}

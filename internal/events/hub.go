@@ -23,6 +23,7 @@ const projectsDelay = time.Second
 var projectChanges = map[string]bool{
 	"project": true, "task": true, "agent": true, "access": true,
 	"question": true, "mcp_request": true, "agent_request": true,
+	"mod_request": true, "project_request": true, "library": true,
 }
 
 type Hub struct {

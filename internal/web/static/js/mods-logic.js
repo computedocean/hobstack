@@ -81,6 +81,21 @@ export function permissionLabel(p, manifest) {
   }
 }
 
+// permissionShort: a short name for a permission, for chips (the full sentence goes in the tooltip)
+export function permissionShort(p) {
+  switch (p) {
+    case "exec": return "Runs programs";
+    case "network": return "Network";
+    case "data": return "Own data";
+    case "notify": return "Notifications";
+    case "clipboard": return "Clipboard";
+    default: return String(p);
+  }
+}
+
+// riskyPermission: the permissions that reach outside HobStack (programs, the web); their chips are marked
+export function riskyPermission(p) { return p === "exec" || p === "network"; }
+
 // runOnce: run fn while holding an exclusive lock called name (navigator.locks), so only one tab runs it at
 // a time. An old browser with no locks runs fn directly. signal (optional) gives up a request still waiting for the lock.
 export function runOnce(locks, name, fn, signal) {

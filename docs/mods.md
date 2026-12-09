@@ -21,6 +21,9 @@ mod code from calling any other `/api/` route of HobStack, and any agent that ha
 API (the same class of access as every "Needs you" approval). Install mods you trust, read the files on the install
 screen (`main.js` is shown colored), and treat an update like a new install (the screen shows the diff).
 
+A folder copied by hand into the mods folder (`<data>/mods/<slug>/`) never went through the install screen, so it
+starts **off**: it shows in Settings > Mods with its switch off, and runs only after you turn it on.
+
 ## Layout of a mod
 
 ```
@@ -70,7 +73,7 @@ commits of the project's first folder, and a "Say hello" command. To try it: Set
 | `author`, `description` | Optional text. |
 | `minHobstack` | Optional version, `1.4.0`. A mod that needs a newer HobStack is refused (local `dev` builds skip the check). |
 | `permissions` | Any of `exec`, `network`, `data`, `notify`, `clipboard` (below). Unknown values are refused. |
-| `network` | Hosts for `hs.fetch`: `api.github.com`, or `*.example.com` (subdomains only, not the bare domain). Required when `permissions` has `network`. No scheme, no path. |
+| `network` | Hosts for `hs.fetch`: `api.github.com`, or `*.example.com` (subdomains only, not the bare domain; at least two labels after `*.`, so `*.com` is refused). Required when `permissions` has `network`. No scheme, no path. |
 | `places` | Where the mod puts things: any of `project-tab`, `task-tab`, `sidebar`, `command`, `key`, `link`, `needs`, `page`. A place the mod registers but did not list only logs a console warning. |
 | `settings` | A form shown in Settings > Mods > the mod (below). |
 | `preview` | A picture in the mod's folder, shown in the Gallery. |
@@ -90,7 +93,8 @@ A host endpoint answers 403 when the mod did not declare its permission, or when
 ### Settings
 
 Each setting is `{key, label, type, options?, default?}`. Types: `text`, `secret`, `bool`, `select` (needs
-`options`), `number`. Keys are unique. The user fills the form in Settings > Mods; values are stored in the mod's
+`options`), `number`. Keys are unique. A `default` has the setting's type (a boolean, a number, one of the
+`options`, a string for `text` / `secret`). The user fills the form in Settings > Mods; values are stored in the mod's
 `settings.json` (mode 0600, max 64 KB).
 
 - `await hs.settings()` returns the values as an object. A `secret` is never sent to the page: you get
@@ -147,29 +151,42 @@ on Projects and Gallery, which keep their own search.
 `hs.on(event, fn)` listens and returns the unsubscribe function. `fn(data)` may be async; a throw is reported, not
 fatal.
 
+**Project events reach a page only for the project that page has open.** A page on project 5 gets the events of
+project 5; a page on Projects, Library or Settings gets none, and no page gets the events of the other projects.
+The app-level events (`route`, `projects`, `mods`, `appearance`) reach every page.
+
 | Event | Data | When |
 | --- | --- | --- |
-| `route` | `{route}` | The page changed (the hash). |
+| `route` | `{route}` | The page changed (the hash). Page-level, everywhere. |
+| `projects` | `{projectId}` | Something a project list shows changed in **any** project (status, tasks, agents, "needs you"); gathered, at most about one per project per second. App-level, everywhere. |
+| `mods` | `{slug}` | A mod was installed, updated, turned on or off. App-level, everywhere. |
+| `appearance` | | The theme or layout changed. App-level, everywhere. |
 | `task` | the task | A task of the open project changed (created, moved, decided, archived...). |
-| `message` | the chat message | A chat message was added. |
+| `message` | the chat message | A chat message was added in the open project. |
 | `agent` | `{id}` | An agent was added or changed. |
-| `project` | `{id}` | The project changed (settings, library, requests...). |
-| `files`, `memory`, `stages`, `map`, `brainstorm`, `access`, `library`, `mcp_auth` | a small object (usually `{id}`) | The same events the page's own streams carry. |
-| `mods` | `{slug}` | A mod was installed, updated, turned on or off. |
-| `appearance` | | The theme or layout changed (the app-level stream). |
+| `project` | `{id}` | The open project changed (settings, library, requests...). |
+| `question`, `access`, `agent_request`, `project_request`, `mcp_request`, `mod_request`, `library` | a small object | A "needs you" item of the open project appeared or closed. |
+| `files`, `memory`, `stages`, `recurring`, `map`, `brainstorm`, `mcp_auth` | a small object (usually `{id}`) | The same events the project page's own stream carries. |
 
-The project events (`task`, `message`, `agent`, `project`, `files`, ...) arrive while a project page is open and only
-for that project; `route`, `mods` and `appearance` arrive everywhere. Treat the payload as a hint: when you need the
-data, read it with `hs.task(id)` / `hs.project(pid)`.
+Treat the payload as a hint: when you need the data, read it with `hs.task(id)` / `hs.project(pid)`.
 
 **Side effects driven by events go inside `hs.background`.** Every open HobStack page (browser tab, app window)
 loads the mods, so an `hs.on` handler that creates a task or sends a notification would run once per page.
 `hs.background(fn)` runs `fn(signal)` in **one page only** (a lock shared by the pages); `signal` is aborted when the
-mod unloads or reloads. Inside it, register the listeners that do something:
+mod unloads or reloads. That page may show any project, or none, so the project events (`task`, ...) are no good
+for an automation that must see every project: listen to the app-level `projects` event and read again what you
+need (`hs.project(id)`, `hs.tasks(id)`, `hs.needs(id)`), or poll on a timer.
 
 ```js
 hs.background((signal) => {
-  hs.on("task", async (t) => { if (t.status === "done") await hs.notify({ title: "Done: " + t.title, projectId: t.projectId }); });
+  const done = new Map(); // projectId -> ids of its Done tasks already seen (a real mod could keep them in hs.data)
+  hs.on("projects", async ({ projectId }) => {
+    const known = done.get(projectId);
+    const now = await hs.tasks(projectId, { status: "done" });
+    done.set(projectId, new Set(now.map((t) => t.id)));
+    if (!known) return; // the first look at a project only learns what is already done
+    for (const t of now) if (!known.has(t.id)) await hs.notify({ title: "Done: " + t.title, projectId });
+  });
   return new Promise((resolve) => signal.addEventListener("abort", resolve)); // keep the lock while the mod is loaded
 });
 ```
@@ -184,8 +201,8 @@ All of these return promises.
 | --- | --- |
 | `hs.projects()` | The projects (as `GET /api/projects`). |
 | `hs.project(pid)` | One project with its agents, folders (`folders[].path`), tasks (without long text), stages. |
-| `hs.tasks(pid, {status?, q?})` | The project's tasks, filtered by status and by the board's search rule (title without diacritics, or `T-12` / `12`). |
-| `hs.task(id)` | The whole task (`{task, ...}`: description, result, events...). |
+| `hs.tasks(pid, {status?, q?})` | The project's tasks from the light list (no description, result or feedback), filtered by status and by the board's search rule (title without diacritics, or `T-12` / `12`). |
+| `hs.task(id)` | The whole task (`{task, ...}`: description, result, feedback, events...). |
 | `hs.agents(pid)` | The project's agents. |
 | `hs.memory(pid)` | The project's memory entries. |
 | `hs.needs(pid)` | The Needs you lists: `questions, stuck, access, agentRequests, workRequests, fillIns, libraryProposals, mcpRequests, modRequests, accountError`. |

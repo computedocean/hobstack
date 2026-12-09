@@ -5,7 +5,7 @@ import { renderDoc } from "./md-doc.js";
 import { cachedProjects, loadProjects, projectsStale } from "./project-cache.js";
 import { fold } from "./omnibox-logic.js";
 import { galleryEntries, modCards, filterPackages, sortPackages, describeSchedule, packageKey } from "./gallery-logic.js";
-import { permissionLabel } from "./mods-logic.js";
+import { permissionLabel, permissionShort, riskyPermission } from "./mods-logic.js";
 import { openInstallScreen, placesText } from "./mods-install.js";
 
 // The Gallery: community packages (teams and workflows) from the gallery index, plus the packages installed here.
@@ -273,7 +273,7 @@ function modCard(e, onInstalled) {
     el("span", { class: "gal-tags", "aria-label": "Where it appears" },
       (e.places || []).map((p) => el("span", { class: "label-tag" }, placesText([p])))),
     perms.length ? el("span", { class: "gal-tags", "aria-label": "Permissions" },
-      perms.map((p) => el("span", { class: "label-tag risky", title: permissionLabel(p, e) }, p))) : null,
+      perms.map((p) => el("span", { class: "label-tag" + (riskyPermission(p) ? " risky" : ""), title: permissionLabel(p, e) }, permissionShort(p)))) : null,
     e.description ? el("span", { class: "gal-desc" }, e.description) : null,
     el("span", { class: "gal-foot" },
       e.author ? el("span", { class: "lib-by" }, avatar(e.author, "worker", 22), el("span", {}, e.author)) : null,

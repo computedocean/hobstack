@@ -30,6 +30,9 @@ type Builder struct {
 	Token  string // optional; without it the search is rate limited much harder
 	HTTP   *http.Client
 	Log    func(format string, args ...any)
+	// PrevMods is the mod list of the index built last time (nil = none). When the mod search fails, the
+	// build keeps it instead of failing, so the packages still update.
+	PrevMods []IndexEntry
 }
 
 type searchResult struct {
@@ -43,7 +46,8 @@ type searchResult struct {
 }
 
 // Build searches the repos and reads each hobstack.json. A problem with one repo is logged and the repo
-// skipped; a failure of the search itself (rate limit included) is an error, so the caller keeps the old index.
+// skipped; a failure of the package search itself (rate limit included) is an error, so the caller keeps the
+// old index. A failure of the mod search is only logged: the mods stay as in PrevMods (or empty).
 func (b *Builder) Build(ctx context.Context) (Index, error) {
 	idx := Index{Schema: gallerySchema, Generated: time.Now().UTC(), Packages: []IndexEntry{}, Mods: []IndexEntry{}}
 	// Packages and mods are searched by their own topic. A repo is kept once per kind (it may hold both).
@@ -53,7 +57,11 @@ func (b *Builder) Build(ctx context.Context) (Index, error) {
 			into = &idx.Mods
 		}
 		if err := b.collect(ctx, into, kind); err != nil {
-			return Index{}, err
+			if kind == "package" {
+				return Index{}, err
+			}
+			b.logf("mods: search failed, keeping the previous %d mods: %v", len(b.PrevMods), err)
+			idx.Mods = append([]IndexEntry{}, b.PrevMods...)
 		}
 	}
 	for _, list := range [][]IndexEntry{idx.Packages, idx.Mods} {

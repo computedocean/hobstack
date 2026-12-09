@@ -54,13 +54,14 @@ func scanMod(sc scanner) (ModRow, error) {
 }
 
 // UpsertMod inserts the mod or replaces its install data (source, version, enabled, author). The first install
-// time, the update check and the last error stay as they were.
+// time and the last error stay as they were; the update check restarts from the new ref (latest = ref, no
+// latest version, not checked yet), so an old "Update available" never outlives a reinstall.
 func (s *Store) UpsertMod(r ModRow) error {
 	_, err := s.db.Exec(`INSERT INTO mods (slug, source, repo, path, ref, version, enabled, made_by_agent, made_in_project, installed_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(slug) DO UPDATE SET source = excluded.source, repo = excluded.repo, path = excluded.path, ref = excluded.ref,
 			version = excluded.version, enabled = excluded.enabled, made_by_agent = excluded.made_by_agent,
-			made_in_project = excluded.made_in_project`,
+			made_in_project = excluded.made_in_project, latest = excluded.ref, latest_version = '', checked_at = NULL`,
 		r.Slug, r.Source, r.Repo, r.Path, r.Ref, r.Version, r.Enabled, nullPtr(r.MadeByAgent), nullPtr(r.MadeInProject), now())
 	return err
 }

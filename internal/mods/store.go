@@ -482,6 +482,11 @@ func (s *Store) Get(slug string) (*Mod, error) {
 		return nil, err
 	}
 	if m.Slug != slug {
+		if linked != "" {
+			// The linked folder's mod.json now names another mod: keep the link visible (like a dangling
+			// one), so the user sees why and can remove it.
+			return &Mod{Slug: slug, Linked: linked, Missing: fmt.Sprintf("The folder now holds the mod %q; unlink and link again.", m.Slug)}, nil
+		}
 		return nil, refuse("The folder of %q holds a mod named %q.", slug, m.Slug)
 	}
 	// The Rev is cached: a copy never changes, a linked folder is re-checked by Changed.

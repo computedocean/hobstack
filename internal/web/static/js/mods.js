@@ -104,6 +104,9 @@ async function syncMods() {
     if (list.load && m.enabled && !m.missing) want.set(m.slug, m);
   }
   for (const inst of [...instances.values()]) if (!want.has(inst.slug)) unload(inst);
+  // a failed mod that was turned off or removed is tried again (and reported again) when it comes back
+  for (const slug of [...failed.keys()]) if (!want.has(slug)) failed.delete(slug);
+  for (const key of [...reported]) if (!want.has(key.slice(0, key.indexOf("|")))) reported.delete(key);
   const todo = [...want.values()].filter((m) => instances.get(m.slug)?.rev !== m.rev && failed.get(m.slug) !== m.rev);
   // imported and activated in parallel, then put in place in the list's (install) order, so the tabs keep their order
   const ready = await Promise.all(todo.map(prepare));

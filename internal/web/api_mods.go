@@ -153,11 +153,18 @@ func (s *Server) modsOr503(w http.ResponseWriter) *mods.Store {
 	return s.mods
 }
 
-// modRow returns the mod's row; a mod on disk without one (copied by hand) counts as an enabled "folder" mod.
+// noRow is the row of a mod on disk without one (a folder copied by hand into the mods folder): it starts
+// turned off, so nothing runs until the user turns it on in Settings > Mods. Every install path (zip, folder,
+// GitHub, link, an agent's proposal) writes its row before announcing the mod, so only hand copies get here.
+func noRow(slug string) store.ModRow {
+	return store.ModRow{Slug: slug, Source: "folder", Enabled: false}
+}
+
+// modRow returns the mod's row, or noRow for a mod on disk without one.
 func (s *Server) modRow(slug string) (store.ModRow, error) {
 	row, err := s.st.GetMod(slug)
 	if errors.Is(err, store.ErrNotFound) {
-		return store.ModRow{Slug: slug, Source: "folder", Enabled: true}, nil
+		return noRow(slug), nil
 	}
 	return row, err
 }
@@ -167,7 +174,7 @@ func (s *Server) ensureModRow(m *mods.Mod) error {
 	if _, err := s.st.GetMod(m.Slug); !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
-	r := store.ModRow{Slug: m.Slug, Source: "folder", Enabled: true}
+	r := noRow(m.Slug)
 	if m.Linked != "" {
 		r.Source, r.Path = "link", m.Linked
 	}
@@ -264,7 +271,8 @@ func (s *Server) viewMod(m mods.Mod, row store.ModRow) modView {
 		}
 		v.MadeBy = mb
 	}
-	if row.Latest != "" && row.Latest != row.Ref {
+	// Only GitHub mods are checked for updates; a row of another source never shows one.
+	if row.Source == "github" && row.Latest != "" && row.Latest != row.Ref {
 		v.LatestVersion = row.LatestVersion
 	}
 	if row.LastError != "" {
@@ -325,7 +333,7 @@ func (s *Server) listMods(w http.ResponseWriter, r *http.Request) {
 	for _, m := range list {
 		row, ok := bySlug[m.Slug]
 		if !ok {
-			row = store.ModRow{Slug: m.Slug, Source: "folder", Enabled: true}
+			row = noRow(m.Slug)
 		}
 		out.Mods = append(out.Mods, s.viewMod(m, row))
 	}
@@ -697,7 +705,17 @@ func (s *Server) deleteMod(w http.ResponseWriter, r *http.Request) {
 	}
 	slug := r.PathValue("slug")
 	if err := ms.Delete(slug, r.URL.Query().Get("keepData") == "1"); err != nil {
-		modFail(w, err)
+		// No files but a row left over: delete the row anyway, or the slug stays taken for agents.
+		if !errors.Is(err, mods.ErrNotFound) {
+			modFail(w, err)
+			return
+		}
+		if derr := s.st.DeleteMod(slug); derr != nil {
+			modFail(w, derr) // store.ErrNotFound -> 404: neither files nor row
+			return
+		}
+		s.publishMods(slug)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 		return
 	}
 	if err := s.st.DeleteMod(slug); err != nil && !errors.Is(err, store.ErrNotFound) {

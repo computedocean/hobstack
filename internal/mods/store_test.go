@@ -313,6 +313,27 @@ func TestDanglingLink(t *testing.T) {
 	}
 }
 
+// A linked folder whose mod.json now names another slug stays listed as Missing, and Delete removes the link.
+func TestLinkedSlugChanged(t *testing.T) {
+	s := newStore(t)
+	folder, _ := linkedMod(t, s)
+	os.WriteFile(filepath.Join(folder, "mod.json"), []byte(`{"schema":1,"name":"Other","slug":"other"}`), 0o644)
+	list, err := s.List()
+	if err != nil || len(list) != 1 || list[0].Slug != "demo" || list[0].Manifest != nil ||
+		!strings.Contains(list[0].Missing, `"other"`) {
+		t.Fatalf("list %+v %v", list, err)
+	}
+	if err := s.Delete("demo", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.dir, "demo.link")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf(".link still there: %v", err)
+	}
+	if list, _ := s.List(); len(list) != 0 {
+		t.Fatalf("still listed: %+v", list)
+	}
+}
+
 func TestFilesDirAndSettingsCap(t *testing.T) {
 	s := newStore(t)
 	s.SetSettings("demo", map[string]any{"k": "v"})

@@ -184,3 +184,40 @@ func TestIndexChangedMods(t *testing.T) {
 		t.Fatal("a mod changed: changed")
 	}
 }
+
+// A failed mod search keeps the packages and the previous mods instead of failing the build.
+func TestIndexModSearchFailureKeepsPackages(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/search/repositories", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("q") == "topic:hobstack-mod" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if r.URL.Query().Get("page") != "1" {
+			fmt.Fprint(w, `{"items":[]}`)
+			return
+		}
+		fmt.Fprint(w, `{"items":[{"full_name":"o/good","default_branch":"main","stargazers_count":7,"pushed_at":"2026-12-01T10:00:00Z"}]}`)
+	})
+	mux.HandleFunc("/repos/o/good/commits/main", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{"sha":"abcdef1234567"}`) })
+	mux.HandleFunc("/o/good/abcdef1234567/hobstack.json", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, goodManifest) })
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	b := &Builder{APIURL: srv.URL, RawURL: srv.URL, HTTP: srv.Client(), Log: func(string, ...any) {}}
+	idx, err := b.Build(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Packages) != 1 || idx.Mods == nil || len(idx.Mods) != 0 {
+		t.Fatalf("without a previous list: %+v", idx)
+	}
+	b.PrevMods = []IndexEntry{{Kind: "mod", Repo: "o/clock", Slug: "clock"}}
+	idx, err = b.Build(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Packages) != 1 || len(idx.Mods) != 1 || idx.Mods[0].Repo != "o/clock" {
+		t.Fatalf("with a previous list: %+v", idx)
+	}
+}

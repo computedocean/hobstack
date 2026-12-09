@@ -53,7 +53,7 @@ var reservedSlugs = []string{"tasks", "team", "files", "memory", "map", "brainst
 var (
 	slugRe    = regexp.MustCompile(`^[a-z0-9-]+$`)
 	hostRe    = regexp.MustCompile(`^(\*\.)?[a-z0-9]([a-z0-9.-]*[a-z0-9])?$`)
-	versionRe = regexp.MustCompile(`^v?\d+\.\d+\.\d+`)
+	versionRe = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)
 )
 
 // ImportError is a refused mod, with a message fit for the user (HTTP 400).
@@ -102,7 +102,7 @@ func Parse(raw []byte, appVersion string) (*Manifest, error) {
 		return nil, refuse("mod.json: the network permission needs a network list of hosts.")
 	}
 	for _, h := range m.Network {
-		if !hostRe.MatchString(strings.ToLower(h)) {
+		if !validHost(strings.ToLower(h)) {
 			return nil, refuse("mod.json: %q is not a host name (no scheme, no path; *.example.com is allowed).", h)
 		}
 	}
@@ -126,8 +126,45 @@ func Parse(raw []byte, appVersion string) (*Manifest, error) {
 		if s.Type == "select" && len(s.Options) == 0 {
 			return nil, refuse("mod.json: the select setting %q needs options.", s.Key)
 		}
+		if !defaultFits(s) {
+			return nil, refuse("mod.json: the default of setting %q does not fit its type %s.", s.Key, s.Type)
+		}
 	}
 	return &m, nil
+}
+
+// validHost: a host name with no empty label ("a..b.com"); a "*." wildcard needs at least two labels after it,
+// so "*.com" (every .com site) is refused.
+func validHost(h string) bool {
+	if !hostRe.MatchString(h) || strings.Contains(h, "..") {
+		return false
+	}
+	if rest, ok := strings.CutPrefix(h, "*."); ok {
+		return strings.Count(rest, ".") >= 1
+	}
+	return true
+}
+
+// defaultFits says whether a setting's default (as decoded from JSON) has the setting's type: bool for bool, a
+// number for number, one of the options for select, a string for text / secret. No default always fits.
+func defaultFits(s Setting) bool {
+	if s.Default == nil {
+		return true
+	}
+	switch s.Type {
+	case "bool":
+		_, ok := s.Default.(bool)
+		return ok
+	case "number":
+		_, ok := s.Default.(float64)
+		return ok
+	case "select":
+		v, ok := s.Default.(string)
+		return ok && slices.Contains(s.Options, v)
+	default: // text, secret
+		_, ok := s.Default.(string)
+		return ok
+	}
 }
 
 // HasPermission says whether the mod declared permission p.

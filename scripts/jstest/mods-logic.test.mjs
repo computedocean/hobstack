@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseKey, keyMatches, createRegistry, matchLinks, permissionLabel, runOnce, modRoute, withoutModsParam,
+  parseKey, keyMatches, createRegistry, matchLinks, permissionLabel, permissionShort, riskyPermission, runOnce, modRoute, withoutModsParam,
   modSourceLabel, modDiffForView,
 } from "../../internal/web/static/js/mods-logic.js";
 
@@ -75,6 +75,16 @@ test("permissionLabel", () => {
   assert.equal(permissionLabel("notify"), "Sends system notifications");
   assert.equal(permissionLabel("clipboard"), "Writes to your clipboard");
   assert.equal(permissionLabel("weird"), "weird");
+});
+
+test("permissionShort and riskyPermission", () => {
+  assert.equal(permissionShort("exec"), "Runs programs");
+  assert.equal(permissionShort("network"), "Network");
+  assert.equal(permissionShort("data"), "Own data");
+  assert.equal(permissionShort("notify"), "Notifications");
+  assert.equal(permissionShort("clipboard"), "Clipboard");
+  assert.equal(permissionShort("weird"), "weird");
+  assert.deepEqual(["exec", "network", "data", "notify", "clipboard"].filter(riskyPermission), ["exec", "network"]);
 });
 
 test("runOnce serializes callers through locks", async () => {

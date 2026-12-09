@@ -58,6 +58,14 @@ func TestParseRefuses(t *testing.T) {
 		{"empty name", rep(`"Open PRs"`, `""`), "1.4.0", "name"},
 		{"long name", rep(`"Open PRs"`, `"`+strings.Repeat("n", 61)+`"`), "1.4.0", "name"},
 		{"not json", `{`, "1.4.0", "mod.json"},
+		{"wildcard on a TLD", rep(`"*.example.com"`, `"*.com"`), "1.4.0", "host"},
+		{"empty label", rep(`"api.github.com"`, `"a..b.com"`), "1.4.0", "host"},
+		{"minHobstack with junk", rep(`"1.4.0"`, `"1.4.0junk"`), "1.4.0", "minHobstack"},
+		{"select default not an option", rep(`"default": "a"`, `"default": "c"`), "1.4.0", "default"},
+		{"select default a number", rep(`"default": "a"`, `"default": 1`), "1.4.0", "default"},
+		{"secret default not a string", rep(`"type": "secret"}`, `"type": "secret", "default": true}`), "1.4.0", "default"},
+		{"bool default a string", rep(`"type": "secret"}`, `"type": "bool", "default": "yes"}`), "1.4.0", "default"},
+		{"number default a string", rep(`"type": "secret"}`, `"type": "number", "default": "5"}`), "1.4.0", "default"},
 	}
 	for _, c := range cases {
 		_, err := Parse([]byte(c.raw), c.app)
@@ -68,6 +76,24 @@ func TestParseRefuses(t *testing.T) {
 		}
 		if !strings.Contains(ie.Msg, c.want) {
 			t.Errorf("%s: message %q lacks %q", c.name, ie.Msg, c.want)
+		}
+	}
+}
+
+// Defaults of the right type pass.
+func TestParseSettingDefaults(t *testing.T) {
+	raw := strings.Replace(validJSON, `{"key": "token", "label": "Token", "type": "secret"}`,
+		`{"key": "token", "label": "Token", "type": "secret", "default": ""},
+    {"key": "on", "label": "On", "type": "bool", "default": false},
+    {"key": "n", "label": "N", "type": "number", "default": 2.5},
+    {"key": "t", "label": "T", "type": "text", "default": "hi"}`, 1)
+	m, err := Parse([]byte(raw), "1.4.0")
+	if err != nil || len(m.Settings) != 5 {
+		t.Fatalf("%+v %v", m, err)
+	}
+	for _, h := range []string{"*.example.co.uk", "localhost", "a.b.com"} {
+		if !validHost(h) {
+			t.Errorf("validHost(%q) = false", h)
 		}
 	}
 }
