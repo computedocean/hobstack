@@ -193,3 +193,93 @@ func TestModRequestUpdateBySameAgent(t *testing.T) {
 		t.Fatalf("%+v", reqs)
 	}
 }
+
+// an agent's staged token belongs to its request: not installable from the generic Install, nor from another
+// request; a new review drops the previous copy; a declined request installs nothing
+func TestModRequestTokens(t *testing.T) {
+	e, p, dir, lead := modProjectEnv(t)
+	writeModFolder(t, dir, "mods/hello", map[string]string{"mod.json": helloManifest, "main.js": "x"})
+	if _, err := e.tm.ProposeMod(mcp.Caller{ProjectID: p.ID, AgentID: lead.ID}, "mods/hello", ""); err != nil {
+		t.Fatal(err)
+	}
+	// a second open request on the same folder (written directly: propose_mod would answer "already proposed")
+	id2, err := e.st.AddModRequest(store.ModRequest{ProjectID: p.ID, AgentID: lead.ID, Slug: "hello", Name: "Hello",
+		Version: "1.0.0", Path: "mods/hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reqs := modRequestsOf(t, e, p.ID)
+	if len(reqs) != 2 {
+		t.Fatalf("%+v", reqs)
+	}
+	id1 := itoa(reqs[0].ID)
+	review := func(id string) stagedView {
+		t.Helper()
+		code, raw := e.do(t, "GET", "/api/mod-requests/"+id, nil)
+		var v stagedView
+		json.Unmarshal(raw, &v)
+		if code != 200 || v.Token == "" {
+			t.Fatalf("review: %d %s", code, raw)
+		}
+		return v
+	}
+	staged := func() int {
+		list, _ := filepath.Glob(filepath.Join(e.modsDir, ".staging-*"))
+		return len(list)
+	}
+
+	// repeated opens keep one staged copy per request
+	review(id1)
+	v1 := review(id1)
+	if n := staged(); n != 1 {
+		t.Fatalf("staged copies: %d", n)
+	}
+	// the generic Install refuses it and does not consume it
+	code, raw := e.do(t, "POST", "/api/mods/install", map[string]string{"token": v1.Token})
+	if code != http.StatusConflict || !strings.Contains(string(raw), "Needs you") {
+		t.Fatalf("generic install: %d %s", code, raw)
+	}
+	if _, err := e.st.GetMod("hello"); err == nil {
+		t.Fatal("installed through the generic Install")
+	}
+	// another request of the same agent and folder cannot use it
+	if code, _ := e.do(t, "POST", "/api/mod-requests/"+itoa(id2)+"/install", map[string]string{"token": v1.Token}); code != http.StatusConflict {
+		t.Fatalf("other request: %d", code)
+	}
+	// declined meanwhile: nothing is installed
+	v2 := review(itoa(id2))
+	if code, _ := e.do(t, "POST", "/api/mod-requests/"+itoa(id2)+"/decline", map[string]any{}); code != http.StatusNoContent {
+		t.Fatalf("decline: %d", code)
+	}
+	if code, _ := e.do(t, "POST", "/api/mod-requests/"+itoa(id2)+"/install", map[string]string{"token": v2.Token}); code != http.StatusConflict {
+		t.Fatalf("install after decline: %d", code)
+	}
+	if _, err := e.st.GetMod("hello"); err == nil {
+		t.Fatal("installed after decline")
+	}
+	// the right request installs its own token (still valid after the refusals above)
+	if code, raw := e.do(t, "POST", "/api/mod-requests/"+id1+"/install", map[string]string{"token": v1.Token}); code != 200 {
+		t.Fatalf("install: %d %s", code, raw)
+	}
+}
+
+// a failure that is not about the folder (here the mods store cannot write) is a server error, not a 409
+func TestModRequestReviewServerError(t *testing.T) {
+	if os.Getuid() == 0 || filepath.Separator != '/' {
+		t.Skip("needs a folder the test cannot write")
+	}
+	e, p, dir, lead := modProjectEnv(t)
+	writeModFolder(t, dir, "mods/hello", map[string]string{"mod.json": helloManifest, "main.js": "x"})
+	if _, err := e.tm.ProposeMod(mcp.Caller{ProjectID: p.ID, AgentID: lead.ID}, "mods/hello", ""); err != nil {
+		t.Fatal(err)
+	}
+	reqs := modRequestsOf(t, e, p.ID)
+	if err := os.MkdirAll(e.modsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.Chmod(e.modsDir, 0o500)
+	t.Cleanup(func() { os.Chmod(e.modsDir, 0o755) })
+	if code, raw := e.do(t, "GET", "/api/mod-requests/"+itoa(reqs[0].ID), nil); code != http.StatusInternalServerError {
+		t.Fatalf("%d %s", code, raw)
+	}
+}

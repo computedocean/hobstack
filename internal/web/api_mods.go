@@ -75,6 +75,7 @@ type modStage struct {
 	ref       string
 	projectID int64 // an agent's proposal: the project and the agent (0 = the user)
 	agentID   int64
+	requestID int64 // an agent's proposal: the mod_requests row the token was staged for
 	created   time.Time
 }
 
@@ -96,6 +97,20 @@ func (p *modStages) add(token string, st modStage) {
 		}
 	}
 	p.m[token] = st
+}
+
+// dropRequest forgets the tokens staged for a request and returns them (their copies are deleted by the caller).
+func (p *modStages) dropRequest(requestID int64) []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var out []string
+	for t, x := range p.m {
+		if x.requestID == requestID {
+			delete(p.m, t)
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // get returns the origin of a token that has not expired; take=true also removes it (only one Install wins).
@@ -549,6 +564,12 @@ func (s *Server) installMod(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decode(r, &in); err != nil {
 		fail(w, err)
+		return
+	}
+	// an agent's proposal is installed only from its request (which checks the slug and closes the request);
+	// the token is not consumed, so the request can still install it
+	if st, ok := s.modStages.get(in.Token, s.now(), false); ok && st.source == "agent" {
+		writeErr(w, http.StatusConflict, "Install this mod from its request in Needs you.")
 		return
 	}
 	st, ok := s.modStages.get(in.Token, s.now(), true)

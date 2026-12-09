@@ -102,7 +102,21 @@ func (s *Server) agentModSlug(slug string, agentID int64) (isUpdate bool, err er
 	default:
 		return false, err
 	}
-	return false, fmt.Errorf("the slug %s is taken by another mod, pick another", slug)
+	return false, slugTakenError{slug}
+}
+
+// slugTakenError: the proposed mod's slug belongs to another mod (the agent must pick another).
+type slugTakenError struct{ slug string }
+
+func (e slugTakenError) Error() string {
+	return fmt.Sprintf("the slug %s is taken by another mod, pick another", e.slug)
+}
+
+// reviewProblem: an error that is about the folder itself (gone, invalid, slug taken), so the user can only decline.
+func reviewProblem(err error) bool {
+	var ie *mods.ImportError
+	var st slugTakenError
+	return errors.As(err, &ie) || errors.As(err, &st)
 }
 
 // readAgentModFolder reads the files of dir, relative to the agent's own folder, through os.OpenRoot: a path or a
@@ -110,8 +124,11 @@ func (s *Server) agentModSlug(slug string, agentID int64) (isUpdate bool, err er
 // Stage would skip are not read at all, so a .git folder does not count).
 func (s *Server) readAgentModFolder(projectID, agentID int64, dir string) (map[string][]byte, error) {
 	a, err := s.st.GetAgent(agentID)
-	if err != nil || a.ProjectID != projectID {
-		return nil, errors.New("the agent who proposed the mod no longer exists")
+	if errors.Is(err, store.ErrNotFound) || (err == nil && a.ProjectID != projectID) {
+		return nil, &mods.ImportError{Msg: "The agent who proposed the mod no longer exists."}
+	}
+	if err != nil {
+		return nil, err
 	}
 	folders, err := s.st.ListFolders(projectID)
 	if err != nil {
@@ -119,7 +136,7 @@ func (s *Server) readAgentModFolder(projectID, agentID int64, dir string) (map[s
 	}
 	home := store.HomeFolder(a, folders)
 	if home.Path == "" {
-		return nil, errors.New("the agent has no folder")
+		return nil, &mods.ImportError{Msg: "The agent has no folder."}
 	}
 	gone := &mods.ImportError{Msg: fmt.Sprintf("The mod folder %s is missing or is not a folder inside the agent's folder.", dir)}
 	root, err := os.OpenRoot(home.Path)
@@ -212,12 +229,21 @@ func (s *Server) getModRequest(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// a new review replaces the previous one: its staged copy goes, so repeated opens do not pile up
+	for _, old := range s.modStages.dropRequest(req.ID) {
+		s.mods.DropStaged(old)
+	}
 	token, _, _, err := s.stageAgentMod(req.ProjectID, req.AgentID, req.Path)
-	if err != nil {
+	if reviewProblem(err) {
 		writeErr(w, http.StatusConflict, err.Error())
 		return
 	}
-	st := modStage{source: "agent", path: req.Path, projectID: req.ProjectID, agentID: req.AgentID, created: s.now()}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	st := modStage{source: "agent", path: req.Path, projectID: req.ProjectID, agentID: req.AgentID, requestID: req.ID,
+		created: s.now()}
 	s.modStages.add(token, st)
 	v, err := s.stagedViewOf(token, st)
 	if err != nil {
@@ -245,7 +271,7 @@ func (s *Server) installModRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, ok := s.modStages.get(in.Token, s.now(), false)
-	if !ok || st.source != "agent" || st.agentID != req.AgentID || st.projectID != req.ProjectID || st.path != req.Path {
+	if !ok || st.source != "agent" || st.requestID != req.ID || st.agentID != req.AgentID || st.projectID != req.ProjectID || st.path != req.Path {
 		writeErr(w, http.StatusConflict, "This preview expired or belongs to another request; open the request again.")
 		return
 	}
@@ -254,14 +280,24 @@ func (s *Server) installModRequest(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		_, err = s.agentModSlug(m.Slug, req.AgentID)
 	}
-	if err != nil {
+	if reviewProblem(err) || errors.Is(err, mods.ErrNotFound) {
 		ms.DropStaged(in.Token)
 		s.modStages.get(in.Token, s.now(), true)
 		writeErr(w, http.StatusConflict, err.Error())
 		return
 	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
 	if _, ok := s.modStages.get(in.Token, s.now(), true); !ok {
 		writeErr(w, http.StatusConflict, "This preview was already installed.")
+		return
+	}
+	// decided meanwhile (declined in another window): nothing is installed
+	if cur, err := s.st.GetModRequest(req.ID); err != nil || cur.Status != store.ModRequestOpen {
+		ms.DropStaged(in.Token)
+		writeErr(w, http.StatusConflict, "this request was already decided")
 		return
 	}
 	v, err := s.installStaged(in.Token, st)
