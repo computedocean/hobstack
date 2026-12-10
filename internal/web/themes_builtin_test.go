@@ -100,8 +100,12 @@ func checkBuiltin(t *testing.T, sub fs.FS, slug string) {
 	}
 	if m.Preview != "" {
 		cfg, err := png.DecodeConfig(bytes.NewReader(files[m.Preview]))
-		if err != nil || cfg.Width != 640 || cfg.Height != 400 {
-			t.Errorf("preview %s: want a 640x400 PNG, got %dx%d (%v)", m.Preview, cfg.Width, cfg.Height, err)
+		// the size docs/themes.md recommends (The preview image), under its 500 KB
+		if err != nil || cfg.Width != 1600 || cfg.Height != 1000 {
+			t.Errorf("preview %s: want a 1600x1000 PNG, got %dx%d (%v)", m.Preview, cfg.Width, cfg.Height, err)
+		}
+		if n := len(files[m.Preview]); n > 500<<10 {
+			t.Errorf("preview %s: %d KB, want at most 500 KB", m.Preview, n>>10)
 		}
 	}
 	for name, data := range files {
