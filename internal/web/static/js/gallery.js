@@ -8,6 +8,7 @@ import { galleryEntries, modCards, filterPackages, sortPackages, describeSchedul
 import { permissionLabel, permissionShort, riskyPermission } from "./mods-logic.js";
 import { openInstallScreen, placesText } from "./mods-install.js";
 import { modInstallBar } from "./mods-add.js";
+import { modsSettings } from "./mods-settings.js";
 
 // The Gallery: community packages (teams and workflows) from the gallery index, plus the packages installed here.
 // #/gallery lists them; #/gallery/<owner>/<repo>[/<path>] is a package of the index (browsing installs nothing);
@@ -69,6 +70,7 @@ export async function galleryView(root, tab) {
   }
 
   async function reloadMods() {
+    modsMine?.refresh();
     const fresh = await api("/api/mods").then((r) => r.mods || []).catch(() => null);
     if (!fresh) return;
     installedMods.splice(0, installedMods.length, ...fresh);
@@ -103,12 +105,14 @@ export async function galleryView(root, tab) {
 
   // the Mods tab's own box: the install bar lives in it (and keeps a typed address across redraws), and a mod
   // folder or .zip dropped anywhere on it is installed
-  let modsPane = null, modsBar = null;
+  let modsPane = null, modsBar = null, modsMine = null;
   function drawMods() {
     search.placeholder = "Search mods…";
     if (!modsPane) {
       modsPane = el("div", { class: "gal-mods" });
       modsBar = modInstallBar({ canPick: !!info.canPickFolder, dropZone: modsPane, onDone: reloadMods });
+      // the mods installed here (any source), with the same rows as Settings > Mods
+      modsMine = modsSettings({ listOnly: true, alive: () => body.isConnected });
     }
     const cards = modCards(gallery.index?.mods || [], installedMods);
     const shown = sortPackages(filterPackages(cards, { q: state.q, type: "mod" }), state.sort);
@@ -117,16 +121,15 @@ export async function galleryView(root, tab) {
     SORTS.map(([id, label]) => el("option", { value: id }, label)));
     const head = el("div", { class: "lib-head" },
       el("div", { class: "lib-head-main" }, tabs(),
-        el("p", { class: "lib-sub" }, `Mods add features to HobStack's own pages. ${plural(cards.length, "mod", "mods")}. ` +
+        el("p", { class: "lib-sub" }, `Mods add features to HobStack's own pages. ${plural(cards.length, "mod", "mods")} in the gallery. ` +
           "You review what a mod does and asks for before it is installed. Drop a mod folder or .zip anywhere here.")),
       el("div", { class: "gal-controls" }, sortSel));
-    modsPane.replaceChildren(...[head, statusLine(), modsBar,
+    modsPane.replaceChildren(...[head, statusLine(), modsBar, modsMine,
+      el("h3", { class: "set-sub" }, "From the community"),
       shown.length ? el("div", { class: "gal-grid" }, shown.map((e) => modCard(e, reloadMods)))
         : el("div", { class: "empty-state" },
           el("h2", {}, cards.length ? "No mod matches" : "No mods in the gallery yet"),
-          el("p", {}, cards.length ? "Try another search."
-            : "Install one from GitHub, a .zip or a folder above, or drop a mod folder here. Turn mods on and off, change their settings or remove them in ",
-          cards.length ? null : el("a", { href: "#/settings/mods" }, "Settings > Mods"), cards.length ? null : "."))]
+          el("p", {}, cards.length ? "Try another search." : "Install one from GitHub, a .zip or a folder above, or drop a mod folder here."))]
       .filter(Boolean));
     body.replaceChildren(modsPane);
   }

@@ -13,8 +13,11 @@ import { reviewMod } from "./mods-add.js";
 // After an install or an on/off change the server publishes "mods" and the loader (mods.js) reloads the mods by
 // itself; this section only redraws its list (onPlacesChange, window focus, after its own actions).
 
-export function modsSettings() {
-  const root = el("section", { class: "section set-section mods-section" });
+// listOnly (the Gallery's Mods tab): only the installed mods, no heading, switch or "Add a mod" row, and nothing when
+// there are none. alive(): whether the page is still open (the tab's box leaves the DOM on the Packages tab, so
+// isConnected alone would stop the refresh for good). The returned element has refresh(), called after an install.
+export function modsSettings({ listOnly = false, alive = null } = {}) {
+  const root = el("section", { class: listOnly ? "gal-installed-mods" : "section set-section mods-section" });
   const s = { list: null, load: true, failed: "", open: new Map() }; // open: slug -> settings form
 
   async function load() {
@@ -125,6 +128,15 @@ export function modsSettings() {
   // ---------- drawing ----------
 
   function draw() {
+    if (listOnly) {
+      const list = s.list || [];
+      root.replaceChildren(...(s.failed || !list.length ? [] : [
+        el("h3", { class: "set-sub" }, `Installed · ${list.length}`),
+        el("div", { class: "set-group mod-list" }, list.map(modRow)),
+        el("p", { class: "hint" }, "The global \"Load mods\" switch is in ", el("a", { href: "#/settings/mods" }, "Settings > Mods"), "."),
+      ]));
+      return;
+    }
     if (s.failed) {
       root.replaceChildren(...sectionHead("Mods"), el("p", { class: "hint" }, s.failed));
       return;
@@ -151,7 +163,7 @@ export function modsSettings() {
   // both stop once the section is gone
   let timer = 0;
   const refresh = () => {
-    if (!root.isConnected) { stop(); return; }
+    if (alive ? !alive() : !root.isConnected) { stop(); return; }
     clearTimeout(timer);
     timer = setTimeout(load, 300);
   };
@@ -162,6 +174,7 @@ export function modsSettings() {
 
   draw();
   load();
+  root.refresh = load;
   return root;
 }
 

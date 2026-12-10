@@ -2641,6 +2641,9 @@ textarea.sh-readme { font: 12.5px/1.55 var(--mono); min-height: 360px; }
 /* Settings > Mods (mods-settings.js) and the install screen (mods-install.js) */
 /* the Gallery's Mods tab (gallery.js drawMods): its own box, the drop zone for a mod folder or .zip (mods-add.js) */
 .gal-mods { display: grid; gap: 26px; align-content: start; border-radius: var(--radius); }
+.gal-installed-mods { display: grid; gap: 10px; }
+.gal-installed-mods:empty { display: none; }
+.gal-mods > .set-sub { margin: 0 0 -14px; }
 .gal-mods.ap-dropping { outline: 2px dashed var(--amber); outline-offset: 8px; background-color: var(--amber-bg); }
 .mod-row { display: flex; align-items: flex-start; gap: 14px; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); min-width: 0; }
 .mod-row:first-child { border-top: 0; }
