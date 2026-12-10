@@ -56,7 +56,7 @@ my-mod/
   main.js       required: exports activate(hs)
   style.css     optional: loaded with hs.css("style.css")
   README.md     optional: shown on the install screen
-  preview.png   optional: a picture for the Gallery (mod.json "preview")
+  preview.png   optional: a picture for the Gallery (mod.json "preview", 1600x1000)
 ```
 
 Limits: at most 200 files, 10 MB in all, 2 MB per file. Hidden files and folders (`.git`, `.DS_Store`...) are
@@ -101,6 +101,18 @@ commits of the project's first folder, and a "Say hello" command. To try it: Gal
 | `places` | Where the mod puts things: any of `project-tab`, `task-tab`, `sidebar`, `command`, `key`, `link`, `needs`, `page`. A place the mod registers but did not list only logs a console warning. |
 | `settings` | A form shown in Settings > Mods > the mod (below). |
 | `preview` | A picture in the mod's folder, shown in the Gallery. |
+
+### The preview image
+
+`preview` shows the mod at work. HobStack's Gallery shows it as a wide strip, up to 160 px high, across the mod's card
+(cut from the middle); the website's Gallery puts it in an 8:5 frame filled from the top, and large in the mod's
+details.
+
+- **Size: 1600 x 1000 px (8:5).** Take it from a 1440 x 900 window at 2x and scale it down.
+- **Format:** PNG for the UI; WebP or JPEG only for photos. Keep it under 500 KB (a file can be 2 MB at most).
+- **What it shows:** what the mod adds (its tab, panel, card or page) in a real HobStack page. Put it in the
+  middle band, from left to right: the strip in HobStack keeps only the middle, the website keeps the top.
+- **No real data:** use a demo project, with no names, paths or tokens of your own.
 
 ### Permissions
 

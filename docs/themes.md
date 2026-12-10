@@ -40,7 +40,7 @@ my-theme/
   bg.svg           optional assets: png, jpg/jpeg, webp, avif, gif, svg
   display.woff2    fonts: woff2 only
   OFL.txt          optional license text for a bundled font (OFL.txt, LICENSE, LICENSE.txt, LICENSE.md); kept and exported, never served
-  preview.png      optional, shown on the theme's card in Settings (640x400 looks best)
+  preview.png      optional, the theme's picture in Settings and the Gallery (1600x1000, see The preview image)
 ```
 
 Files may sit in one level of subfolders (`fonts/a.woff2`). Names are plain: letters, digits, `.`, `_`, `-`.
@@ -83,6 +83,20 @@ Schema 2 (schema 1 files, from the first version, are read as schema 2 with only
 | `background` | A picture from the folder drawn behind the whole app: `image`, `opacity` 0..1, `blur` 0..40 px, `fit` `cover` (default), `contain` or `tile`. `opacity` is 1 when left out. |
 | `css` | The theme's stylesheet (see the rules below). The theme's card then says "Uses custom CSS". |
 | `preview` | An image from the folder for the theme's card. Without one, the card shows swatches of the palette. |
+
+### The preview image
+
+`preview` is a screenshot of HobStack wearing the theme. It shows on the theme's card in Settings > Appearance and,
+for a theme shared on GitHub, in the website's Gallery: on the card and large in the theme's details.
+
+- **Size: 1600 x 1000 px (8:5).** Take it from a 1440 x 900 window at 2x and scale it down, or use any 8:5
+  screenshot of at least 1280 x 800. A smaller picture looks blurry in the details on a high-density screen.
+- **Format:** PNG for flat colors and text; WebP or JPEG for a photo or a busy background. Keep it under 500 KB
+  (a file can be 2 MB at most).
+- **What it shows:** a project's board with a few tasks, so the colors, the cards and the layout zones are all in
+  view. Keep what matters away from the top and bottom edges: the Gallery fills an 8:5 frame from the top, and the
+  card in Settings is 16:9, so it loses about 5% at the top and at the bottom.
+- **No real data:** use a demo project, with no names, paths or tokens of your own.
 
 ### Variables
 
