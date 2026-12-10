@@ -7,6 +7,8 @@ package main
 // app the user is in (openUI brings HobStack forward afterwards). A press that moves less than 4 pt is a click
 // (goFloatClick); a longer one drags the panel and saves its origin when released (goFloatMoved). The exported
 // functions are in floating_exports_darwin.go; where the button goes is decided by floatOrigin (floating_logic.go).
+// While HobStack itself is the active app (its window in front) the button is hidden: it is there to reach HobStack
+// from the other apps. It comes back when another app becomes active.
 
 /*
 #cgo CFLAGS: -x objective-c -fobjc-arc
@@ -73,6 +75,22 @@ extern void goFloatMoved(double x, double y);
 @end
 
 static HSFloatPanel *hsFloat;
+static BOOL hsFloatWanted; // the switch in Settings > App; the panel is on screen only when HobStack is not active
+
+// hsFloatWatchActive: once, hide the button while HobStack is the active app and bring it back when it is not
+// (main thread).
+static void hsFloatWatchActive(void) {
+	static BOOL watching;
+	if (watching) return;
+	watching = YES;
+	NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+	[nc addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+		[hsFloat orderOut:nil];
+	}];
+	[nc addObserverForName:NSApplicationDidResignActiveNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+		if (hsFloatWanted) [hsFloat orderFrontRegardless];
+	}];
+}
 
 // hsFloatScreens writes the visible frames of the screens (x, y, w, h; the main screen first) into out and returns
 // how many; NSScreen is read on the main thread.
@@ -119,7 +137,9 @@ static void hsFloatShow(double x, double y, const void *png, int len) {
 			hsFloat.contentView = v;
 		}
 		[hsFloat setFrameOrigin:NSMakePoint(x, y)];
-		[hsFloat orderFrontRegardless];
+		hsFloatWanted = YES;
+		hsFloatWatchActive();
+		if (![NSApp isActive]) [hsFloat orderFrontRegardless];
 	});
 }
 
@@ -136,6 +156,7 @@ static void hsFloatMove(double x, double y) {
 
 static void hsFloatHide(void) {
 	dispatch_async(dispatch_get_main_queue(), ^{
+		hsFloatWanted = NO;
 		[hsFloat orderOut:nil];
 	});
 }

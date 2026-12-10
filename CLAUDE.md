@@ -649,7 +649,8 @@ An AUTH_TOKEN set by the user still wins (no OAuth then). Verified with the real
 Done (floating button, spec in docs/superpowers/specs/2026-12-03-hobstack-floating-button-design.md): Settings > App
 "Floating button on the desktop" (off by default, applied at once) shows a round 48 pt HobStack button above all windows, on
 every Space and over full-screen apps (cmd/hobstack/floating_darwin.go: a borderless, non-activating NSPanel at the status
-level). Click = openUI (like Open HobStack in the menu bar); a press that moves 4 pt or more drags it, and the origin is saved
+level). It hides while HobStack itself is the active app (NSApplicationDidBecomeActive / DidResignActive) and comes back when another app is.
+Click = openUI (like Open HobStack in the menu bar); a press that moves 4 pt or more drags it, and the origin is saved
 in app.json (floating, floatPos). floatOrigin (floating_logic.go, tested) keeps the saved origin only while the whole button fits
 on a connected screen, otherwise the bottom-right corner of the main screen's visible frame, 24 pt from the edges. GET /api/app
 has floating / floatingSupported, PUT /api/app/floating {on} (409 where not supported). macOS (cgo build) only; elsewhere the
