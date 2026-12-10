@@ -2639,8 +2639,9 @@ textarea.sh-readme { font: 12.5px/1.55 var(--mono); min-height: 360px; }
 .mods-off-bar a { color: var(--amber); font-weight: 600; }
 
 /* Settings > Mods (mods-settings.js) and the install screen (mods-install.js) */
-.mods-section.ap-dropping { outline: 2px dashed var(--amber); outline-offset: 4px; background-color: var(--amber-bg); }
-.mods-url { width: 300px; max-width: 100%; }
+/* the Gallery's Mods tab (gallery.js drawMods): its own box, the drop zone for a mod folder or .zip (mods-add.js) */
+.gal-mods { display: grid; gap: 26px; align-content: start; border-radius: var(--radius); }
+.gal-mods.ap-dropping { outline: 2px dashed var(--amber); outline-offset: 8px; background-color: var(--amber-bg); }
 .mod-row { display: flex; align-items: flex-start; gap: 14px; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); min-width: 0; }
 .mod-row:first-child { border-top: 0; }
 .mod-row.off .mod-row-title strong { color: var(--muted); }

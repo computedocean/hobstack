@@ -5,7 +5,7 @@ import { renderDoc } from "./md-doc.js";
 import { diffList, sizeText, plural } from "./skill-source.js";
 import { permissionLabel, modSourceLabel, modDiffForView } from "./mods-logic.js";
 
-// mods-install.js: the install screen of a mod (a modal), used by every install path: Settings > Mods (zip, folder,
+// mods-install.js: the install screen of a mod (a modal), used by every install path: Gallery > Mods (zip, folder,
 // GitHub URL, an update) and an agent's propose_mod request in Needs you. It shows what the mod is, where it comes
 // from, what it asks for, its files (main.js open and colored) and its README; an update adds the diff of the files.
 // Everything in it comes from outside (the mod's files): only through el() / textContent, highlight.js escapes the

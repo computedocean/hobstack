@@ -28,8 +28,9 @@ task modal, a block in the sidebar, a command in the Cmd/Ctrl+K field, a keyboar
 messages, a card in "Needs you", a page of its own. A mod can also run programs on your computer, call web APIs,
 keep its own data and send system notifications, if its `mod.json` says so and you accept it when you install it.
 
-Mods are managed in **Settings > Mods** (install, turn on and off, update, link a folder, export, remove, the
-settings form of each mod and its last errors) and found in the **Gallery > Mods** tab. A mod can also be proposed by
+Mods are installed in the **Gallery > Mods** tab (the community's mods, GitHub, a `.zip`, a folder, a folder dropped on
+the tab, or a linked folder for development) and managed in **Settings > Mods** (turn on and off, update, export,
+remove, the settings form of each mod and its last errors). A mod can also be proposed by
 an agent with the MCP tool `propose_mod`; it is installed only after you approve it in "Needs you", even with Full
 autonomy.
 
@@ -63,7 +64,7 @@ skipped. A mod's files are served from `/mods/<slug>/<rev>/<file>`, where `rev` 
 changed file is always fetched again.
 
 The working example is in [docs/examples/mods/hello](examples/mods/hello): a "Hello" project tab with the last
-commits of the project's first folder, and a "Say hello" command. To try it: Settings > Mods > Import a folder.
+commits of the project's first folder, and a "Say hello" command. To try it: Gallery > Mods > Choose a .zip or files…, or drop the folder on the tab.
 
 ## mod.json
 
@@ -304,12 +305,12 @@ names with the mod's name (the example uses `.hello-*`) so they do not collide w
 - **`?mods=off`.** Opening HobStack with `?mods=off` (or `#/...?mods=off`) skips every mod for that page load,
   with a bar to turn them back on. It is the way out when a mod breaks a page. Settings > Mods also has a global
   "Load mods" switch.
-- **Linked folder (development).** Settings > Mods > Link a folder loads a mod straight from a folder of yours: the
+- **Linked folder (development).** Gallery > Mods > Link a folder (dev) loads a mod straight from a folder of yours: the
   folder is checked once a second and the mod reloads when a file changes. Remove the link to stop.
 
 ## Installing and sharing
 
-Settings > Mods installs from a `.zip`, a folder, a GitHub URL (`https://github.com/owner/repo`, optionally a
+Gallery > Mods installs from a `.zip`, a folder, a GitHub URL (`https://github.com/owner/repo`, optionally a
 sub-folder; the folder with `mod.json` is the mod), and links a folder for development. Every install shows the same screen first: who made it,
 where it comes from, what it asks for in plain words, its files and its README; an update adds the diff. A mod can be
 exported as a `.zip` from its row. To list a mod in the **Gallery > Mods** tab, publish it on GitHub with the topic
@@ -325,5 +326,5 @@ project.
 1. Make a folder with `mod.json` and `main.js` (copy the example).
 2. Keep `permissions` and `network` as small as possible, and list the `places` you use.
 3. Check the syntax: copy `main.js` to `main.mjs` and run `node --check main.mjs`.
-4. Link the folder in Settings > Mods and edit it; it reloads by itself.
+4. Link the folder in Gallery > Mods (Link a folder (dev)) and edit it; it reloads by itself.
 5. Put work that reacts to events inside `hs.background`.

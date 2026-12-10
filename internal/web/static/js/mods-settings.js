@@ -1,22 +1,21 @@
-import { api, upload } from "./api.js";
+import { api } from "./api.js";
 import { el, toast } from "./ui.js";
 import { sectionHead, settingRow, toggle } from "./app-settings.js";
-import { droppedEntries } from "./appearance-settings.js";
-import { importKind } from "./theme-logic.js";
 import { ago } from "./library.js";
 import { onPlacesChange, modKeyClashes } from "./mods.js";
 import { permissionLabel, modSourceLabel } from "./mods-logic.js";
-import { openInstallScreen, placesText } from "./mods-install.js";
+import { placesText } from "./mods-install.js";
+import { reviewMod } from "./mods-add.js";
 
-// mods-settings.js: Settings > Mods. The "Load mods" switch, Install mod… (a zip, a folder's files, a GitHub
-// address, or a folder / zip dropped on the section), Link a folder (dev), and one row per mod: what it is, where it
-// comes from, what it asks for, on/off, its settings, an update, Export, Remove and the last error.
+// mods-settings.js: Settings > Mods, managing the installed mods. The "Load mods" switch, a link to Gallery > Mods
+// (where mods are installed: mods-add.js), and one row per mod: what it is, where it comes from, what it asks for,
+// on/off, its settings, an update, Export, Remove and the last error.
 // After an install or an on/off change the server publishes "mods" and the loader (mods.js) reloads the mods by
 // itself; this section only redraws its list (onPlacesChange, window focus, after its own actions).
 
 export function modsSettings() {
   const root = el("section", { class: "section set-section mods-section" });
-  const s = { list: null, load: true, failed: "", busy: false, canPick: false, open: new Map() }; // open: slug -> settings form
+  const s = { list: null, load: true, failed: "", open: new Map() }; // open: slug -> settings form
 
   async function load() {
     try {
@@ -31,112 +30,8 @@ export function modsSettings() {
     draw();
   }
 
-  // ---------- install ----------
-
-  // review: the install screen of a staged mod; Install posts its token
-  function review(staged, installLabel) {
-    openInstallScreen(staged, {
-      installLabel,
-      onInstall: async (token) => {
-        const v = await api("/api/mods/install", { method: "POST", body: { token } });
-        toast(staged.replaces ? `${v.name} updated` : `${v.name} installed`, "ok");
-        await load();
-      },
-    });
-  }
-
-  // stageFiles: entries are { file, path }; a zip or a mod's folder (importKind with mod.json as the marker)
-  async function stageFiles(entries) {
-    if (!entries.length || s.busy) return;
-    const { kind, error } = importKind(entries.map((e) => e.path), "mod.json");
-    if (!kind) { toast(error); return; }
-    const form = new FormData();
-    if (kind === "files") for (const e of entries) form.append("files", e.file, e.path); // the server reads the relative path
-    else form.append("zip", entries[0].file, entries[0].file.name);
-    await busyWhile(async () => review(await upload("/api/mods", form)));
-  }
-
-  async function stageURL() {
-    const url = urlInput.value.trim();
-    if (!url) { urlInput.focus(); return; }
-    await busyWhile(async () => {
-      review(await api("/api/mods", { method: "POST", body: { url } }));
-      urlInput.value = "";
-    });
-  }
-
-  async function linkFolder(path) {
-    path = (path || "").trim();
-    if (!path) { linkInput.focus(); return; }
-    await busyWhile(async () => {
-      const v = await api("/api/mods/link", { method: "POST", body: { path } });
-      linkInput.value = "";
-      toast(`${v.name} linked: it reloads when its files change`, "ok");
-      await load();
-    });
-  }
-
-  async function pickAndLink() {
-    let r;
-    try { r = await api("/api/pick-folder", { method: "POST" }); } catch (err) { toast(err.message); return; }
-    if (r?.path) await linkFolder(r.path); // null = the user gave up
-  }
-
-  // busyWhile: one action at a time; its error becomes a toast
-  async function busyWhile(fn) {
-    if (s.busy) return;
-    s.busy = true;
-    draw();
-    try { await fn(); } catch (err) { toast(err.message); }
-    s.busy = false;
-    draw();
-  }
-
-  // the hidden input behind "Install mod…": a .zip or the files of a mod's folder (a whole folder comes in by drop)
-  const picker = el("input", { type: "file", multiple: true, hidden: true, "data-import": "mod",
-    onchange: (e) => {
-      const files = [...e.target.files];
-      e.target.value = "";
-      stageFiles(files.map((file) => ({ file, path: file.name })));
-    } });
-  const urlInput = el("input", { type: "text", class: "mods-url", placeholder: "owner/repo/folder or a github.com link",
-    autocomplete: "off", spellcheck: "false", "aria-label": "GitHub address of a mod",
-    onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); stageURL(); } } });
-  const linkInput = el("input", { type: "text", class: "mods-url", placeholder: "/path/to/my-mod",
-    autocomplete: "off", spellcheck: "false", "aria-label": "Folder of a mod",
-    onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); linkFolder(linkInput.value); } } });
-
-  // drag and drop anywhere on the section: a mod's folder or its zip (like themes in Appearance)
-  let dragDepth = 0;
-  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
-  root.addEventListener("dragenter", (e) => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    dragDepth++;
-    root.classList.add("ap-dropping");
-  });
-  root.addEventListener("dragover", (e) => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = s.busy ? "none" : "copy";
-  });
-  root.addEventListener("dragleave", (e) => {
-    if (!hasFiles(e)) return;
-    dragDepth = Math.max(0, dragDepth - 1);
-    if (!dragDepth) root.classList.remove("ap-dropping");
-  });
-  root.addEventListener("drop", async (e) => {
-    if (!hasFiles(e)) return;
-    e.preventDefault();
-    dragDepth = 0;
-    root.classList.remove("ap-dropping");
-    if (s.busy) return;
-    try {
-      await stageFiles(await droppedEntries(e.dataTransfer, "mod"));
-    } catch (err) {
-      toast(err.message);
-    }
-  });
+  // review: the install screen of an update (installs live on the Gallery's Mods tab, mods-add.js)
+  const review = (staged, installLabel) => reviewMod(staged, installLabel, load);
 
   // ---------- one mod ----------
 
@@ -243,23 +138,13 @@ export function modsSettings() {
             try { s.load = (await api("/api/mods", { method: "PUT", body: { load: on } })).load; } catch (err) { toast(err.message); }
             draw();
           }))),
-      el("h3", { class: "set-sub" }, "Add a mod"),
       el("div", { class: "set-group" },
-        settingRow("Install mod…", "A .zip or the files of a mod's folder (with mod.json), or drop a mod folder or .zip here.",
-          el("button", { type: "button", class: "btn small", disabled: s.busy, onclick: () => picker.click() }, "Choose files…")),
-        settingRow("From GitHub", "The mod's folder in a public repo, pinned to the folder's last commit.",
-          el("div", { class: "set-inline" }, urlInput,
-            el("button", { type: "button", class: "btn small", disabled: s.busy, onclick: stageURL }, "Fetch"))),
-        settingRow("Link a folder (dev)", "For writing a mod: it runs from its folder and reloads when a file changes.",
-          s.canPick
-            ? el("button", { type: "button", class: "btn small", disabled: s.busy, onclick: pickAndLink }, "Choose folder…")
-            : el("div", { class: "set-inline" }, linkInput,
-              el("button", { type: "button", class: "btn small", disabled: s.busy, onclick: () => linkFolder(linkInput.value) }, "Link")))),
-      picker,
+        settingRow("Add a mod", "Install from GitHub, a .zip or a folder, link a folder for development, or browse the community's mods.",
+          el("a", { class: "btn small", href: "#/gallery?tab=mods" }, "Open Gallery > Mods"))),
       el("h3", { class: "set-sub" }, list?.length ? `Installed · ${list.length}` : "Installed"),
       list == null ? el("p", { class: "hint" }, "Loading…")
         : list.length ? el("div", { class: "set-group mod-list" }, list.map(modRow))
-          : el("p", { class: "hint" }, "No mods yet. Install one above, or ask an agent to make one."));
+          : el("p", { class: "hint" }, "No mods yet. Install one from Gallery > Mods, or ask an agent to make one."));
   }
 
   // the list follows the loader (a mod loaded, failed or was turned off elsewhere) and the window's focus;
@@ -275,7 +160,6 @@ export function modsSettings() {
   window.addEventListener("focus", onFocus);
   function stop() { offPlaces(); window.removeEventListener("focus", onFocus); clearTimeout(timer); }
 
-  api("/api/info").then((i) => { s.canPick = !!i.canPickFolder; draw(); }).catch(() => {});
   draw();
   load();
   return root;

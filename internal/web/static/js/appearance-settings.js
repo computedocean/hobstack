@@ -346,7 +346,7 @@ export function appearanceSettings() {
 const MAX_DROPPED = 200;
 
 // droppedEntries: the files of a drop as { file, path }, folders walked (the paths start with the folder's name).
-// Hidden entries (.git, .DS_Store) and __MACOSX are skipped, as the server skips them. Shared with Settings > Mods
+// Hidden entries (.git, .DS_Store) and __MACOSX are skipped, as the server skips them. Shared with Gallery > Mods (mods-add.js)
 // (what = "mod" names it in the error).
 export async function droppedEntries(dt, what = "theme") {
   // the entries must be taken before the first await: the drop's data is gone once the event is over
