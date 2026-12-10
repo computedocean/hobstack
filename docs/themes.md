@@ -22,6 +22,11 @@ Sakura is a rail with the main menu as icons at its bottom (`nav` `rail`, `menu`
 
 A theme that only sets colors can also be a single `.json` file, imported the same way.
 
+A theme in a GitHub repo imports straight from its folder: paste `owner/repo/folder` or a github.com link to the
+folder in **From GitHub** (next to Import theme…). HobStack downloads the folder at its last commit and checks it like
+an upload. The same works from a script: `POST /api/themes` with JSON `{"url": "owner/repo/folder"}`. The example
+themes are in [examples/themes](../examples/themes).
+
 If a theme breaks the page so badly that you cannot reach Settings, open HobStack with `?theme=default` in the
 address (for example `http://127.0.0.1:7777/?theme=default`). That one load ignores the theme and your overrides,
 and the bar at the bottom has **Reset appearance to Default**.

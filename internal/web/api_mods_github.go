@@ -23,18 +23,18 @@ const (
 	maxModManifest = 256 << 10 // the update check reads only this file
 )
 
-// stageGitHubMod downloads the folder repo/dir at the commit and stages it (the mods store applies its limits).
-// The files go through a temporary folder: the store only takes them as a map.
-func (s *Server) stageGitHubMod(ctx context.Context, repo, dir, commit string) (string, error) {
-	tmp, err := os.MkdirTemp("", "hobstack-mod-*")
+// fetchGitHubFolder downloads the folder repo/dir at the commit (it must hold marker) and returns its files by
+// relative path. They go through a temporary folder: the mods and themes stores only take them as a map.
+func (s *Server) fetchGitHubFolder(ctx context.Context, repo, dir, commit, marker string) (map[string][]byte, error) {
+	tmp, err := os.MkdirTemp("", "hobstack-gh-*")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer os.RemoveAll(tmp)
 	// the archive is spooled next to the destination, so the destination is a subfolder
-	dest := filepath.Join(tmp, "mod")
-	if err := s.skills.FetchFolder(ctx, repo, commit, dir, modMarker, dest); err != nil {
-		return "", err
+	dest := filepath.Join(tmp, "folder")
+	if err := s.skills.FetchFolder(ctx, repo, commit, dir, marker, dest); err != nil {
+		return nil, err
 	}
 	files := map[string][]byte{}
 	err = filepath.WalkDir(dest, func(p string, d fs.DirEntry, err error) error {
@@ -49,6 +49,12 @@ func (s *Server) stageGitHubMod(ctx context.Context, repo, dir, commit string) (
 		files[filepath.ToSlash(rel)] = data
 		return err
 	})
+	return files, err
+}
+
+// stageGitHubMod downloads the folder repo/dir at the commit and stages it (the mods store applies its limits).
+func (s *Server) stageGitHubMod(ctx context.Context, repo, dir, commit string) (string, error) {
+	files, err := s.fetchGitHubFolder(ctx, repo, dir, commit, modMarker)
 	if err != nil {
 		return "", err
 	}

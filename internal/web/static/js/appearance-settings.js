@@ -186,10 +186,38 @@ export function appearanceSettings() {
       importTheme(files.map((file) => ({ file, path: file.name })));
     } });
 
+  // importURL: a theme folder on GitHub (owner/repo/folder or a github.com link), fetched and imported by the server.
+  // The folder's last segment is usually the theme's slug, so a theme of that name is asked about before it is replaced.
+  async function importURL() {
+    const url = ghInput.value.trim();
+    if (!url) { ghInput.focus(); return; }
+    if (s.busy) return;
+    const last = url.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop() || "";
+    const same = (s.themes || []).find((t) => !t.builtin && t.slug === themeSlug(last));
+    if (same && !confirm(`Replace the theme "${same.manifest?.name || same.slug}" with the one from GitHub?`)) return;
+    s.busy = true;
+    draw();
+    try {
+      const t = await api("/api/themes", { method: "POST", body: { url } });
+      ghInput.value = "";
+      s.tab = "theme";
+      toast(same ? `Theme "${t.manifest?.name || t.slug}" replaced` : `Theme "${t.manifest?.name || t.slug}" imported`, "ok");
+    } catch (err) {
+      toast(err.message);
+    }
+    s.busy = false;
+    await load();
+  }
+  const ghInput = el("input", { type: "text", class: "ap-gh-url", placeholder: "owner/repo/folder or github.com link",
+    autocomplete: "off", spellcheck: "false", "aria-label": "GitHub address of a theme",
+    onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); importURL(); } } });
+
   function importButton() {
     return el("div", { class: "ap-import" },
       el("span", { class: "hint" }, "A .zip, a theme.json, or drop a theme folder here"),
-      el("button", { type: "button", class: "btn small", disabled: s.busy, onclick: () => picker.click() }, "Import theme…"));
+      el("button", { type: "button", class: "btn small", disabled: s.busy, onclick: () => picker.click() }, "Import theme…"),
+      el("span", { class: "ap-gh" }, ghInput,
+        el("button", { type: "button", class: "btn small", disabled: s.busy, onclick: importURL }, "From GitHub")));
   }
 
   // drag and drop anywhere on the section: a theme's folder, its zip or a theme.json

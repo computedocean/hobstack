@@ -98,7 +98,6 @@ jobs:
           name: mac
           path: dist
       - run: scripts/checksums.sh
-      - run: scripts/build-examples.sh # theme-<slug>.zip / mod-<slug>.zip from examples/, for the landing page
       - name: Release notes
         run: |
           tag="${GITHUB_REF_NAME}"
@@ -117,4 +116,4 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz dist/*.zip dist/*.dmg dist/HobStack-Setup-*.exe dist/checksums.txt dist/examples/*.zip --title "HobStack ${GITHUB_REF_NAME}" --notes-file notes.md
+        run: gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz dist/*.zip dist/*.dmg dist/HobStack-Setup-*.exe dist/checksums.txt --title "HobStack ${GITHUB_REF_NAME}" --notes-file notes.md

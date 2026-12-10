@@ -793,11 +793,12 @@ a page load. hs.openTask from a mod's project tab opens the task modal over that
 parseWorkspaceRoute; closing it stays on the tab), elsewhere over the board. docs/mods.md documents it all; docs/examples/mods/hello is the example. At startup web.SeedLibrary also adds once (seeds table) the published,
 non-default skill hobstack-mods (internal/web/seed/hobstack-mods/SKILL.md = the workflow + docs/mods.md, kept equal by a test).
 Done (examples in the repo): examples/themes/<slug>/ (daylight, lilac-tty, mixtape, neon-sign, obsidian, pixel, rebel) and
-examples/mods/team-chat/, the ones offered on the landing page, which takes them from the latest
-release: each release attaches theme-<slug>.zip / mod-<slug>.zip (scripts/build-examples.sh in release.yml), and the landing's Gallery
-reads the latest release's assets and each theme.json / mod.json at its tag in the browser (hobstack-landing app/src/lib/examples.js), so a
-release reaches the site with no landing rebuild. internal/web/examples_test.go imports each like a user (themes with the built-ins'
-checks, mods through mods.Store.Stage); the folder name must be the slug.
+examples/mods/team-chat/, the ones offered on the landing page. They are not release assets: the landing's Gallery reads examples/ on
+main from GitHub in the browser (hobstack-landing app/src/lib/examples.js), links to the folders and gives an install prompt for an agent.
+Themes import from GitHub too: POST /api/themes JSON {url} (owner/repo/folder or a github.com link; api_themes_github.go, pinned to the
+folder's last commit through skillsrc, shared fetchGitHubFolder with the mods) and Settings > Appearance > From GitHub.
+internal/web/examples_test.go imports each example like a user (themes with the built-ins' checks, mods through mods.Store.Stage); the
+folder name must be the slug.
 Next (separate sub-projects, each with spec + plan):
 2. Library of agents reused between projects (team templates are done through community packages)
 3. Live approvals (--permission-prompt-tool), global "Live activity" feed

@@ -107,10 +107,14 @@ func (s *Server) listThemes(w http.ResponseWriter, r *http.Request) {
 }
 
 // importTheme: POST /api/themes, multipart with "zip" (one file), "json" (one file) or "files" (many; the
-// file name is the relative path inside the theme).
+// file name is the relative path inside the theme), or JSON {url} for a theme on GitHub (api_themes_github.go).
 func (s *Server) importTheme(w http.ResponseWriter, r *http.Request) {
 	st := s.themeStoreOr503(w)
 	if st == nil {
+		return
+	}
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		s.importThemeURL(w, r, st) // {url}: a theme folder in a GitHub repo
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxThemeUpload)
@@ -159,7 +163,12 @@ func (s *Server) importTheme(w http.ResponseWriter, r *http.Request) {
 		themeFail(w, err)
 		return
 	}
-	// a new version of the active theme: the other open pages reload it, as after PUT /api/appearance
+	s.themeImported(w, th)
+}
+
+// themeImported answers an import; a new version of the active theme makes the other open pages reload it, as after
+// PUT /api/appearance.
+func (s *Server) themeImported(w http.ResponseWriter, th *themes.Theme) {
 	if root := s.prefsRoot(); root != "" && appprefs.Load(root).Theme == th.Slug {
 		s.hub.PublishAll("appearance", nil)
 	}

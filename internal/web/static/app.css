@@ -1882,6 +1882,8 @@ pre.upd-error, pre.upd-note { font: 12px/1.5 var(--mono); background: var(--deep
 .ap-head .hint { margin: 0; }
 .ap-import { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .ap-import .hint { font-size: 12px; }
+.ap-gh { display: flex; align-items: center; gap: 6px; }
+.ap-gh-url { flex: 0 0 260px; width: 260px; max-width: 60vw; font-family: var(--mono); font-size: 12.5px; }
 /* a theme dragged over Settings > Appearance: the whole section is the drop target */
 .ap-section.ap-dropping { outline: 2px dashed var(--amber); outline-offset: 4px; background-color: var(--amber-bg); }
 .ap-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
