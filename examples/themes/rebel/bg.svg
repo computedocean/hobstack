@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="2.6" fill="#000" opacity=".28"/></pattern>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d0001f"/><stop offset=".55" stop-color="#a8001a"/><stop offset="1" stop-color="#6e0010"/></linearGradient></defs>
+<rect width="1600" height="1000" fill="url(#g)"/>
+<polygon points="0,0 520,0 380,140 470,180 210,420 0,520" fill="url(#dots)"/>
+<polygon points="1600,1000 1050,1000 1210,860 1120,820 1400,560 1600,470" fill="url(#dots)"/>
+<polygon points="0,1000 0,640 150,700 90,780 330,760 210,880 420,1000" fill="#0a0a0a"/>
+<polygon points="1600,0 1600,330 1440,280 1500,200 1260,230 1380,110 1180,0" fill="#0a0a0a"/>
+<polygon points="0,0 260,0 120,60 200,90 0,210" fill="#0a0a0a"/>
+<polygon points="1600,1000 1380,1000 1500,930 1440,900 1600,820" fill="#0a0a0a"/>
+<polygon points="60,600 420,540 410,556 70,620" fill="#fff" opacity=".85"/>
+<polygon points="1180,420 1560,350 1552,368 1186,438" fill="#fff" opacity=".85"/>
+<polygon points="900,980 1240,900 1232,914 906,996" fill="#000" opacity=".6"/>
+<polygon points="131.3,772.0 165.5,825.3 227.9,815.0 187.8,864.0 216.9,920.2 157.9,897.2 113.4,942.2 117.1,879.0 60.5,850.6 121.8,834.6" fill="#0a0a0a" stroke="#fff" stroke-width="10" stroke-linejoin="miter"/>
+<polygon points="1486.9,72.1 1493.0,120.7 1539.8,135.1 1495.4,155.9 1496.2,204.9 1462.7,169.1 1416.4,185.0 1440.1,142.1 1410.6,102.9 1458.8,112.2" fill="#fff" stroke="#0a0a0a" stroke-width="10" stroke-linejoin="miter"/>
+<polygon points="1316.3,852.4 1334.7,873.7 1361.5,865.4 1347.0,889.4 1363.2,912.4 1335.8,906.0 1319.0,928.5 1316.6,900.5 1290.0,891.4 1315.9,880.5" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="miter"/>
+</svg>

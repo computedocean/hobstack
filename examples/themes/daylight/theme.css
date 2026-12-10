@@ -1,0 +1,34 @@
+/* Daylight: white paper, graphite text, one blue. Soft shadows instead of dark fills. */
+
+h1, h2 { letter-spacing: -.015em; }
+.topbar { background: #ffffff; }
+.tb-row1 { background: #f8f9fb; }
+.col { border: 1px solid var(--line); }
+.col-head { font-weight: 600; }
+.task { border-color: var(--line); box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
+.task:hover { border-color: var(--line-2); box-shadow: 0 4px 12px rgba(16, 24, 40, .08); }
+.task.is-yours { border-color: var(--amber-line); }
+.needs-you { background: #fbfcff; }
+.btn.primary:hover { background: #1d4ed8; }
+input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
+.card, .section { box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.modal-overlay { background: rgba(16, 24, 40, .38); }
+.console { box-shadow: -1px 0 0 var(--line); }
+.logo { background: #101828; color: #ffffff; }
+
+/* the default look's slate grays, in light grays */
+.pill-task-queued { background: #eef0f3; color: var(--soft); }
+.avatar.more { background: #e4e7ec; color: var(--soft); }
+.switch-track { background: #d0d5dd; }
+.switch-track::after { background: #ffffff; }
+.bar, .p-day { background: #e4e7ec; }
+.col-more:hover, .col-add:hover { background: rgba(16, 24, 40, .04); }
+
+/* code colors for a light background */
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-type, .hljs-meta .hljs-keyword { color: #7a3ad8; }
+.hljs-string, .hljs-regexp { color: #0a7a52; }
+.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet { color: #c2410c; }
+.hljs-title, .hljs-title.function_, .hljs-title.class_, .hljs-section { color: #1d4ed8; }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-selector-class, .hljs-selector-id { color: #0e6ba8; }
+.hljs-comment, .hljs-quote { color: #7c8597; }
+.hljs-meta, .hljs-doctag { color: #a1471a; }

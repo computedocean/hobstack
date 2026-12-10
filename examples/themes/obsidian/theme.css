@@ -1,0 +1,26 @@
+/* Obsidian: near black, hairlines, one violet accent. Quiet: no pictures, no glow, only a faint violet light in the corner. */
+
+h1, h2 { letter-spacing: -.02em; font-weight: 600; }
+.col { background: transparent; border: 1px solid var(--line); }
+.col-head { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.col-count { font-size: 11px; color: var(--dim); }
+.needs-you { background: #100e18; }
+.task { border-color: var(--line); }
+.task:hover { border-color: var(--line-2); background: var(--card-hi); }
+.task.is-yours { border-color: var(--amber-line); }
+.btn.primary { background: linear-gradient(180deg, #b49cfb, #9373f5); }
+.btn.primary:hover { background: linear-gradient(180deg, #c2aefc, #a184f8); }
+input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px rgba(167, 139, 250, .14); }
+.top-tabs .tab[aria-current="page"] { box-shadow: inset 0 0 0 1px var(--line-2); }
+.modal-overlay { background: rgba(0, 0, 0, .7); }
+.card, .section { border-color: var(--line); }
+
+/* the default look's slate grays, in graphite */
+.pill-task-queued { background: #24242b; }
+.avatar.more { background: #2f2f38; }
+.switch-track { background: #2f2f38; }
+.bar, .p-day { background: #1f1f26; }
+
+/* a faint violet light from the top right (fixed, behind the content, never takes a click) */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(900px 520px at 100% 0%, rgba(167, 139, 250, .09), transparent 70%); }

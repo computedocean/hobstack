@@ -1,0 +1,63 @@
+/* Mixtape: a cassette's J-card. Cream paper, blue ink handwriting, the red of the REC button, lined sections
+   like a track list and a yellow marker on what waits for you. */
+
+/* labels in the marker hand (Gochi Hand has no Romanian letters: only English labels use it) */
+.col-head, .logo-name, .needs-you h2.needs-head, .settings-link, .top-tabs .tab, .side-menu a span {
+  font-family: "Gochi Hand", "Patrick Hand", cursive; }
+.col-head { text-transform: uppercase; font-size: 17px; font-weight: 400; letter-spacing: .03em; color: #1f2a6b;
+  border-bottom: 2px solid #1f2a6b; margin: 0 8px 6px; padding: 8px 4px 6px; }
+body { font-size: 15px; }
+h1, h2 { font-weight: 400; letter-spacing: .01em; }
+h1 { font-size: 30px; }
+
+/* the sidebar: a red spine at the left edge, ink line on the right */
+html[data-nav] .tb-row1 { background: #f1ead8; border-right: 2px solid #1f2a6b; box-shadow: inset 7px 0 0 #e0261b; }
+.topbar { background: #f6f1e4; border-bottom: 3px solid #e0261b; }
+.logo { background: #e0261b; color: #fff; font-family: "Gochi Hand", cursive; border-radius: 50%; }
+.logo-name { color: #1f2a6b; text-transform: lowercase; font-size: 22px; }
+
+/* sections ruled like paper */
+.col { background: #fbf8ef repeating-linear-gradient(180deg, transparent 0 31px, rgba(31, 42, 107, .08) 31px 32px);
+  border: 1.5px solid #c8bb9b; }
+.task { border-color: transparent; border-bottom: 1.5px dashed #c8bb9b; box-shadow: none; }
+.task:hover { background: #fff6d4; border-color: #c8bb9b; }
+.task.is-yours { background: #fff1a8; border-color: #e6c84a; }
+.task-title { color: #1f2a6b; }
+.needs-you { background: #fffdf4; border: 1.5px solid #e0261b; border-top: 3px solid #e0261b; }
+.needs-you h2.needs-head { text-transform: uppercase; }
+
+/* buttons: ink outlines, the main one is the round red REC */
+.btn { border: 1.5px solid #1f2a6b; }
+.btn.primary { border-color: #e0261b; border-radius: 999px; padding: 0 18px; }
+.btn.primary:hover { background: #f03a2f; }
+input:focus, textarea:focus, select:focus { border-color: #1f2a6b; box-shadow: 0 0 0 3px rgba(31, 42, 107, .1); }
+
+/* chat and code on a typewriter */
+.msg.me .bubble { box-shadow: 1px 1px 0 #e6c84a; }
+.console { background: #fbf8ef; border-left: 2px solid #1f2a6b; }
+.modal { border: 2px solid #1f2a6b; box-shadow: 6px 6px 0 rgba(31, 42, 107, .18); }
+.modal-overlay { background: rgba(40, 36, 24, .35); }
+.card, .section { border: 1.5px solid #c8bb9b; }
+.ptable { background: #fffdf7; }
+
+/* the default look's slate grays, in paper tones */
+.pill-task-queued { background: #ece4cf; color: var(--soft); }
+.avatar.more { background: #ded4bc; color: var(--soft); }
+.switch-track { background: #c8bb9b; }
+.switch-track::after { background: #fffdf7; }
+.bar, .p-day { background: #e6dcc4; }
+.col-more:hover, .col-add:hover { background: rgba(31, 42, 107, .05); }
+
+/* code colors in inks that read on paper */
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-type, .hljs-meta .hljs-keyword { color: #2442d6; }
+.hljs-string, .hljs-regexp { color: #1f7a44; }
+.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet { color: #c81e1e; }
+.hljs-title, .hljs-title.function_, .hljs-title.class_, .hljs-section { color: #7048c8; }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-selector-class, .hljs-selector-id { color: #0f6a8f; }
+.hljs-comment, .hljs-quote { color: #8d8a7f; }
+.hljs-meta, .hljs-doctag { color: #a1471a; }
+
+/* paper grain: a faint speckle (fixed, behind the content, never takes a click) */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+  background-image: radial-gradient(rgba(120, 100, 60, .09) 1px, transparent 1.4px), radial-gradient(rgba(120, 100, 60, .06) 1px, transparent 1.4px);
+  background-size: 9px 11px, 13px 7px; background-position: 0 0, 4px 5px; }

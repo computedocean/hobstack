@@ -1,0 +1,135 @@
+/* Team chat: follows the theme through HobStack's variables (docs/themes.md). */
+.tc-wrap {
+  display: flex; flex-direction: column;
+  height: calc(100vh - var(--topbar-h, 113px) - 40px);
+  min-height: 420px;
+  max-width: 980px; margin: 0 auto; width: 100%;
+  background: var(--col); border: var(--border-w, 1px) solid var(--line); border-radius: var(--radius);
+  overflow: hidden;
+}
+.tc-head {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border-bottom: var(--border-w, 1px) solid var(--line); background: var(--deep);
+}
+.tc-title { margin: 0; font: 600 16px var(--display); color: var(--text); }
+.tc-sub { font-size: 13px; }
+.tc-grow { flex: 1; }
+.tc-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); cursor: pointer; user-select: none; }
+.tc-toggle input { accent-color: var(--teal); margin: 0; }
+
+.tc-list { flex: 1; overflow-y: auto; padding: 16px 18px 8px; display: flex; flex-direction: column; gap: 10px; }
+.tc-empty { margin: auto; max-width: 420px; text-align: center; color: var(--muted); }
+
+.tc-day { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 12px; margin: 8px 0 2px; }
+.tc-day::before, .tc-day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+.tc-sys { align-self: center; display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--muted); max-width: 80%; text-align: center; }
+.tc-sys time { color: var(--dim); }
+
+/* you <-> agents */
+.tc-msg { display: flex; gap: 10px; align-items: flex-start; max-width: 82%; }
+.tc-msg.them { align-self: flex-start; }
+.tc-msg.me { align-self: flex-end; flex-direction: row-reverse; }
+.tc-msg .tc-bubble { padding: 9px 13px; border-radius: var(--radius); background: var(--them); border: var(--border-w, 1px) solid var(--line); min-width: 0; }
+.tc-msg.me .tc-bubble { background: var(--me); border-color: var(--line-2); }
+
+/* agents <-> agents: indented, quieter, with the task */
+.tc-team { display: flex; gap: 8px; align-items: flex-start; align-self: flex-start; max-width: 78%; margin-left: 36px; }
+.tc-team .avatar { --size: 22px !important; font-size: 11px; }
+.tc-team .tc-bubble {
+  padding: 7px 11px; border-radius: var(--radius-sm); min-width: 0;
+  background: transparent; border: var(--border-w, 1px) dashed var(--line-2); font-size: 13.5px; color: var(--soft);
+}
+.tc-team.note .tc-bubble { border-style: dotted; color: var(--muted); }
+
+.tc-meta { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+.tc-meta strong { color: var(--text); font-weight: 600; }
+.tc-meta time { color: var(--dim); margin-left: auto; padding-left: 6px; }
+.tc-arrow { color: var(--muted); }
+.tc-kind {
+  font-size: 11px; padding: 0 6px; border-radius: 999px;
+  background: var(--teal-bg); color: var(--teal); border: 1px solid var(--teal-line);
+}
+.tc-task {
+  display: inline-flex; gap: 5px; max-width: 260px; font-size: 11.5px; text-decoration: none;
+  color: var(--amber); padding: 0 6px; border-radius: 6px; background: var(--amber-bg);
+}
+.tc-task:hover { text-decoration: underline; }
+.tc-task-title { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tc-text { overflow-wrap: anywhere; line-height: 1.5; }
+.tc-text > :first-child { margin-top: 0; }
+.tc-text > :last-child { margin-bottom: 0; }
+.tc-more { background: none; border: 0; padding: 2px 0 0; color: var(--teal); font: inherit; font-size: 12px; cursor: pointer; }
+
+
+.tc-working { display: flex; flex-wrap: wrap; gap: 14px; padding: 6px 18px; font-size: 12.5px; color: var(--muted); }
+.tc-busy strong { color: var(--soft); font-weight: 600; }
+.tc-dots { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: middle; }
+.tc-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--teal); animation: tc-blink 1.2s infinite ease-in-out; }
+.tc-dots i:nth-child(2) { animation-delay: .2s; }
+.tc-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes tc-blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tc-dots i { animation: none; opacity: .7; } }
+
+.tc-composer {
+  display: flex; align-items: flex-end; gap: 8px;
+  padding: 10px 12px; border-top: var(--border-w, 1px) solid var(--line); background: var(--deep);
+}
+.tc-to-label { font-size: 12px; align-self: center; }
+.tc-to { max-width: 180px; align-self: center; }
+.tc-input {
+  flex: 1; resize: none; min-height: 38px; max-height: 240px; padding: 9px 11px;
+  box-sizing: border-box; overflow-y: hidden; line-height: 1.4;
+  font: inherit; color: var(--text); background: var(--bg);
+  border: var(--border-w, 1px) solid var(--line-2); border-radius: calc(var(--radius) - 2px);
+}
+.tc-input:focus { outline: none; border-color: var(--teal-line); }
+.tc-send { align-self: stretch; }
+.tc-task-num { white-space: nowrap; }
+.tc-earlier { align-self: center; }
+
+/* the chat replaces the board in the project's sections: Chat goes first and Tasks is hidden,
+   except while the board itself is open (the "Show the board" command) */
+.tc-replace .top-tabs a.tab[href*="/mod/team-chat.chat"] { order: -1; }
+.tc-replace .top-tabs a.tab[href$="/tasks"]:not([aria-current="page"]) { display: none; }
+
+/* files: the chips over the composer, the 📎 button, the drop highlight and the files in a message */
+.tc-composer-wrap { border-top: var(--border-w, 1px) solid var(--line); background: var(--deep); }
+.tc-composer-wrap .tc-composer { border-top: 0; }
+.tc-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
+.tc-chips[hidden] { display: none; }
+.tc-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 3px 4px 3px 6px; font-size: 12px;
+  background: var(--card); border: var(--border-w, 1px) solid var(--line-2); border-radius: 999px; }
+.tc-chip img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; }
+.tc-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-chip-x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; }
+.tc-chip-x:hover { color: var(--text); }
+.tc-attach { align-self: stretch; padding: 0 10px; font-size: 16px; }
+.tc-wrap.tc-drop { outline: 2px dashed var(--teal-line); outline-offset: -4px; }
+.tc-files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tc-file-img img { display: block; max-width: 220px; max-height: 160px; border-radius: 6px; border: var(--border-w, 1px) solid var(--line-2); }
+.tc-file { font-size: 13px; color: var(--teal, inherit); }
+
+/* no one-to-one chat: the agent panel shows only Details (its Chat side is hidden while the mod moves you here) */
+.tc-replace .console .panel-tabs .panel-tab:nth-child(2) { display: none; }
+.tc-replace .console:not(.on-details) { visibility: hidden; }
+.tc-working[hidden] { display: none; }
+.tc-busy-task { color: var(--soft); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.tc-busy-task:hover { color: var(--text); }
+
+/* questions to you: the card in the thread, the bar over the composer, the answer mode */
+.tc-question .tc-bubble { border-color: var(--amber); box-shadow: inset 3px 0 0 var(--amber); }
+.tc-ask { color: var(--amber-ink); background: var(--amber); border-color: var(--amber); }
+.tc-q-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tc-askbar, .tc-replying { display: flex; align-items: center; gap: 10px; padding: 8px 14px; font-size: 13px;
+  border-bottom: var(--border-w, 1px) solid var(--line); }
+.tc-askbar[hidden], .tc-replying[hidden] { display: none; }
+.tc-askbar { background: color-mix(in srgb, var(--amber) 12%, transparent); }
+.tc-ask-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex: none; }
+.tc-ask-text { flex: 1; }
+.tc-replying { align-items: flex-start; }
+/* the whole question, wrapped; a long one scrolls inside the bar */
+.tc-replying-text { flex: 1; min-width: 0; max-height: 30vh; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.tc-replying-q { color: var(--muted); }
+.tc-file-img { cursor: zoom-in; }

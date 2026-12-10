@@ -1,0 +1,57 @@
+/* Rebel: red, black and white, loud. A red sidebar with halftone dots, black panels with thick frames and hard red shadows,
+   slanted white tags for the column names, and Anton in capitals for the headings. */
+
+/* the sidebar: red with halftone dots and a black edge */
+html[data-nav] .tb-row1 { background: #c8001e radial-gradient(rgba(0, 0, 0, .22) 1.4px, transparent 1.8px) 0 0 / 7px 7px;
+  border-right: 4px solid #000; }
+html[data-nav="top"] .tb-row1 { border-right: 0; border-bottom: 3px solid #000; }
+.topbar { background: #0b0b0b; border-bottom: 3px solid #ff2a45; }
+
+/* the brand: a tilted white block and the name in heavy capitals */
+.logo { background: #fff; color: #000; transform: rotate(-7deg); box-shadow: 3px 3px 0 #000; font-family: var(--display); }
+.logo-name { font-family: var(--display); text-transform: uppercase; font-style: italic; letter-spacing: .04em; font-size: 22px;
+  color: #fff; text-shadow: 3px 3px 0 #000; }
+
+/* headings */
+h1 { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .03em; font-size: 32px; text-shadow: 3px 3px 0 #000; }
+h2 { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .04em; }
+
+/* columns: black panels, thick frame, hard shadow */
+.col { border: 3px solid #000; box-shadow: 6px 6px 0 rgba(0, 0, 0, .55); }
+.col-head { margin: 4px 4px 10px; padding: 6px 12px; background: #fff; color: #000; font-family: var(--display); font-weight: 400;
+  text-transform: uppercase; letter-spacing: .05em; clip-path: polygon(0 10%, 100% 0, 98% 100%, 2% 88%); }
+.col-count { color: #000; font-family: var(--display); }
+.needs-you { border: 3px solid #fff; border-top-width: 3px; box-shadow: 6px 6px 0 #000; }
+.needs-you h2.needs-head { background: #ff2a45; color: #fff; }
+.needs-you h2.needs-head::before { background: #fff; }
+.needs-you h2.needs-head .col-count { color: #fff; }
+
+/* cards: a red kick on hover */
+.task { border-color: #2c2c2c; }
+.task:hover { border-color: #fff; transform: rotate(-.6deg); box-shadow: 4px 4px 0 #ff2a45; }
+.task.is-yours { border-color: #ff2a45; }
+
+/* buttons: slanted cut, capitals */
+.btn { text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+.btn.primary { background: #ff2a45; color: #fff; clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%); padding: 0 20px; }
+.btn.primary:hover { background: #fff; color: #000; }
+input, textarea, select { background: #0b0b0b; }
+input:focus, textarea:focus, select:focus { border-color: #fff; box-shadow: 4px 4px 0 #ff2a45; }
+
+/* the tabs: the current one is a white slanted tag */
+.top-tabs .tab[aria-current="page"] { background: #fff; color: #000; clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%); }
+.side-menu a[aria-current="page"] { background: #000; color: #fff; }
+
+/* panels */
+.console { background: #0b0b0b; border-left: 4px solid #000; }
+.modal { border: 3px solid #fff; box-shadow: 12px 12px 0 #ff2a45; }
+.modal-overlay { background: rgba(20, 0, 4, .78); }
+.card, .section { border: 3px solid #000; box-shadow: 6px 6px 0 rgba(0, 0, 0, .5); }
+.ptable { background: #0e0e0e; }
+
+.pill-task-queued { background: #2c2c2c; }
+.avatar.more { background: #4a4a4a; }
+.switch-track { background: #4a4a4a; }
+.bar, .p-day { background: #2c2c2c; }
+
+@media (prefers-reduced-motion: reduce) { .task:hover { transform: none; } }

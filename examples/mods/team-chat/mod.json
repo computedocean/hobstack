@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "name": "Team chat",
+  "slug": "team-chat",
+  "version": "1.3.5",
+  "author": "HobStack",
+  "description": "Turns the task board into one chat: you talk with the lead, and in the same thread you see what the agents tell each other on their tasks.",
+  "preview": "preview.png",
+  "permissions": [],
+  "places": [
+    "project-tab",
+    "command"
+  ],
+  "settings": [
+    {
+      "key": "replaceBoard",
+      "label": "Open the chat instead of the board",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "days",
+      "label": "Show finished tasks from the last N days",
+      "type": "number",
+      "default": 3
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+/* Lilac TTY: a terminal app's look with a real window's comfort. One monospace font, a faint grid behind everything,
+   boxed panes with square corners, and lilac tags that sit on each pane's top edge. */
+
+/* the frame: the sidebar and the bar are panes too */
+html[data-nav] .tb-row1 { border-right: 1px solid var(--line-2); }
+html[data-nav="top"] .tb-row1 { border-right: 0; border-bottom: 1px solid var(--line-2); }
+.topbar { border-bottom: 1px solid var(--line-2); }
+
+/* the brand: the name in bold with a blinking block cursor */
+.logo-name { font-weight: 800; letter-spacing: -.01em; }
+.logo-name::after { content: ""; display: inline-block; width: .55em; height: 1em; margin-left: 3px; vertical-align: -2px;
+  background: var(--amber); animation: tty-blink 1.1s steps(1) infinite; }
+@keyframes tty-blink { 50% { opacity: 0; } }
+
+/* headings: heavy, tight */
+h1 { font-weight: 800; letter-spacing: -.02em; }
+h2 { font-weight: 700; letter-spacing: -.01em; }
+
+/* columns: boxed panes, the title a lilac tag on the top edge, the count in brackets */
+.col { border: 1px solid var(--line-2); background: rgba(21, 21, 23, .92); margin-top: 12px; padding-top: 0; }
+.col-head { margin: -11px 0 6px; padding: 0 8px; font-size: 12px; }
+.col-title { background: var(--amber); color: var(--amber-ink); padding: 2px 8px; text-transform: uppercase; font-weight: 800;
+  letter-spacing: .04em; }
+.col-title .tag { background: var(--amber-ink); color: var(--amber); }
+.col-count { background: var(--bg); padding: 0 6px; font-size: 12px; color: var(--muted); }
+.col-count::before { content: "["; color: var(--dim); }
+.col-count::after { content: "]"; color: var(--dim); }
+.col-add, .col-more { font: 500 12px var(--mono); }
+.col-add:hover, .col-more:hover { background: var(--amber-bg); color: var(--amber); }
+
+/* Needs you: the same pane with an amber-on-dark warning tag */
+.needs-you { border: 1px solid var(--amber-line); background: rgba(15, 15, 17, .94); margin-top: 12px; }
+.needs-you h2.needs-head { margin: -11px 0 6px; padding: 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.needs-you h2.needs-head::before { content: none; }
+.needs-you h2.needs-head { background: transparent; }
+.needs-you h2.needs-head .col-count { color: var(--amber); }
+
+/* cards: flat rows, a lilac edge on hover and on what waits for you */
+.task { border-color: var(--line); background: var(--card); }
+.task:hover { border-color: var(--amber-line); background: var(--card-hi); }
+.task.is-yours { box-shadow: inset 2px 0 0 var(--amber); }
+
+/* buttons: boxed labels; the primary one is a lilac block with a hard shadow */
+.btn { font-weight: 600; letter-spacing: .01em; }
+.btn.primary { box-shadow: 3px 3px 0 #5b4a8c; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.primary:active { transform: translate(3px, 3px); box-shadow: none; }
+input:focus, textarea:focus, select:focus { border-color: var(--amber); box-shadow: none; outline: 0; }
+
+/* tabs and the side menu: the current one is a lilac bar on the left */
+.top-tabs .tab[aria-current="page"] { background: var(--card-hi); box-shadow: inset 2px 0 0 var(--amber); }
+.side-menu a[aria-current="page"] { background: var(--card-hi); box-shadow: inset 2px 0 0 var(--amber); color: var(--text); }
+.side-menu { border-top: 1px solid var(--line-2); }
+
+/* panes everywhere else */
+.console { border-left: 1px solid var(--line-2); }
+.modal { border: 1px solid var(--line-2); box-shadow: 8px 8px 0 rgba(0, 0, 0, .5); }
+.modal-overlay { background: rgba(8, 8, 10, .72); }
+.card, .section { border-color: var(--line-2); background: rgba(21, 21, 23, .92); }
+.dot.working { animation: tty-blink 1s steps(1) infinite; }
+
+/* everything square, like a terminal; only the round marks (avatars, status dots, switches) stay round */
+html[data-theme] :where(*):not(.avatar, .dot, .plus, .team-face, .typing-dots i, .dot-amber, .dot-teal, .dot-grey, .dot-muted,
+  .ap-swatch, .iv-nav, .bs-topic-dot, .rr-dot, .mem-dot, .intro-dots span, .switch-track) { border-radius: 0 !important; }
+
+/* the sidebar's "Projects" heading is a lilac tag too */
+html[data-nav="side"] .ptabs::before { align-self: flex-start; width: fit-content; margin: 0 0 6px 10px; padding: 2px 8px;
+  background: var(--amber); color: var(--amber-ink); font-weight: 800; }
+
+/* the default look's slate grays, in graphite */
+.pill-task-queued { background: #2c2c34; }
+.avatar.more { background: #3c3c45; }
+.switch-track { background: #3c3c45; }
+.bar, .p-day { background: #2a2a30; }
+
+/* square, thin scroll bars */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #3c3c45; border: 3px solid var(--bg); }
+::-webkit-scrollbar-track { background: transparent; }
+::selection { background: rgba(185, 164, 239, .35); }
+
+@media (prefers-reduced-motion: reduce) { .logo-name::after, .dot.working { animation: none; } }

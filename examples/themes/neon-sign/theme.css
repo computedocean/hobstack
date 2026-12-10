@@ -1,0 +1,45 @@
+/* Neon sign: glass tubes on a dark brick wall. The headings glow in Tilt Neon, the columns are thin blue tubes,
+   Needs you is the orange one, the hovered card lights up pink, and the name flickers now and then. */
+
+/* glowing letters: white core, colored halo */
+h1, .col-head, .logo-name, .needs-you h2.needs-head {
+  font-family: var(--display); font-weight: 400; letter-spacing: .03em;
+  text-shadow: 0 0 2px #fff, 0 0 8px rgba(61, 201, 255, .9), 0 0 18px rgba(61, 201, 255, .55); }
+.col-head { color: #e8fbff; font-size: 17px; }
+.col-count { text-shadow: none; font-family: var(--sans); }
+.needs-you h2.needs-head { color: #fff0e2; text-shadow: 0 0 2px #fff, 0 0 8px rgba(255, 122, 26, .95), 0 0 20px rgba(255, 122, 26, .6); }
+.logo-name { color: #fff; text-shadow: 0 0 2px #fff, 0 0 8px rgba(255, 61, 110, .95), 0 0 20px rgba(255, 61, 110, .6);
+  animation: neon-flicker 9s linear infinite; }
+@keyframes neon-flicker { 0%, 91%, 93%, 95%, 100% { opacity: 1; } 92%, 94% { opacity: .45; } }
+
+/* the tubes */
+.col { background: rgba(20, 14, 18, .86); border: 2px solid rgba(61, 201, 255, .55);
+  box-shadow: 0 0 10px rgba(61, 201, 255, .35), inset 0 0 10px rgba(61, 201, 255, .12); }
+.needs-you { background: rgba(13, 10, 12, .92); border: 2px solid rgba(255, 122, 26, .8);
+  box-shadow: 0 0 12px rgba(255, 122, 26, .45), inset 0 0 10px rgba(255, 122, 26, .15); }
+.task { border-color: rgba(255, 255, 255, .06); }
+.task:hover { border-color: #ff3d6e; box-shadow: 0 0 0 1px rgba(255, 61, 110, .6), 0 0 16px rgba(255, 61, 110, .45); }
+.task.is-yours { border-color: rgba(255, 122, 26, .7); }
+
+/* the bars sit dark over the wall (no backdrop-filter: it would move the fixed panels) */
+.topbar { background: rgba(13, 10, 12, .9); border-bottom: 1px solid rgba(255, 122, 26, .35); }
+html[data-nav] .tb-row1 { background: rgba(10, 8, 9, .94); }
+
+/* the main button: a lit orange tube */
+html[data-theme] .btn.primary { box-shadow: 0 0 6px rgba(255, 122, 26, .8), 0 0 18px rgba(255, 122, 26, .45); }
+.btn.primary:hover { background: #ff9440; }
+.logo { box-shadow: 0 0 10px rgba(255, 122, 26, .7); }
+input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px rgba(255, 122, 26, .14), 0 0 12px rgba(255, 122, 26, .35); }
+
+.modal { border: 2px solid rgba(61, 201, 255, .6); box-shadow: 0 0 18px rgba(61, 201, 255, .35), 0 24px 70px rgba(0, 0, 0, .65); }
+.modal-overlay { background: rgba(6, 4, 5, .78); }
+.card, .section { background: rgba(26, 20, 24, .9); }
+.ptable { background: rgba(20, 16, 19, .88); }
+
+/* the default look's slate grays, in the wall's browns */
+.pill-task-queued { background: #3a2c34; }
+.avatar.more { background: #4b3943; }
+.switch-track { background: #4b3943; }
+.bar, .p-day { background: #34272f; }
+
+@media (prefers-reduced-motion: reduce) { .logo-name { animation: none; } }
