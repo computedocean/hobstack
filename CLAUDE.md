@@ -793,8 +793,10 @@ a page load. hs.openTask from a mod's project tab opens the task modal over that
 parseWorkspaceRoute; closing it stays on the tab), elsewhere over the board. docs/mods.md documents it all; docs/examples/mods/hello is the example. At startup web.SeedLibrary also adds once (seeds table) the published,
 non-default skill hobstack-mods (internal/web/seed/hobstack-mods/SKILL.md = the workflow + docs/mods.md, kept equal by a test).
 Done (examples in the repo): examples/themes/<slug>/ (daylight, lilac-tty, mixtape, neon-sign, obsidian, pixel, rebel) and
-examples/mods/team-chat/, the ones offered on the landing page, which builds its downloads from these folders at the latest release
-tag (hobstack-landing app/plugins/examples-from-git.js). internal/web/examples_test.go imports each like a user (themes with the built-ins'
+examples/mods/team-chat/, the ones offered on the landing page, which takes them from the latest
+release: each release attaches theme-<slug>.zip / mod-<slug>.zip (scripts/build-examples.sh in release.yml), and the landing's Gallery
+reads the latest release's assets and each theme.json / mod.json at its tag in the browser (hobstack-landing app/src/lib/examples.js), so a
+release reaches the site with no landing rebuild. internal/web/examples_test.go imports each like a user (themes with the built-ins'
 checks, mods through mods.Store.Stage); the folder name must be the slug.
 Next (separate sub-projects, each with spec + plan):
 2. Library of agents reused between projects (team templates are done through community packages)
