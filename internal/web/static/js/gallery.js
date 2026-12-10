@@ -121,11 +121,11 @@ export async function galleryView(root, tab) {
     SORTS.map(([id, label]) => el("option", { value: id }, label)));
     const head = el("div", { class: "lib-head" },
       el("div", { class: "lib-head-main" }, tabs(),
-        el("p", { class: "lib-sub" }, `Mods add features to HobStack's own pages. ${plural(cards.length, "mod", "mods")} in the gallery. ` +
+        el("p", { class: "lib-sub" }, "Mods add features to HobStack's own pages. " +
           "You review what a mod does and asks for before it is installed. Drop a mod folder or .zip anywhere here.")),
       el("div", { class: "gal-controls" }, sortSel));
     modsPane.replaceChildren(...[head, statusLine(), modsBar, modsMine,
-      el("h3", { class: "set-sub" }, "From the community"),
+      el("h3", { class: "set-sub" }, cards.length ? `From the community · ${cards.length}` : "From the community"),
       shown.length ? el("div", { class: "gal-grid" }, shown.map((e) => modCard(e, reloadMods)))
         : el("div", { class: "empty-state" },
           el("h2", {}, cards.length ? "No mod matches" : "No mods in the gallery yet"),
