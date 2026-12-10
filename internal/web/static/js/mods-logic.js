@@ -109,6 +109,18 @@ export function modRoute(hash) {
   return m ? { slug: m[1], id: m[2], rest: m[3] || "" } : null;
 }
 
+// taskOverlay: a task's modal over another tab of the project, so a mod's tab stays under it.
+// splitTaskParam("/mod/x.chat?task=12") -> { rest: "/mod/x.chat", taskId: 12 }; no "?task=N" -> taskId null.
+export function splitTaskParam(rest) {
+  const m = /^(.*?)\?task=(\d+)$/.exec(String(rest || ""));
+  return m ? { rest: m[1], taskId: Number(m[2]) } : { rest: String(rest || ""), taskId: null };
+}
+
+// withTaskParam: the address with the task's modal over it (a "?task=N" already there is replaced).
+export function withTaskParam(hash, taskId) {
+  return splitTaskParam(hash).rest + "?task=" + Number(taskId);
+}
+
 // withoutModsParam: a query ("?a=1&mods=off") or a hash ("#/p/3?mods=off") without the mods=off parameter.
 export function withoutModsParam(s) {
   return String(s || "").replace(/([?&])mods=off(?=&|$)&?/, "$1").replace(/[?&]$/, "");

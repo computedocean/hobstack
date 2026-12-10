@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   parseKey, keyMatches, createRegistry, matchLinks, permissionLabel, permissionShort, riskyPermission, runOnce, modRoute, withoutModsParam,
-  modSourceLabel, modDiffForView,
+  modSourceLabel, modDiffForView, splitTaskParam, withTaskParam,
 } from "../../internal/web/static/js/mods-logic.js";
 
 test("parseKey maps mod to meta on mac and ctrl elsewhere", () => {
@@ -183,4 +183,13 @@ test("modDiffForView: the server's diff in the skill diff view's shape", () => {
     { path: "e.woff2", change: "added", binary: true },
   ]);
   assert.deepEqual(modDiffForView(null), []);
+});
+
+test("splitTaskParam and withTaskParam keep the tab under a task's modal", () => {
+  assert.deepEqual(splitTaskParam("/mod/team-chat.chat?task=12"), { rest: "/mod/team-chat.chat", taskId: 12 });
+  assert.deepEqual(splitTaskParam("/mod/team-chat.chat"), { rest: "/mod/team-chat.chat", taskId: null });
+  assert.deepEqual(splitTaskParam("/tasks?task=x"), { rest: "/tasks?task=x", taskId: null });
+  assert.deepEqual(splitTaskParam(undefined), { rest: "", taskId: null });
+  assert.equal(withTaskParam("#/p/3/mod/team-chat.chat", 7), "#/p/3/mod/team-chat.chat?task=7");
+  assert.equal(withTaskParam("#/p/3/mod/team-chat.chat?task=7", 9), "#/p/3/mod/team-chat.chat?task=9");
 });

@@ -34,7 +34,7 @@ import { onPasteFiles, fileThumb, releaseThumb } from "./paste.js";
 import { loadAppearance } from "./theme.js";
 import { openStream } from "./sse.js";
 import { modsEvent, projectTabLinks, projectTabView, needsSlot, onPlacesChange } from "./mods.js";
-import { modRoute } from "./mods-logic.js";
+import { modRoute, splitTaskParam } from "./mods-logic.js";
 
 // long chat messages are shown collapsed: the visible lines (user message / agent code block)
 const USER_LINES = 10;
@@ -84,7 +84,15 @@ const TABS = [
 // #/p/3/brainstorm/4 opens topic 4 in Brainstorm.
 // The old links #/p/3/agent/7 lead to the Team tab, with agent 7 selected.
 // #/p/3/tasks/12 opens the modal of task 12 over the board.
+// "?task=12" at the end opens it over any other tab (a mod's tab: hs.openTask), and closing it stays there.
 export function parseWorkspaceRoute(rest) {
+  const over = splitTaskParam(rest);
+  const r = parseTabRoute(over.rest);
+  if (over.taskId && !r.taskId) { r.taskId = over.taskId; r.overlay = true; }
+  return r;
+}
+
+function parseTabRoute(rest) {
   const parts = (rest || "").split("/").filter(Boolean);
   // the old addresses (in Romanian) lead to the new tabs
   const legacy = { "task-uri": "tasks", "echipa": "team", "fisiere": "files" };
@@ -1716,7 +1724,8 @@ export async function workspaceView(root, projectId, route) {
     if (taskId && !gone()) {
       modal = taskModal({
         projectId, taskId, project: state.project, info, ...keepFlow,
-        onClose: () => { location.hash = `#/p/${projectId}/tasks`; },
+        // a modal over another tab ("?task=N") closes back to that tab
+        onClose: () => { location.hash = splitTaskParam(location.hash).taskId ? splitTaskParam(location.hash).rest : `#/p/${projectId}/tasks`; },
         actions: {
           taskAction, decide, assign, assignable, deleteTask,
           // "Watch live": closes the modal and opens only the agent's chat, on the current page (not on Team)

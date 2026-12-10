@@ -788,7 +788,8 @@ agents / memory / needs / current, createTask / comment / sendMessage / answer /
 clipboard, ui, api); a reload imports the new version before unloading the old one, and a failing new version leaves the old one running;
 mods-logic.js (tested: key specs, "+" cannot be bound, shift+digit never matches, registry, link matching), mods-install.js (the install screen),
 mods-settings.js (Settings > Mods: managing only, the global "Load mods" switch and a link to the Gallery), the Mods tab of Gallery (own index array, topic hobstack-mod), where mods are installed: mods-add.js modInstallBar (GitHub, .zip / files, Link a folder (dev), a folder or .zip dropped on the tab; reviewMod is shared with the updates in Settings); the tab also lists the installed mods of any source with the Settings rows (modsSettings({ listOnly, alive })). ?mods=off skips the loader for
-a page load. docs/mods.md documents it all; docs/examples/mods/hello is the example. At startup web.SeedLibrary also adds once (seeds table) the published,
+a page load. hs.openTask from a mod's project tab opens the task modal over that tab ("?task=N" on the address, workspace.js
+parseWorkspaceRoute; closing it stays on the tab), elsewhere over the board. docs/mods.md documents it all; docs/examples/mods/hello is the example. At startup web.SeedLibrary also adds once (seeds table) the published,
 non-default skill hobstack-mods (internal/web/seed/hobstack-mods/SKILL.md = the workflow + docs/mods.md, kept equal by a test).
 Next (separate sub-projects, each with spec + plan):
 2. Library of agents reused between projects (team templates are done through community packages)

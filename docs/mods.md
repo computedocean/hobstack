@@ -220,7 +220,7 @@ All of these return promises.
 | `hs.answer(questionId, text)` | Answers a Needs you question. |
 | `hs.remember(pid, {key, summary, body?})` | Saves a project memory entry. |
 | `hs.open(route)` | Goes to a route (`"/p/3/tasks"` or `"#/p/3/tasks"`). |
-| `hs.openTask(id)` | Opens a task's modal. |
+| `hs.openTask(id)` | Opens a task's modal: over the mod's tab when called from a project tab of the same project (`?task=N` on the address; closing it stays on the tab), otherwise over the board. |
 | `hs.toast(text, {kind?})` | A toast (`kind` `"ok"` or `"error"`). |
 | `hs.clipboard.write(text)` | Needs the `clipboard` permission. |
 

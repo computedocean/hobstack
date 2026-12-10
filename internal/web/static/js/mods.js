@@ -11,7 +11,7 @@ import { renderMarkdown } from "./md.js";
 import { highlightInto } from "./highlight.js";
 import { cachedProjects } from "./project-cache.js";
 import { taskMatcher } from "./omnibox-logic.js";
-import { createRegistry, parseKey, keyMatches, matchLinks, runOnce, withoutModsParam } from "./mods-logic.js";
+import { createRegistry, parseKey, keyMatches, matchLinks, runOnce, withoutModsParam, withTaskParam } from "./mods-logic.js";
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const ACTIVATE_BUDGET_MS = 5000; // a slower activate() is only a console warning
@@ -308,7 +308,9 @@ function makeHs(inst) {
     open(route) { location.hash = String(route).startsWith("#") ? route : "#" + route; },
     async openTask(id) {
       const d = await api(`/api/tasks/${id}`);
-      location.hash = `#/p/${d.task.projectId}/tasks/${id}`;
+      // on a mod's tab of the same project the modal opens over the tab (which stays under it), otherwise over the board
+      const here = location.hash.startsWith(`#/p/${d.task.projectId}/mod/`);
+      location.hash = here ? withTaskParam(location.hash, id) : `#/p/${d.task.projectId}/tasks/${id}`;
     },
     toast: (text, { kind = "ok" } = {}) => toast(String(text), kind),
     // host (checked by the server against mod.json)
