@@ -23,6 +23,18 @@ lingers)
   echo '{"type":"result","subtype":"success","is_error":false,"result":"server started","total_cost_usd":0.1,"session_id":"sess-l"}'
   sleep 60
   ;;
+twoturns)
+  # a background task's notification is handled first as its own turn (an empty result), then the prompt's turn,
+  # which takes longer than the grace after the first result
+  echo '{"type":"system","subtype":"init","session_id":"sess-2"}'
+  echo '{"type":"result","subtype":"success","is_error":false,"result":"","total_cost_usd":0.01,"session_id":"sess-2"}'
+  sleep 0.1
+  echo '{"type":"system","subtype":"init","session_id":"sess-2"}'
+  sleep 0.6
+  echo '{"type":"assistant","message":{"content":[{"type":"text","text":"working"}]},"session_id":"sess-2"}'
+  sleep 0.6
+  echo '{"type":"result","subtype":"success","is_error":false,"result":"the answer","total_cost_usd":0.2,"session_id":"sess-2"}'
+  ;;
 crash)
   echo "boom" >&2
   exit 3

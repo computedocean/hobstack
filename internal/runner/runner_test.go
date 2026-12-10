@@ -122,6 +122,21 @@ func TestTrackerWithoutResult(t *testing.T) {
 	}
 }
 
+// A result followed by a new turn (a background task's notification answered first, then the prompt) is not the end:
+// the grace restarts only at the last result.
+func TestRunNotEndedByAnEarlierTurnsResult(t *testing.T) {
+	t.Setenv("FAKE_MODE", "twoturns")
+	old := AfterResultGrace
+	AfterResultGrace = 300 * time.Millisecond
+	t.Cleanup(func() { AfterResultGrace = old })
+	m := fakeManager(t)
+	_, done := start(t, m, Spec{ID: "r2", Key: "agent-2", Dir: t.TempDir(), Args: []string{"-p", "x"}, Prompt: "x"})
+	o := wait(t, done)
+	if o.Status != "done" || o.Error != "" || o.Result != "the answer" {
+		t.Fatalf("outcome = %+v", o)
+	}
+}
+
 func second(_ *Run, ch chan Outcome) chan Outcome { return ch }
 
 func joinLines(lines [][]byte) []byte {

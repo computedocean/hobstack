@@ -276,6 +276,9 @@ func (m *Manager) Start(spec Spec, onDone func(Outcome)) (*Run, error) {
 // AfterResultGrace: how long we wait for claude to exit after the "result" event. In -p, claude does not exit while it
 // has a command started in the background (e.g. a dev server); the run would stay "working" forever, and new messages
 // would sit in the queue. After the grace we stop the process (a variable, for tests).
+// A result is not always the last one: when a resumed session has a background task that finished, claude answers
+// its notification first as a turn of its own (an empty result), then starts the prompt's turn. A new turn after a
+// result (system init, or the assistant writing) cancels the grace; it starts again at the next result.
 var AfterResultGrace = 10 * time.Second
 
 func (m *Manager) pump(run *Run, cmd *exec.Cmd, stdout, stderr io.Reader, onDone func(Outcome)) {
@@ -283,38 +286,48 @@ func (m *Manager) pump(run *Run, cmd *exec.Cmd, stdout, stderr io.Reader, onDone
 	var wg sync.WaitGroup
 	wg.Add(2)
 
-	resulted := make(chan struct{}) // closed at the first "result"
-	exited := make(chan struct{})   // closed after cmd.Wait
-	go func() {
+	exited := make(chan struct{}) // closed after cmd.Wait
+	var graceMu sync.Mutex
+	var grace *time.Timer // running between a result and either the process's exit or a new turn
+	reap := func() {
 		select {
-		case <-resulted:
 		case <-exited:
 			return
+		default:
 		}
-		select {
-		case <-exited:
-		case <-time.After(AfterResultGrace):
-			run.mu.Lock()
-			run.reaped = true
-			run.mu.Unlock()
-			run.publish(mustJSON(map[string]any{"type": "app_stderr", "text": "claude did not exit after its result (a background command is still running); HobStack ended the run"}))
-			endAfterResult(cmd)
+		run.mu.Lock()
+		run.reaped = true
+		run.mu.Unlock()
+		run.publish(mustJSON(map[string]any{"type": "app_stderr", "text": "claude did not exit after its result (a background command is still running); HobStack ended the run"}))
+		endAfterResult(cmd)
+	}
+	// onEvent: the grace starts at each result and stops when a new turn begins
+	onEvent := func(kind string) {
+		graceMu.Lock()
+		defer graceMu.Unlock()
+		switch kind {
+		case "result":
+			if grace != nil {
+				grace.Stop()
+			}
+			grace = time.AfterFunc(AfterResultGrace, reap)
+		case "turn":
+			if grace != nil {
+				grace.Stop()
+				grace = nil
+			}
 		}
-	}()
+	}
 
 	go func() {
 		defer wg.Done()
 		sc := bufio.NewScanner(stdout)
 		// a stream-json line can exceed 64KB (e.g. a whole file that was read)
 		sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
-		sawResult := false
 		for sc.Scan() {
 			line := append([]byte(nil), sc.Bytes()...)
 			tr.observe(line)
-			if tr.hasResult && !sawResult {
-				sawResult = true
-				close(resulted)
-			}
+			onEvent(eventKind(line))
 			run.activity.Store(int64(len(tr.changes) + len(tr.commands)))
 			run.publish(line)
 		}
@@ -331,6 +344,11 @@ func (m *Manager) pump(run *Run, cmd *exec.Cmd, stdout, stderr io.Reader, onDone
 	wg.Wait()
 	waitErr := cmd.Wait()
 	close(exited)
+	graceMu.Lock()
+	if grace != nil {
+		grace.Stop()
+	}
+	graceMu.Unlock()
 
 	run.mu.Lock()
 	stopped := run.stopped
@@ -418,4 +436,23 @@ func NewID() string {
 func mustJSON(v any) []byte {
 	b, _ := json.Marshal(v)
 	return b
+}
+
+// eventKind: "result" for a result event, "turn" for what only a turn in progress writes (system init, an assistant
+// message), "" for the rest (hooks, notifications, rate limits...), which do not change the grace.
+func eventKind(line []byte) string {
+	var ev struct {
+		Type    string `json:"type"`
+		Subtype string `json:"subtype"`
+	}
+	if json.Unmarshal(line, &ev) != nil {
+		return ""
+	}
+	switch {
+	case ev.Type == "result":
+		return "result"
+	case ev.Type == "assistant", ev.Type == "system" && ev.Subtype == "init":
+		return "turn"
+	}
+	return ""
 }
